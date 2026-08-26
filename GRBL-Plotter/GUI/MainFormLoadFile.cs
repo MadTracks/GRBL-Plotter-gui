@@ -2121,89 +2121,11 @@ namespace GrblPlotter
             MessageBox.Show("Restart of GRBL-Plotter is needed", "Attention");
             TryRestart();
         }
-        private void DeutschToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            Properties.Settings.Default.guiLanguage = "de-DE";
-            MessageBox.Show("Ein Neustart von GRBL-Plotter ist erforderlich", "Achtung");
-            TryRestart();
-        }
-        private void RussianToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            Properties.Settings.Default.guiLanguage = "ru";
-            MessageBox.Show("Необходим перезапуск GRBL-Plotter.\r\n" +
-                "Чтобы улучшить перевод, пожалуйста, откройте вопрос с предлагаемым исправлением на https://github.com/svenhb/GRBL-Plotter/issues", "Внимание");
-            TryRestart();
-        }
-        private void SpanToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            Properties.Settings.Default.guiLanguage = "es";
-            MessageBox.Show("Es necesario reiniciar GRBL-Plotter.\r\n" +
-                "Para mejorar la traducción, abra un problema con la corrección sugerida en https://github.com/svenhb/GRBL-Plotter/issues", "Atención");
-            TryRestart();
-        }
-        private void FranzToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            Properties.Settings.Default.guiLanguage = "fr";
-            MessageBox.Show("Un redémarrage de GRBL-Plotter est nécessaire.\r\n" +
-                "Pour améliorer la traduction, veuillez ouvrir un problème avec la correction suggérée sur https://github.com/svenhb/GRBL-Plotter/issues", "Attention");
-            TryRestart();
-        }
-        private void CzechToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            Properties.Settings.Default.guiLanguage = "cs";
-            MessageBox.Show("Je potřeba restartovat GRBL-Plotter.\r\n" +
-                "Chcete-li zlepšit překlad, otevřete problém s navrhovanou opravou na https://github.com/svenhb/GRBL-Plotter/issues", "Pozornost");
-            TryRestart();
-        }
-
-        private void ChinesischToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            Properties.Settings.Default.guiLanguage = "zh-CN";
-            MessageBox.Show("需要重启GRBL-Plotter\r\n" +
-                "为了改善翻译，请在 https://github.com/svenhb/GRBL-Plotter/issues 上打开建议更正的问题", "注意");
-            TryRestart();
-        }
-        private void PortugisischToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            Properties.Settings.Default.guiLanguage = "pt";
-            MessageBox.Show("É necessário reiniciar o GRBL-Plotter.\r\n" +
-                "Para melhorar a tradução, abra um problema com a correção sugerida em https://github.com/svenhb/GRBL-Plotter/issues", "Atenção");
-            TryRestart();
-        }
-        private void ArabischToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            Properties.Settings.Default.guiLanguage = "ar";
-            MessageBox.Show("مطلوب إعادة تشغيل GRBL- الراسمة.\r\n" +
-                "لتحسين الترجمة ، يرجى فتح مشكلة مع التصحيح المقترح على  https://github.com/svenhb/GRBL-Plotter/issues", "انتباه");
-            TryRestart();
-        }
-        private void JapanischToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            Properties.Settings.Default.guiLanguage = "ja";
-            MessageBox.Show("GRBL-Plotterの再起動が必要です。\r\n" +
-                "翻訳を改善するには、https：//github.com/svenhb/GRBL-Plotter/issuesで修正を提案する問題を開いてください。", "注意");
-            TryRestart();
-        }
-        private void ItalianToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            Properties.Settings.Default.guiLanguage = "it";
-            MessageBox.Show("È necessario riavviare il plotter GRBL.\r\n" +
-                "Per migliorare la traduzione, apri un problema con la correzione suggerita all'indirizzo https://github.com/svenhb/GRBL-Plotter/issues", "Atenção");
-            TryRestart();
-        }
-
         private void TürkToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            Properties.Settings.Default.guiLanguage = "TR";
+            Properties.Settings.Default.guiLanguage = "tr";
             MessageBox.Show("GRBL-Plotter'ın yeniden başlatılması gerekiyor.\r\n" +
                 "Çeviriyi geliştirmek için, önerilen düzeltmeyle ilgili bir sorunu şu adreste açın: https://github.com/svenhb/GRBL-Plotter/issues", "Dikkat");
-            TryRestart();
-        }
-
-        private void PolishToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            Properties.Settings.Default.guiLanguage = "pl";
-            MessageBox.Show("Konieczne jest ponowne uruchomienie GRBL-Plotter", "Uwaga");
             TryRestart();
         }
 

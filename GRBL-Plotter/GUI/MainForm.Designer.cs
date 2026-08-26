@@ -204,18 +204,7 @@ namespace GrblPlotter
             this.loadMachineParametersToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.LanguageToolStripMenuItem3 = new System.Windows.Forms.ToolStripMenuItem();
             this.englishToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.deutschToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.pусскийToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.toolStripMenuItem4 = new System.Windows.Forms.ToolStripMenuItem();
-            this.portuguêsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.franzToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.italianoToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.PolishToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.czechToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.türkToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.chinesischToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.arabischToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.japanischToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.exitToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.createGCodeToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.textWizzardToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -1014,18 +1003,7 @@ namespace GrblPlotter
             this.LanguageToolStripMenuItem3.AutoToolTip = true;
             this.LanguageToolStripMenuItem3.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.englishToolStripMenuItem,
-            this.deutschToolStripMenuItem,
-            this.pусскийToolStripMenuItem,
-            this.toolStripMenuItem4,
-            this.portuguêsToolStripMenuItem,
-            this.franzToolStripMenuItem,
-            this.italianoToolStripMenuItem,
-            this.PolishToolStripMenuItem,
-            this.czechToolStripMenuItem,
-            this.türkToolStripMenuItem,
-            this.chinesischToolStripMenuItem,
-            this.arabischToolStripMenuItem,
-            this.japanischToolStripMenuItem});
+            this.türkToolStripMenuItem});
             this.LanguageToolStripMenuItem3.Name = "LanguageToolStripMenuItem3";
             resources.ApplyResources(this.LanguageToolStripMenuItem3, "LanguageToolStripMenuItem3");
             // 
@@ -1035,77 +1013,11 @@ namespace GrblPlotter
             resources.ApplyResources(this.englishToolStripMenuItem, "englishToolStripMenuItem");
             this.englishToolStripMenuItem.Click += new System.EventHandler(this.EnglishToolStripMenuItem_Click);
             // 
-            // deutschToolStripMenuItem
-            // 
-            this.deutschToolStripMenuItem.Name = "deutschToolStripMenuItem";
-            resources.ApplyResources(this.deutschToolStripMenuItem, "deutschToolStripMenuItem");
-            this.deutschToolStripMenuItem.Click += new System.EventHandler(this.DeutschToolStripMenuItem_Click);
-            // 
-            // pусскийToolStripMenuItem
-            // 
-            this.pусскийToolStripMenuItem.Name = "pусскийToolStripMenuItem";
-            resources.ApplyResources(this.pусскийToolStripMenuItem, "pусскийToolStripMenuItem");
-            this.pусскийToolStripMenuItem.Click += new System.EventHandler(this.RussianToolStripMenuItem_Click);
-            // 
-            // toolStripMenuItem4
-            // 
-            this.toolStripMenuItem4.Name = "toolStripMenuItem4";
-            resources.ApplyResources(this.toolStripMenuItem4, "toolStripMenuItem4");
-            this.toolStripMenuItem4.Click += new System.EventHandler(this.SpanToolStripMenuItem_Click);
-            // 
-            // portuguêsToolStripMenuItem
-            // 
-            this.portuguêsToolStripMenuItem.Name = "portuguêsToolStripMenuItem";
-            resources.ApplyResources(this.portuguêsToolStripMenuItem, "portuguêsToolStripMenuItem");
-            this.portuguêsToolStripMenuItem.Click += new System.EventHandler(this.PortugisischToolStripMenuItem_Click);
-            // 
-            // franzToolStripMenuItem
-            // 
-            this.franzToolStripMenuItem.Name = "franzToolStripMenuItem";
-            resources.ApplyResources(this.franzToolStripMenuItem, "franzToolStripMenuItem");
-            this.franzToolStripMenuItem.Click += new System.EventHandler(this.FranzToolStripMenuItem_Click);
-            // 
-            // italianoToolStripMenuItem
-            // 
-            this.italianoToolStripMenuItem.Name = "italianoToolStripMenuItem";
-            resources.ApplyResources(this.italianoToolStripMenuItem, "italianoToolStripMenuItem");
-            this.italianoToolStripMenuItem.Click += new System.EventHandler(this.ItalianToolStripMenuItem_Click);
-            // 
-            // PolishToolStripMenuItem
-            // 
-            this.PolishToolStripMenuItem.Name = "PolishToolStripMenuItem";
-            resources.ApplyResources(this.PolishToolStripMenuItem, "PolishToolStripMenuItem");
-            this.PolishToolStripMenuItem.Click += new System.EventHandler(this.PolishToolStripMenuItem_Click);
-            // 
-            // czechToolStripMenuItem
-            // 
-            this.czechToolStripMenuItem.Name = "czechToolStripMenuItem";
-            resources.ApplyResources(this.czechToolStripMenuItem, "czechToolStripMenuItem");
-            this.czechToolStripMenuItem.Click += new System.EventHandler(this.CzechToolStripMenuItem_Click);
-            // 
             // türkToolStripMenuItem
             // 
             this.türkToolStripMenuItem.Name = "türkToolStripMenuItem";
             resources.ApplyResources(this.türkToolStripMenuItem, "türkToolStripMenuItem");
             this.türkToolStripMenuItem.Click += new System.EventHandler(this.TürkToolStripMenuItem_Click);
-            // 
-            // chinesischToolStripMenuItem
-            // 
-            this.chinesischToolStripMenuItem.Name = "chinesischToolStripMenuItem";
-            resources.ApplyResources(this.chinesischToolStripMenuItem, "chinesischToolStripMenuItem");
-            this.chinesischToolStripMenuItem.Click += new System.EventHandler(this.ChinesischToolStripMenuItem_Click);
-            // 
-            // arabischToolStripMenuItem
-            // 
-            this.arabischToolStripMenuItem.Name = "arabischToolStripMenuItem";
-            resources.ApplyResources(this.arabischToolStripMenuItem, "arabischToolStripMenuItem");
-            this.arabischToolStripMenuItem.Click += new System.EventHandler(this.ArabischToolStripMenuItem_Click);
-            // 
-            // japanischToolStripMenuItem
-            // 
-            this.japanischToolStripMenuItem.Name = "japanischToolStripMenuItem";
-            resources.ApplyResources(this.japanischToolStripMenuItem, "japanischToolStripMenuItem");
-            this.japanischToolStripMenuItem.Click += new System.EventHandler(this.JapanischToolStripMenuItem_Click);
             // 
             // exitToolStripMenuItem
             // 
@@ -4851,7 +4763,6 @@ namespace GrblPlotter
         private System.Windows.Forms.ToolStripMenuItem control2ndGRBLToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem LanguageToolStripMenuItem3;
         private System.Windows.Forms.ToolStripMenuItem englishToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem deutschToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem gCodeToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem mirrorXToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem mirrorYToolStripMenuItem;
@@ -4931,10 +4842,6 @@ namespace GrblPlotter
         private System.Windows.Forms.ToolStripMenuItem laserToolsToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem cmsCodePasteSpecial1;
         private System.Windows.Forms.ToolStripMenuItem cmsCodePasteSpecial2;
-        private System.Windows.Forms.ToolStripMenuItem pусскийToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem4;
-        private System.Windows.Forms.ToolStripMenuItem franzToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem chinesischToolStripMenuItem;
         private System.Windows.Forms.TableLayoutPanel tLPCustomButton1;
         private System.Windows.Forms.FlowLayoutPanel flowLayoutPanel1;
         private System.Windows.Forms.ToolStripMenuItem edgeFinderToolStripMenuItem;
@@ -4951,9 +4858,6 @@ namespace GrblPlotter
         private System.Windows.Forms.ToolStripMenuItem foldCodeBlocks3rdLevelToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem expandCodeBlocksToolStripMenuItem1;
         private System.Windows.Forms.ToolStripMenuItem toolStripViewInfo;
-        private System.Windows.Forms.ToolStripMenuItem portuguêsToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem arabischToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem japanischToolStripMenuItem;
         private System.Windows.Forms.Timer simulationTimer;
         private System.Windows.Forms.ToolStripMenuItem startExtensionToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem toolStripViewDimension;
@@ -4995,7 +4899,6 @@ namespace GrblPlotter
         private System.Windows.Forms.ToolStripMenuItem createJogPathToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem control3rdGRBLToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem cmsPicBoxRotateSelectedPath;
-        private System.Windows.Forms.ToolStripMenuItem czechToolStripMenuItem;
         private System.Windows.Forms.TabControl tC_RouterPlotterLaser;
         private System.Windows.Forms.TabPage tabPage1;
         private System.Windows.Forms.TabPage tabPage2;
@@ -5007,10 +4910,8 @@ namespace GrblPlotter
         private System.Windows.Forms.ToolStripMenuItem cmsPicBoxShowProperties;
         private System.Windows.Forms.ToolStripMenuItem toggleBlockExpansionToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem grblSetupToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem italianoToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem processAutomationToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem türkToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem PolishToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem cmsPicBoxClearWorkspace;
         private System.Windows.Forms.ToolStripMenuItem cmsPicBoxReloadFile2;
         private System.Windows.Forms.ToolStripMenuItem convertToPolarCoordinatesToolStripMenuItem;
