@@ -1,0 +1,4 @@
+# Golden dosyalar LF ile üretiliyor (ImportGoldenTests.Normalize).
+# core.autocrlf=true altında sahte diff üretmesinler diye satır sonu sabitleniyor.
+# Kapsam bilinçli olarak dar: data/examples altındaki .nc örnekleri etkilenmesin.
+GRBL-Plotter.Tests/golden/** text eol=lf

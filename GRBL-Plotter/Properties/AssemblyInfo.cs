@@ -36,3 +36,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyFileVersion("1.8.1.0")]
 [assembly: NeutralResourcesLanguage("en")]
 
+
+// Golden-file testleri Graphic.GCode, Properties.Settings ve Datapath gibi
+// internal üyelere erişmek zorunda (bkz. GRBL-Plotter.Tests).
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("GrblPlotter.Tests")]

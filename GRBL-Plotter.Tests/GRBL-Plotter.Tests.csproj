@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--  Ana proje eski tarz (packages.config, WinForms .resx) ve yalnızca VS'nin
+        full MSBuild'i ile derleniyor. Test projesi SDK tarzı ve 'dotnet' ile
+        derleniyor. Bu yüzden ProjectReference yerine derlenmiş çıktıya referans
+        veriliyor - iki derleyici birbirinin projesine girmiyor.
+        Sıralamayı build.ps1 garanti ediyor: önce ana proje, sonra testler.       -->
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>GrblPlotter.Tests</AssemblyName>
+    <RootNamespace>GrblPlotter.Tests</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <MainBinDir>$(MSBuildThisFileDirectory)..\GRBL-Plotter\bin\Debug\</MainBinDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="GRBL-Plotter">
+      <HintPath>$(MainBinDir)GRBL-Plotter.exe</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Configuration" />
+  </ItemGroup>
+
+  <!--  Ana projenin yan bağımlılıkları (AForge, DXFLib, NLog, FastColoredTextBox ...)
+        test çıktısının yanında olmalı, yoksa import sırasında yükleme hatası alınır. -->
+  <Target Name="CopyMainAppDependencies" AfterTargets="Build">
+    <ItemGroup>
+      <MainAppFiles Include="$(MainBinDir)*.dll" />
+      <MainAppFiles Include="$(MainBinDir)*.config" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(MainBinDir)GRBL-Plotter.exe')"
+           Text="Ana proje derlenmemiş. Önce build.ps1 çalıştır (full MSBuild gerekiyor)." />
+    <Copy SourceFiles="@(MainAppFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>
