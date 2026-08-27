@@ -1,9 +1,10 @@
-/*  GRBL-Plotter test altyapısı
+﻿/*  GRBL-Plotter test altyapısı
  *  Import hattını deterministik hale getirir: ayarlar, kültür ve veri yolları
  *  makineye değil, repoya bağlanır. Aksi hâlde golden dosyalar başka bir
  *  makinede (ya da başka bir UI dilinde) anlamsız şekilde kırılır.
  */
 
+using GrblPlotter.UserControls;   // MyControl, DeviceSelection
 using System;
 using System.Globalization;
 using System.IO;
@@ -88,6 +89,37 @@ namespace GrblPlotter.Tests
             // Datapath.AppDataFolder varsayılanı MyDocuments -> makineye göre değişir,
             // araç tablosu / palet okumaları üzerinden import çıktısını kirletebilir.
             Datapath.AppDataFolder = Path.Combine(RepoRoot, "GRBL-Plotter");
+
+            // Cihaz seçimi statik ve testler arası taşınır. Şimdiye kadar DeviceSelection
+            // enum'unun varsayılanına (0 = Laser) güveniliyordu; DeviceProfileTests bunu
+            // değiştirdiği için artık açıkça sıfırlanmalı, yoksa golden'lar test sırasına
+            // göre değişir.
+            MyControl.SelectedDevice = DeviceSelection.Laser;
+            InstallDeviceProfiles(distinct: false);
+        }
+
+        /// <summary>
+        /// Cihaz özelliklerini yükler.
+        /// <para><c>distinct: false</c> — üçü de <see cref="DeviceToolProperties"/>
+        /// varsayılanı (FeedXY 999, FeedZ 99 ...). Mevcut golden'ların dayandığı hâl.</para>
+        /// <para><c>distinct: true</c> — her cihaza farklı değerler. Cihaz matrisinde
+        /// şart: varsayılanlarla üç cihaz da birebir aynı G-code üretir ve test
+        /// "doğru cihazın değerleri okundu mu" sorusuna cevap veremez.</para>
+        /// </summary>
+        public static void InstallDeviceProfiles(bool distinct)
+        {
+            ToolProperty p = new ToolProperty();
+
+            if (distinct)
+            {
+                p.Laser.FeedXY = 111; p.Laser.FinalS = 11; p.Laser.Diameter = 1.1f;
+                p.Plotter.FeedXY = 222; p.Plotter.FinalS = 22; p.Plotter.Diameter = 2.2f;
+                p.Router.FeedXY = 333; p.Router.FinalS = 33; p.Router.Diameter = 3.3f;
+            }
+
+            MyControl.SetToolsProperties(DeviceSelection.Laser, p);
+            MyControl.SetToolsProperties(DeviceSelection.Plotter, p);
+            MyControl.SetToolsProperties(DeviceSelection.Router, p);
         }
     }
 }
