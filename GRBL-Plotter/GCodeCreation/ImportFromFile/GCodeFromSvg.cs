@@ -591,7 +591,7 @@ namespace GrblPlotter
                         if ((groupElement.Attribute("style") != null) && (groupElement.Attribute("style").Value.Contains("display:none")))
                         {
                             Graphic.SetHeaderInfo(string.Format(" Hide SVG Layer:{0}   ", idtext));
-                            Graphic.SetHeaderMessage(string.Format(" {0}-1102: SVG Layer '{1}' is not visible and will not be imported", CodeMessage.Attention, idtext));
+                            Graphic.SetHeaderMessage(string.Format(" {0}-1102: SVG Layer '{1}' is not visible and will not be imported", CodeMessageLevel.Attention, idtext));
                             continue;
                         }
                     }
@@ -1059,7 +1059,7 @@ namespace GrblPlotter
                 if (ImportSettings.Current.importSVGDontPlot && (visibility.Contains("hidden") || visibility.Contains("0")))
                 {
                     Graphic.SetHeaderInfo(string.Format(" Hide SVG Element:{0}   Id:{1}", form, attrId));
-                    Graphic.SetHeaderMessage(string.Format(" {0}-1102: SVG Element '{1}' is not visible and will not be imported", CodeMessage.Attention, form));
+                    Graphic.SetHeaderMessage(string.Format(" {0}-1102: SVG Element '{1}' is not visible and will not be imported", CodeMessageLevel.Attention, form));
                     return; // continue;
                 }
 
@@ -1326,7 +1326,7 @@ namespace GrblPlotter
                         ConversionInfo += tmp;
                         Logger.Error(tmp);
                         Graphic.SetHeaderInfo(tmp);
-                        Graphic.SetHeaderMessage(string.Format(" {0}-1103: Not supported SVG element: Image", CodeMessage.Warning));
+                        Graphic.SetHeaderMessage(string.Format(" {0}-1103: Not supported SVG element: Image", CodeMessageLevel.Warning));
                     }
                     shapeCounter--;
                 }
@@ -1335,7 +1335,7 @@ namespace GrblPlotter
                     if (svgComments) Graphic.SetComment(" ++++++ Unknown Shape: " + form);
                     ConversionInfo += string.Format("Error: unknown shape: '{0}' ", form);
                     Graphic.SetHeaderInfo(string.Format("Error: unknown shape: '{0}' ", form));
-                    Graphic.SetHeaderMessage(string.Format(" {0}-1104: Unknown SVG element: {1}", CodeMessage.Warning, form));
+                    Graphic.SetHeaderMessage(string.Format(" {0}-1104: Unknown SVG element: {1}", CodeMessageLevel.Warning, form));
                 }
                 matrixElement = oldMatrixElement;
             }
@@ -1383,7 +1383,7 @@ namespace GrblPlotter
                     if (pathElement.Attribute("d") == null)
                     {
                         Logger.Error("ParsePath {0} of {1} found d=null: '{2}'", shapeCounter + 1, svgCode.Elements(nspace + "path").Count(), attrId);
-                        Graphic.SetHeaderMessage(string.Format(" {0}: Bad path element, missing d-data: id='{1}'", CodeMessage.Attention, attrId));
+                        Graphic.SetHeaderMessage(string.Format(" {0}: Bad path element, missing d-data: id='{1}'", CodeMessageLevel.Attention, attrId));
                         continue;
                     }
 
@@ -1410,7 +1410,7 @@ namespace GrblPlotter
                     if (ImportSettings.Current.importSVGDontPlot && visibility.Contains("hidden"))
                     {
                         Graphic.SetHeaderInfo(string.Format(" Hide SVG Path Id:{0}", attrId));
-                        Graphic.SetHeaderMessage(string.Format(" {0}-1102: SVG Path-Id '{1}' is not visible and will not be imported", CodeMessage.Attention, attrId));
+                        Graphic.SetHeaderMessage(string.Format(" {0}-1102: SVG Path-Id '{1}' is not visible and will not be imported", CodeMessageLevel.Attention, attrId));
                         continue;
                     }
 
@@ -1825,7 +1825,7 @@ namespace GrblPlotter
                 default:
                     if (svgComments) Graphic.SetComment(" *********** unknown: " + command.ToString() + " ***** ");
                     Graphic.SetHeaderInfo(" Unknown SVG element: '" + command.ToString() + "'");
-                    Graphic.SetHeaderMessage(string.Format(" {0}-1101: Unknown SVG path element: {1}", CodeMessage.Attention, command.ToString()));
+                    Graphic.SetHeaderMessage(string.Format(" {0}-1101: Unknown SVG path element: {1}", CodeMessageLevel.Attention, command.ToString()));
                     break;
             }
             return objCount;

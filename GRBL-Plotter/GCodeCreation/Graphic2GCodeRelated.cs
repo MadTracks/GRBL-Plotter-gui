@@ -855,10 +855,10 @@ namespace GrblPlotter
                 if (OptionZAxis.Enable)    // pen up
                 {
                     if (ModificationTangential.Enable && (ModificationTangential.Name == "Z"))
-                        gcodeValue.AppendFormat("( {0}-3001: Z is used as axis AND as tangential axis )\r\n", CodeMessage.Warning);
+                        gcodeValue.AppendFormat("( {0}-3001: Z is used as axis AND as tangential axis )\r\n", CodeMessageLevel.Warning);
                     if ((ModificationAux.Value1Enable && (ModificationAux.Value1Name == "Z")) ||
                         (ModificationAux.Value2Enable && (ModificationAux.Value2Name == "Z")))
-                        gcodeValue.AppendFormat("({0}-3002: Z is used as axis AND as auxiliary axis )\r\n", CodeMessage.Warning);
+                        gcodeValue.AppendFormat("({0}-3002: Z is used as axis AND as auxiliary axis )\r\n", CodeMessageLevel.Warning);
 
                     if (gcodeComments) gcodeValue.AppendFormat("({0})\r\n", "Pen up: Z-Axis");
                     float tmpZUp = (float)ImportSettings.Current.importGCZUp;
@@ -896,7 +896,7 @@ namespace GrblPlotter
                             if (!PreventSpindle)
                             { SpindleOn(gcodeValue, cmt); }
                             else
-                            { gcodeValue.AppendFormat("( {0}-3003: Spindle stays off )\r\n", CodeMessage.Attention); }
+                            { gcodeValue.AppendFormat("( {0}-3003: Spindle stays off )\r\n", CodeMessageLevel.Attention); }
                         }
                     }
                 }

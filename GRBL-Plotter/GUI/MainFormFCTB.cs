@@ -1560,9 +1560,9 @@ namespace GrblPlotter
     #region code messages
     internal static class CodeMessage
     {
-        internal const string Attention = "Attention";
-        internal const string Warning = "Warning";
-        internal const string Error = "Error";
+        internal const string Attention = CodeMessageLevel.Attention;
+        internal const string Warning = CodeMessageLevel.Warning;
+        internal const string Error = CodeMessageLevel.Error;
 
         internal static Dictionary<string, string> MessageCode = new Dictionary<string, string>();
 

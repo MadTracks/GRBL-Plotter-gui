@@ -960,7 +960,7 @@ namespace GrblPlotter
             Logger.Info("▼▼▼▼  Graphic - CreateGCode count:{0}  dimX:{1:0.0}  dimY:{2:0.0}", completeGraphic.Count, actualDimension.dimx, actualDimension.dimy);
 
             if (graphicInformation.ImportOutputRelative)
-            { SetHeaderMessage(string.Format(" {0}-2010: GCode for relative movement commands G91 will be generated", CodeMessage.Warning)); }
+            { SetHeaderMessage(string.Format(" {0}-2010: GCode for relative movement commands G91 will be generated", CodeMessageLevel.Warning)); }
 
             int maxOpt = GetOptionsAmount();
             int actOpt = 0;
@@ -1199,7 +1199,7 @@ namespace GrblPlotter
                 CalculateTangentialAxis();
                 SetHeaderInfo(string.Format(" Option: Tangential axis: '{0}'", ImportSettings.Current.importGCTangentialAxis));
                 if ((ImportSettings.Current.importGCTangentialAxis == "Z") && (ImportSettings.Current.importGCZEnable))
-                    SetHeaderMessage(string.Format(" {0}-2001: Z is used as tangential axis AND as Pen-up/down axis", CodeMessage.Warning));
+                    SetHeaderMessage(string.Format(" {0}-2001: Z is used as tangential axis AND as Pen-up/down axis", CodeMessageLevel.Warning));
             }
             else
             {
@@ -1272,7 +1272,7 @@ namespace GrblPlotter
             if ((maxObjectCountBeforeReducingXML > 0) && (completeGraphic.Count > maxObjectCountBeforeReducingXML))
             {
                 Logger.Warn("███► CreateGCode disable figure XML code to keep usability (completeGraphic.Count > {0}), count:{1}  ⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠", maxObjectCountBeforeReducingXML, completeGraphic.Count);
-                SetHeaderMessage(string.Format(" {0}-2002: high amount of Figure objects, count:{1},  max:{2}", CodeMessage.Warning, completeGraphic.Count.ToString(), maxObjectCountBeforeReducingXML.ToString()));
+                SetHeaderMessage(string.Format(" {0}-2002: high amount of Figure objects, count:{1},  max:{2}", CodeMessageLevel.Warning, completeGraphic.Count.ToString(), maxObjectCountBeforeReducingXML.ToString()));
                 SetHeaderMessage(" Figure codes will be summarized to one Figure.");
                 graphicInformation.FigureEnable = false;
             }

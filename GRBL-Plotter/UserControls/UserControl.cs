@@ -49,7 +49,7 @@ namespace GrblPlotter.UserControls
 {
     public enum CommandProtocol { Marlin, grblOld, grblCanJog }
     public enum GuiControl { streamStart, streamStartSection, streamStop, streamPause, streamCheck, simulateStart, simulateStop, simulatePause, simulateFaster, simulateSlower, guiUpdate, highligh, reloadGraphic, invalidate, openForm, customButton, useToolList }
-    public enum DeviceSelection { Laser, Plotter, Router, Individual }
+    // DeviceSelection -> GCodeCreation\SharedTypes.cs (motor 14 yerde kullaniyor)
 
     public struct DistFeed
     {

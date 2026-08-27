@@ -1,0 +1,77 @@
+# GRBL-Plotter — çalışma kuralları
+
+Bu depo `svenhb/GRBL-Plotter`'ın hard fork'u. Upstream ile birleştirme kaygısı yok.
+Hedef: import motorunu UI'dan ayırmak, sonra UI'ı kademeli modernleştirmek.
+
+## Derleme ve test
+
+**Her zaman `.\build.ps1` kullan.** `dotnet test`i doğrudan çağırma.
+
+Sebep: ana proje eski tarz csproj (packages.config, WinForms .resx) ve yalnızca Visual
+Studio'nun full MSBuild'i ile derleniyor. SDK tarzı test projesi ise `dotnet` istiyor.
+Bu makinedeki VS'de .NET SDK bileşeni kurulu değil. `build.ps1` sırayı garanti eder;
+atlarsan testler bayat bir binary'ye karşı koşar.
+
+- `.\build.ps1` — ana proje + 84 test (~2 dk)
+- `.\build.ps1 -SkipTests` — yalnız derleme
+- `.\build.ps1 -UpdateGolden` — golden dosyaları yeniden üret
+
+Test projesi bilerek `.sln`'e **eklenmedi**; eklenirse sln derlemesi kırılır.
+
+## Değişmezler
+
+Bunlar tercih değil, kırılırsa iş geri alınır:
+
+1. **Golden testler yeşil kalmalı.** `GRBL-Plotter.Tests/golden/` altındaki 28 dosya
+   bugünkü davranışı donduruyor — *doğru* davranışı değil. Bir golden değiştiyse ya
+   davranışı bozdun ya da bilinçli olarak değiştirdin; ikisini ayırt etmeden commit'leme.
+
+2. **`GRBL-Plotter/GCodeCreation/` (CreateFromForm hariç) motor katmanıdır.**
+   Buraya şunları **ekleme**:
+   - `Properties.Settings` okuması → `ImportSettings.Current` kullan
+   - `MessageBox` → `ImportNotifier.Show()` kullan
+   - `System.Windows.Forms` → tek istisna `GCodeFromPDNJson.cs` (pano erişimi, henüz çıkarılmadı)
+   - GUI/ veya UserControls/ içinde tanımlı tiplere yeni referans
+
+   Bu katman `GrblPlotter.Core` olarak ayrılacak. O gün derleyici zorlayacak; bugün
+   zorlamıyor, o yüzden kural burada yazılı.
+
+3. **Vendored koda dokunma:** `GCodeCreation/Vectorize/CsPotrace.cs`,
+   `CreateFromForm/BarcodeLib*.cs`, `DLLs/` altındaki her şey.
+
+4. **Sayı ayrıştırmasında her zaman `CultureInfo.InvariantCulture`.**
+   Türkçe arayüzde nokta binlik ayracı sayılıyor. Bu hata bir kez gerçekleşti:
+   drill dosyasında `T1C0.0394` çapı 394 inç okundu, 1 mm'lik delik 10 metre oldu.
+   `CultureInvarianceTests` bunu yakalar — yeni importer eklersen o testi de besle.
+
+## Bilinen açık hata
+
+**`ToolList` sızıntısı.** Kalem genişlikleri statik `ToolList.toolListArray`'den geliyor
+ve import'lar arasında sıfırlanmıyor; `MainFormLoadFile.cs`'te `ToolList.Init()` çağrısı
+yorum satırında. Aynı süreçte A sonra B dosyasını import etmek B'ye yanlış kalem
+genişliği verebiliyor. Düzeltilmedi çünkü çıktıyı değiştirir — golden'ların yenilenmesi
+ve gözden geçirilmesi gerekir.
+
+## Mimari kararlar
+
+- **UI yönü:** WPF'e tam geçiş **yok**. WinForms kabuğu kalıyor, paneller tek tek
+  WebView2/React adalarıyla değiştirilecek. Kamera, jog ve streaming native kalacak —
+  canlı video köprüden geçmez, jog gecikmesi güvenlik riski.
+- **.NET 9 ertelendi.** Faz 3'te AForge değişimiyle birlikte yeniden değerlendirilecek;
+  AForge hem en büyük engel hem de kamera için zaten değiştirilmesi gereken şey.
+- **Diller:** yalnız İngilizce + Türkçe. Diğer 12 dilin resx'leri silindi.
+
+## Sınır katmanı
+
+Motor artık uygulamadan üç şeyi kanca üzerinden alıyor. Yenisini eklersen aynı kalıbı izle:
+
+| Kanca | Kuran | Ne yapar |
+|---|---|---|
+| `ImportSettings.Provider` | `ImportSettingsProvider.Install()` | 271 ayarın anlık görüntüsü |
+| `ImportNotifier.Sink` | `Program.cs` | Kullanıcı bildirimi (MessageBox) |
+| `GcodeDefaultsApplied` | — | Motor yazar, GUI raporu okur |
+
+Kancalar `Program.cs`'te açılışta kurulur, `TestEnv.Reset()` testler için kurar.
+`ImportSettings.Refresh()` her importer'ın giriş noktasında çağrılır — `Graphic.Init`'te
+**değil**: `ConvertSVG` `Init`'ten önce ayar okuyor ve bayat görüntü SVG'yi 25.4 kat
+küçültüyor.

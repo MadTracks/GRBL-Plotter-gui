@@ -470,7 +470,7 @@ namespace GrblPlotter //DXFImporter
             if (ImportSettings.Current.importDXFDontPlot && layerPlot.ContainsKey(layerName) && !layerPlot[layerName])
             {
                 Graphic.SetHeaderInfo(string.Format(" Hide DXF Entity:{0}  of Layer:{1}  ", entity.GetType(), layerName));
-                Graphic.SetHeaderMessage(string.Format(" {0}-1202: DXF Layer '{1}' is not visible or plotting is disabled and will not be imported", CodeMessage.Attention, layerName));
+                Graphic.SetHeaderMessage(string.Format(" {0}-1202: DXF Layer '{1}' is not visible or plotting is disabled and will not be imported", CodeMessageLevel.Attention, layerName));
                 return;
             }
 
@@ -761,7 +761,7 @@ namespace GrblPlotter //DXFImporter
                 {
                     Logger.Error("DXFSpline degree:{0} Layer:{1}", spline.Degree, layerName);
                     Graphic.SetHeaderInfo(" DXFSpline Error: degree < 2 ");
-                    Graphic.SetHeaderMessage(string.Format(" {0}: Can't process DXFSpline with degree < 2 in layer {1}", CodeMessage.Error, layerName));
+                    Graphic.SetHeaderMessage(string.Format(" {0}: Can't process DXFSpline with degree < 2 in layer {1}", CodeMessageLevel.Error, layerName));
                 }
             }
             #endregion
@@ -987,7 +987,7 @@ namespace GrblPlotter //DXFImporter
             else
             {
                 Graphic.SetHeaderInfo(" Unknown DXF Entity: " + entity.GetType().ToString());
-                Graphic.SetHeaderMessage(string.Format(" {0}-1201: Unknown DXF Entity: {1}", CodeMessage.Attention, entity.GetType().ToString()));
+                Graphic.SetHeaderMessage(string.Format(" {0}-1201: Unknown DXF Entity: {1}", CodeMessageLevel.Attention, entity.GetType().ToString()));
             }
         }
 

@@ -103,7 +103,7 @@ namespace GrblPlotter
                     }
                     else
                     {
-                        Graphic.SetHeaderMessage(string.Format(" {0}-1103: Not supported SVG element: '{1}'", CodeMessage.Warning, nElement.Name));
+                        Graphic.SetHeaderMessage(string.Format(" {0}-1103: Not supported SVG element: '{1}'", CodeMessageLevel.Warning, nElement.Name));
                     }
                 }
                 else if (node.NodeType == System.Xml.XmlNodeType.Text)               // Add text to myPath
@@ -298,7 +298,7 @@ namespace GrblPlotter
                     if (nElement.Name == (nspace + "tspan"))
                     { txt += StripWhiteSpace(nElement.Value.ToString(), textPathCount); }
                     Graphic.SetHeaderInfo(" Unsupported SVG element order: 'tspan' within 'textPath'");
-                    Graphic.SetHeaderMessage(string.Format(" {0}-1105: 'tspan' within 'textPath' is not supported", CodeMessage.Warning));
+                    Graphic.SetHeaderMessage(string.Format(" {0}-1105: 'tspan' within 'textPath' is not supported", CodeMessageLevel.Warning));
                 }
             }
 
@@ -671,7 +671,7 @@ namespace GrblPlotter
                 {
                     if (element.Attribute(notImplemented[i]) != null)
                     {
-                        Graphic.SetHeaderMessage(string.Format(" {0}-1106: Attribute is not implemented: '{1}'", CodeMessage.Warning, notImplemented[i]));
+                        Graphic.SetHeaderMessage(string.Format(" {0}-1106: Attribute is not implemented: '{1}'", CodeMessageLevel.Warning, notImplemented[i]));
                     }
                 }
                 return rotation;
