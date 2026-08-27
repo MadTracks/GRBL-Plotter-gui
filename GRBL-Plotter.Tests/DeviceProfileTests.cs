@@ -11,16 +11,22 @@
  *  çalışıyor ve donduruluyor. Individual ayrı bir dal: UseSpecificDevice() false
  *  döner, motor cihaz profilini hiç uygulamaz (feed F2000 = ayar varsayılanı).
  *
- *  NE KAPSAMIYOR: "doğru cihazın DEĞERLERİ okundu mu" sorusunu cevaplamıyor.
- *  TestEnv.InstallDeviceProfiles(distinct: true) her cihaza farklı FeedXY/FinalS
- *  veriyor ve MyControl.GetActualDevice() bunları doğru döndürüyor (ölçüldü), ama
- *  çıktıdaki F/S değerleri hâlâ DeviceToolProperties varsayılanları (F999, S9).
- *  Demek ki emit edilen feed MyControl'ün cihaz özelliklerinden değil, muhtemelen
- *  ToolList girdilerinin kendi DeviceToolProperties'lerinden geliyor
- *  (bkz. ToolList.GetToolFill(toolNr, MyControl.SelectedDevice)).
+ *  NE KAPSAMIYOR: "doğru cihazın DEĞERLERİ okundu mu" sorusunu cevaplamıyor - ve
+ *  bunun sebebi izlendi. Feed/speed üç katmanda yazılıyor, sonuncusu öncekini eziyor:
  *
- *  Cihaz profilini veriye çevirmeden ÖNCE bunun izi sürülmeli: değer yolu
- *  anlaşılmadan yapılan bir dönüşümü bu testler yakalayamaz.
+ *    1. Gcode.Setup()            :568  <- GcodeDefaults.FeedXY (ayarlar)
+ *    2. MyControl.OverideGcodeSetup() :613  <- SEÇİLİ CİHAZ profili
+ *    3. Gcode.GetValuesFromToolList() :1626 <- ARAÇ LİSTESİNİN cihaz-başına değerleri
+ *
+ *  InstallDeviceProfiles(distinct: true) 2. katmanı değiştiriyor (ölçüldü:
+ *  GetActualDevice().FeedXY = 111), ama 3. katman onu ToolList girdisinin
+ *  DeviceToolProperties varsayılanıyla (999) eziyor. Individual'da F2000
+ *  görülmesinin sebebi de bu: 2. ve 3. katman hiç çalışmıyor.
+ *
+ *  Sonuç: MyControl üç değer kaynağından yalnızca biri ve en kolay ezileni.
+ *  Cihaz profilini veriye çevirirken bu katman SIRASI korunmalı; matrisi
+ *  değer düzeyinde anlamlı kılmak için ToolList girdilerinin de cihaz başına
+ *  farklı doldurulması gerekir (ToolList statiği ayrıca sızıntılı, bkz. CLAUDE.md).
  */
 
 using GrblPlotter.UserControls;   // MyControl, DeviceSelection

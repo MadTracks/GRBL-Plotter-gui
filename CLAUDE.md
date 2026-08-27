@@ -52,6 +52,25 @@ yorum satırında. Aynı süreçte A sonra B dosyasını import etmek B'ye yanl�
 genişliği verebiliyor. Düzeltilmedi çünkü çıktıyı değiştirir — golden'ların yenilenmesi
 ve gözden geçirilmesi gerekir.
 
+## Feed / speed değerleri nereden geliyor
+
+Üç katman, sonuncusu öncekini eziyor. `MyControl`'ü veriye çevirirken bu **sıra**
+korunmalı:
+
+| # | Nerede | Kaynak |
+|---|---|---|
+| 1 | `Gcode.Setup()` — `Graphic2GCodeRelated.cs:568` | `GcodeDefaults.FeedXY` (ayarlar) |
+| 2 | `MyControl.OverideGcodeSetup()` — `:613` | Seçili cihaz profili |
+| 3 | `Gcode.GetValuesFromToolList()` — `:1626` | Araç listesinin cihaz-başına değerleri |
+
+Yani `MyControl` üç kaynaktan yalnızca biri ve en kolay ezileni. Araç listesi
+kullanıldığında baskın kaynak 3. katman — ve `ToolList` statiği sızıntılı, yani
+o katman import'lar arasında kirlenebiliyor.
+
+`DeviceProfileTests` 2. katmanı değiştirip 3. katmanın ezdiğini gösteriyor;
+matrisi değer düzeyinde anlamlı kılmak için `ToolList` girdileri de cihaz başına
+farklı doldurulmalı.
+
 ## Mimari kararlar
 
 - **UI yönü:** WPF'e tam geçiş **yok**. WinForms kabuğu kalıyor, paneller tek tek
