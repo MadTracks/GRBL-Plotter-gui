@@ -56,7 +56,6 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows;
-using MessageBox = System.Windows.Forms.MessageBox;
 
 namespace GrblPlotter
 {
@@ -132,11 +131,11 @@ namespace GrblPlotter
 
             if (String.IsNullOrEmpty(file))
             {
-                MessageBox.Show("Empty file name");
+                ImportNotifier.Show("Empty file name");
                 return false;
             }
             else if (file.Substring(0, 4) == "http")
-            { MessageBox.Show("Load via http is not supported up to now"); }
+            { ImportNotifier.Show("Load via http is not supported up to now"); }
             else
             {
                 if (File.Exists(file))
@@ -149,10 +148,10 @@ namespace GrblPlotter
                     catch (Exception err)
                     {
                         Logger.Error(err, "Error loading Gerber Code");
-                        MessageBox.Show("Error '" + err.Message + "' in Gerber file " + file); //throw;
+                        ImportNotifier.Show("Error '" + err.Message + "' in Gerber file " + file); //throw;
                     }
                 }
-                else { MessageBox.Show("Gerber file does not exist: " + file); return false; }
+                else { ImportNotifier.Show("Gerber file does not exist: " + file); return false; }
             }
             return false;
         }

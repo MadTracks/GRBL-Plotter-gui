@@ -129,7 +129,6 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media;
 using System.Xml.Linq;
-using MessageBox = System.Windows.Forms.MessageBox;
 
 namespace GrblPlotter
 {
@@ -210,7 +209,7 @@ namespace GrblPlotter
             catch (Exception e)
             {
                 Logger.Error(e, "Error loading SVG-Code ");
-                MessageBox.Show("Error '" + e.ToString() + "' in XML string ");
+                ImportNotifier.Show("Error '" + e.ToString() + "' in XML string ");
                 return false;
             }
         }
@@ -227,14 +226,14 @@ namespace GrblPlotter
             backgroundEvent = e;
 
             if (String.IsNullOrEmpty(filePath) || (filePath.Length < 5))
-            { MessageBox.Show("Empty file name"); return false; }
+            { ImportNotifier.Show("Empty file name"); return false; }
             else if (filePath.Substring(0, 4) == "http")
             {
                 string content = "";
                 using (var wc = new System.Net.WebClient())
                 {
                     try { content = wc.DownloadString(filePath); }
-                    catch { MessageBox.Show("Could not load content from " + filePath); }
+                    catch { ImportNotifier.Show("Could not load content from " + filePath); }
                 }
                 if ((!String.IsNullOrEmpty(content)) && ((content.Contains("<?xml")) || (content.Contains("<svg"))))    // (content.IndexOf("<?xml") == 0)
                 {
@@ -253,7 +252,7 @@ namespace GrblPlotter
                 else
                 {
                     int len = Math.Min(50, content.Length);
-                    MessageBox.Show("This is probably not a SVG document.\r\nFirst line: " + content.Substring(0, len));
+                    ImportNotifier.Show("This is probably not a SVG document.\r\nFirst line: " + content.Substring(0, len));
                 }
             }
             else
@@ -273,10 +272,10 @@ namespace GrblPlotter
                     catch (Exception err)
                     {
                         Logger.Error(err, "Error loading SVG-Code ");
-                        MessageBox.Show("Error '" + err.ToString() + "' in XML file " + filePath + "\r\n\r\nTry to save file with other encoding e.g. UTF-8");
+                        ImportNotifier.Show("Error '" + err.ToString() + "' in XML file " + filePath + "\r\n\r\nTry to save file with other encoding e.g. UTF-8");
                     }
                 }
-                else { MessageBox.Show("File does not exist: " + filePath); return false; }
+                else { ImportNotifier.Show("File does not exist: " + filePath); return false; }
             }
             return false;
         }

@@ -28,7 +28,6 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
-using System.Windows.Forms;
 
 //#pragma warning disable CA1303	// Do not pass literals as localized parameters
 //#pragma warning disable CA1305
@@ -75,12 +74,12 @@ namespace GrblPlotter
 
             if (String.IsNullOrEmpty(file))
             {
-                MessageBox.Show("Empty file name");
+                ImportNotifier.Show("Empty file name");
                 return false;
             }
             else if (file.Substring(0, 4) == "http")
             {
-                MessageBox.Show("Load via http is not supported up to now");
+                ImportNotifier.Show("Load via http is not supported up to now");
             }
             else
             {
@@ -102,14 +101,14 @@ namespace GrblPlotter
                         ConvertDrill(drillCoordinates, file_drd);
                     }
                     catch //(Exception err)
-                    { //MessageBox.Show("Error '" + e.ToString() + "' in file " + file_drd); return false; }
-                        MessageBox.Show("Error in file " + file_drd);
+                    { //ImportNotifier.Show("Error '" + e.ToString() + "' in file " + file_drd); return false; }
+                        ImportNotifier.Show("Error in file " + file_drd);
                     }
                 }
                 else
                 {
                     ConversionInfo += "Error: DRD-File not found ";
-                    MessageBox.Show("Drill file does not exist: " + file_drd); return false;
+                    ImportNotifier.Show("Drill file does not exist: " + file_drd); return false;
                 }
             }
             return Graphic.CreateGCode();

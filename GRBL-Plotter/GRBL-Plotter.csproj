@@ -168,6 +168,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="GCodeCreation\ImportSettings.cs" />
+    <Compile Include="GCodeCreation\ImportNotifier.cs" />
+    <Compile Include="GUI\GcodeSummary.cs" />
     <Compile Include="GUI\ImportSettingsProvider.cs" />
     <Compile Include="GCodeCreation\CreateFromForm\BarcodeLib.cs" />
     <Compile Include="GCodeCreation\CreateFromForm\BarcodeLibSymbologies.cs" />
@@ -212,9 +214,6 @@
     <Compile Include="GCodeCreation\GraphicGenerateSpecial.cs" />
     <Compile Include="GCodeCreation\GraphicGenerateTangential.cs" />
     <Compile Include="GCodeCreation\GraphicGenerateTransform.cs" />
-    <Compile Include="GCodeCreation\GraphicWorker.cs">
-      <SubType>Form</SubType>
-    </Compile>
     <Compile Include="GCodeCreation\ImportFromFile\GCodeFromCsv.cs" />
     <Compile Include="GCodeCreation\GraphicCollectData.cs" />
     <Compile Include="GCodeCreation\ImportFromFile\GCodeFromGerber.cs" />

@@ -106,7 +106,6 @@ using System.Linq;
 using System.Text;
 using System.Windows;
 using System.Windows.Media;
-using MessageBox = System.Windows.Forms.MessageBox;
 
 namespace GrblPlotter //DXFImporter
 {
@@ -180,14 +179,14 @@ namespace GrblPlotter //DXFImporter
             backgroundEvent = e;
 
             if (String.IsNullOrEmpty(filePath))
-            { MessageBox.Show("Empty file name"); return false; }
+            { ImportNotifier.Show("Empty file name"); return false; }
             else if (filePath.Substring(0, 4) == "http")
             {
                 string content = "";
                 using (var wc = new System.Net.WebClient())
                 {
                     try { content = wc.DownloadString(filePath); }
-                    catch { MessageBox.Show("Could not load content from " + filePath); }
+                    catch { ImportNotifier.Show("Could not load content from " + filePath); }
                 }
                 int pos = content.IndexOf("dxfrw");
                 if ((!String.IsNullOrEmpty(content)) && (pos >= 0) && (pos < 8))
@@ -203,12 +202,12 @@ namespace GrblPlotter //DXFImporter
                         }
                     }
                     catch (Exception err)
-                    { MessageBox.Show("Error '" + err.ToString() + "' in DXF file " + filePath); }
+                    { ImportNotifier.Show("Error '" + err.ToString() + "' in DXF file " + filePath); }
                 }
                 else
                 {
                     int len = Math.Min(50, content.Length);
-                    MessageBox.Show("This is probably not a DXF document.\r\nFirst line: " + content.Substring(0, len));
+                    ImportNotifier.Show("This is probably not a DXF document.\r\nFirst line: " + content.Substring(0, len));
                 }
             }
             else
@@ -222,9 +221,9 @@ namespace GrblPlotter //DXFImporter
                             return false;// "(File could not be loaded)";
                     }
                     catch (Exception err)
-                    { MessageBox.Show("Error '" + err.ToString() + "' in DXF file " + filePath); }
+                    { ImportNotifier.Show("Error '" + err.ToString() + "' in DXF file " + filePath); }
                 }
-                else { MessageBox.Show("File does not exist: " + filePath); return false; }
+                else { ImportNotifier.Show("File does not exist: " + filePath); return false; }
             }
             return ConvertDXF(filePath);
         }
@@ -276,7 +275,7 @@ namespace GrblPlotter //DXFImporter
             catch (IOException err)
             {
                 Logger.Error(err, "loading the file failed IOException ");
-                MessageBox.Show("The file could not be opened - perhaps already open in other application?\r\n" + err.ToString());
+                ImportNotifier.Show("The file could not be opened - perhaps already open in other application?\r\n" + err.ToString());
             }
             catch (Exception err)
             {
@@ -292,7 +291,7 @@ namespace GrblPlotter //DXFImporter
             catch (IOException err)
             {
                 Logger.Error(err, "loading the file failed IOException ");
-                MessageBox.Show("The file could not be opened - perhaps already open in other application?\r\n" + err.ToString());
+                ImportNotifier.Show("The file could not be opened - perhaps already open in other application?\r\n" + err.ToString());
             }
             catch (Exception err)
             {

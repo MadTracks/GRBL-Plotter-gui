@@ -37,6 +37,17 @@ namespace GrblPlotter
             // sinir katmani. Motor artik Properties.Settings'i dogrudan tanimiyor.
             ImportSettingsProvider.Install();
 
+            // Motor artik MessageBox'i tanimiyor; bildirimleri buraya yonlendiriyor.
+            // Davranis eskisiyle birebir: baslik yoksa duz kutu, varsa ikonlu hali.
+            ImportNotifier.Sink = (text, title) =>
+            {
+                if (string.IsNullOrEmpty(title))
+                    MessageBox.Show(text);
+                else
+                    MessageBox.Show(text, title, MessageBoxButtons.OK, MessageBoxIcon.Error,
+                        MessageBoxDefaultButton.Button1, MessageBoxOptions.DefaultDesktopOnly);
+            };
+
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             //      bool newInstance;

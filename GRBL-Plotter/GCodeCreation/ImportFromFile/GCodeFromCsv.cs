@@ -47,7 +47,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows;
-using MessageBox = System.Windows.Forms.MessageBox;
 
 //#pragma warning disable CA1303	// Do not pass literals as localized parameters
 
@@ -92,9 +91,9 @@ namespace GrblPlotter
             backgroundEvent = e;
 
             if (String.IsNullOrEmpty(filePath))
-            { MessageBox.Show("Empty file name"); return false; }
+            { ImportNotifier.Show("Empty file name"); return false; }
             else if (filePath.Substring(0, 4) == "http")
-            { MessageBox.Show("Load via http is not supported up to now"); }
+            { ImportNotifier.Show("Load via http is not supported up to now"); }
             else
             {
                 if (File.Exists(filePath))
@@ -107,11 +106,11 @@ namespace GrblPlotter
                     catch //(Exception err)
                     {
                         Logger.Error("Error loading CSV Code");
-                        //MessageBox.Show("Error '" + e.ToString() + "' in CSV file " + filePath); return false;throw; 
-                        MessageBox.Show("Error in CSV file " + filePath);  //throw;
+                        //ImportNotifier.Show("Error '" + e.ToString() + "' in CSV file " + filePath); return false;throw; 
+                        ImportNotifier.Show("Error in CSV file " + filePath);  //throw;
                     }
                 }
-                else { MessageBox.Show("CSV file does not exist: " + filePath); return false; }
+                else { ImportNotifier.Show("CSV file does not exist: " + filePath); return false; }
             }
             return false;
         }

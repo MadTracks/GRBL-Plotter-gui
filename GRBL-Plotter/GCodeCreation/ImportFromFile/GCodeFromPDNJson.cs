@@ -55,6 +55,9 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
+// Clipboard / DataFormats / IDataObject - ConvertBitmap'in panodan yapistirma yolu.
+// Core'a tasinmadan once bu giris uygulama tarafina alinmali: pano okuma bir
+// uygulama isi, motorun gorevi kendisine verilen veriyi islemek.
 using System.Windows.Forms;
 
 namespace GrblPlotter
@@ -121,7 +124,7 @@ namespace GrblPlotter
 
             if (String.IsNullOrEmpty(filePath))
             {
-                MessageBox.Show("Empty file name");
+                ImportNotifier.Show("Empty file name");
                 return false;
             }
             else if (filePath.Substring(0, 4) == "http")
@@ -130,7 +133,7 @@ namespace GrblPlotter
                 using (var wc = new System.Net.WebClient())
                 {
                     try { content = wc.DownloadString(filePath); }
-                    catch { MessageBox.Show("Could not load content from " + filePath); }
+                    catch { ImportNotifier.Show("Could not load content from " + filePath); }
                 }
 
                 if (!String.IsNullOrEmpty(content))
@@ -156,7 +159,7 @@ namespace GrblPlotter
                         catch (Exception err)
                         {
                             Logger.Error(err, "Error loading PDN-Json Code from {0} ", filePath);
-                            MessageBox.Show("Error '" + err.ToString() + "' in PDN-Json file " + filePath);// throw;
+                            ImportNotifier.Show("Error '" + err.ToString() + "' in PDN-Json file " + filePath);// throw;
                         }
                     }
                 }
@@ -185,11 +188,11 @@ namespace GrblPlotter
                         catch (Exception err)
                         {
                             Logger.Error(err, "Error loading PDN-Json Code");
-                            MessageBox.Show("Error '" + err.ToString() + "' in PDN-Json file " + filePath);// throw;
+                            ImportNotifier.Show("Error '" + err.ToString() + "' in PDN-Json file " + filePath);// throw;
                         }
                     }
                 }
-                else { MessageBox.Show("PDN-Json file does not exist: " + filePath); return false; }
+                else { ImportNotifier.Show("PDN-Json file does not exist: " + filePath); return false; }
             }
             return false;
         }
@@ -576,7 +579,7 @@ namespace GrblPlotter
             catch (Exception err)
             {
                 Logger.Error(err, "DoMyTrace ");
-                MessageBox.Show(Localization.GetString("importMessagePDNJErrorMyTrace"), Localization.GetString("codeMessage_error"), MessageBoxButtons.OK, MessageBoxIcon.Error, MessageBoxDefaultButton.Button1, MessageBoxOptions.DefaultDesktopOnly);
+                ImportNotifier.Show(Localization.GetString("importMessagePDNJErrorMyTrace"), Localization.GetString("codeMessage_error"));
             }
             int scl = GeometricVectorize.pixelScale;
             string penColor;
