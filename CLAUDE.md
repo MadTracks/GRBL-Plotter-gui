@@ -69,6 +69,7 @@ Motor artık uygulamadan üç şeyi kanca üzerinden alıyor. Yenisini eklersen 
 |---|---|---|
 | `ImportSettings.Provider` | `ImportSettingsProvider.Install()` | 271 ayarın anlık görüntüsü |
 | `ImportNotifier.Sink` | `Program.cs` | Kullanıcı bildirimi (MessageBox) |
+| `ImportHost.*` | `Program.cs` | Sürüm, yerelleştirme, telemetri, dosya yolları |
 | `GcodeDefaultsApplied` | — | Motor yazar, GUI raporu okur |
 
 Kancalar `Program.cs`'te açılışta kurulur, `TestEnv.Reset()` testler için kurar.

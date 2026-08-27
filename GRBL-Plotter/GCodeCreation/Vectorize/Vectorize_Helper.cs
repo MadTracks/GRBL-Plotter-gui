@@ -107,7 +107,7 @@ namespace GrblPlotter
                     pixelPath.RemoveAt(Geti(a));
                 }
                 iRemove.Clear();
-                myBitmap.Save(Datapath.LogFiles + "\\bitmap1.png");
+                myBitmap.Save(ImportHost.LogFolder() + "\\bitmap1.png");
 
                 return true;
             }

@@ -72,6 +72,15 @@ namespace GrblPlotter.Tests
             // kurmazsak tüm ayarlar tip varsayılanında kalır ve golden'lar anlamsızlaşır.
             ImportSettingsProvider.Install();
 
+            // Motorun uygulamadan aldığı servisler. Uygulamadakiyle aynı kaynaklara
+            // bağlanıyor ki golden'lar gerçek davranışı dondurmuş olsun.
+            ImportHost.Version = MyApplication.GetVersion;
+            ImportHost.Localize = Localization.GetString;
+            ImportHost.ReportException = EventCollector.StoreException;
+            ImportHost.DataFolder = () => Datapath.Data;
+            ImportHost.LogFolder = () => Datapath.LogFiles;
+            ImportHost.ResolvePath = Datapath.MakeAbsolutePath;
+
             CultureInfo ci = CultureInfo.GetCultureInfo(culture);
             Thread.CurrentThread.CurrentCulture = ci;
             Thread.CurrentThread.CurrentUICulture = ci;

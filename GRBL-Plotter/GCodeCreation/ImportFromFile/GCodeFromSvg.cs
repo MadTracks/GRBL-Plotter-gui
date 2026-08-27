@@ -310,7 +310,7 @@ namespace GrblPlotter
             if (ImportSettings.Current.importSVGAddOnEnable)
             {
                 string fileRaw = ImportSettings.Current.importSVGAddOnFile;
-                string file = Datapath.MakeAbsolutePath(fileRaw);
+                string file = ImportHost.ResolvePath(fileRaw);
                 if (File.Exists(file))
                 {
                     Logger.Info("▼▲▼▲ ConvertSVG add from file {0}", file);

@@ -37,6 +37,14 @@ namespace GrblPlotter
             // sinir katmani. Motor artik Properties.Settings'i dogrudan tanimiyor.
             ImportSettingsProvider.Install();
 
+            // Motorun uygulamadan aldigi servisler (bkz. ImportHost).
+            ImportHost.Version         = MyApplication.GetVersion;
+            ImportHost.Localize        = Localization.GetString;
+            ImportHost.ReportException = EventCollector.StoreException;
+            ImportHost.DataFolder      = () => Datapath.Data;
+            ImportHost.LogFolder       = () => Datapath.LogFiles;
+            ImportHost.ResolvePath     = Datapath.MakeAbsolutePath;
+
             // Motor artik MessageBox'i tanimiyor; bildirimleri buraya yonlendiriyor.
             // Davranis eskisiyle birebir: baslik yoksa duz kutu, varsa ikonlu hali.
             ImportNotifier.Sink = (text, title) =>

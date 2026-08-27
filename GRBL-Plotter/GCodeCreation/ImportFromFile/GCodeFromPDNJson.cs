@@ -76,9 +76,13 @@ namespace GrblPlotter
         private static Dictionary<Color, int> differentColor = new Dictionary<Color, int>();
         private static List<KeyValuePair<Color, int>> colorsToUse = new List<KeyValuePair<Color, int>>();
 
+        // Bu baslangic degeri kullanilmadan once ConvertBitmap icinde yeniden atanir.
+        // Statik baslatici oldugu icin burada BAYAT anlik goruntuden okur - guvenmeyin.
         private static double resoPxMm = (double)ImportSettings.Current.importPDNDpi;
 
-        private static string temOutput = Datapath.Data + "\\_imageProcessing";
+        // Tembel: statik alan olsaydi tip yuklenirken - ImportHost kurulmadan once -
+        // hesaplanir ve bos yola yazardi.
+        private static string temOutput => ImportHost.DataFolder() + "\\_imageProcessing";
         private static bool logSaveImages = true;
 
         // Trace, Debug, Info, Warn, Error, Fatal
@@ -579,7 +583,7 @@ namespace GrblPlotter
             catch (Exception err)
             {
                 Logger.Error(err, "DoMyTrace ");
-                ImportNotifier.Show(Localization.GetString("importMessagePDNJErrorMyTrace"), Localization.GetString("codeMessage_error"));
+                ImportNotifier.Show(ImportHost.Localize("importMessagePDNJErrorMyTrace"), ImportHost.Localize("codeMessage_error"));
             }
             int scl = GeometricVectorize.pixelScale;
             string penColor;
@@ -686,7 +690,7 @@ namespace GrblPlotter
             {
                 string errString = string.Format("#### CountImageColors: size:{0} x {1}  bits:{2}  psize:{3}  index:{4}", bmp.Width, bmp.Height, System.Drawing.Image.GetPixelFormatSize(bmp.PixelFormat), psize, index);
                 Logger.Error(err, "{0}  ", errString);
-                EventCollector.StoreException(errString + "  " + err.Message);
+                ImportHost.ReportException(errString + "  " + err.Message);
             }
             finally
             {
@@ -748,7 +752,7 @@ namespace GrblPlotter
             {
                 string errString = string.Format("SetTo8bpp: size:{0} x {1}  bits:{2}", input.Width, input.Height, System.Drawing.Image.GetPixelFormatSize(input.PixelFormat));
                 Logger.Error(err, " {0}  ", errString);
-                EventCollector.StoreException(errString + "  " + err.Message);
+                ImportHost.ReportException(errString + "  " + err.Message);
             }
             finally
             {

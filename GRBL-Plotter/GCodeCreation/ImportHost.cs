@@ -1,0 +1,41 @@
+/*  Motorun barindiran uygulamadan ihtiyac duydugu servisler.
+ *
+ *  ImportSettings (ayarlar) ve ImportNotifier (bildirim) ile ayni kalibi izler:
+ *  Core sadece bir kanca tanimlar, uygulama acilista doldurur. Aradaki fark,
+ *  bunlarin tek tek ayri sinif olmayi hak etmeyecek kadar kucuk olmasi - hepsi
+ *  birlikte 12 cagri yeri.
+ *
+ *  Bu bir "cop torbasi" degil: yuzey bilerek dar tutuluyor. Buraya yeni bir uye
+ *  eklemeden once sor - motorun gercekten uygulamadan mi almasi gerekiyor, yoksa
+ *  o bilgi Core'a mi ait? Ikincisi ise tipi tasi, kanca ekleme.
+ *
+ *  Varsayilanlar zararsiz: kanca kurulmazsa motor calisir ama surum bos doner,
+ *  yerellestirme anahtari oldugu gibi kalir, hata bildirimi yutulur. Testler
+ *  TestEnv.Reset() icinde kendi kancalarini kuruyor.
+ */
+
+using System;
+
+namespace GrblPlotter
+{
+    public static class ImportHost
+    {
+        /// <summary>G-code basligina yazilan uygulama surumu.</summary>
+        public static Func<string> Version { get; set; } = () => "";
+
+        /// <summary>Yerellestirme anahtarini metne cevirir.</summary>
+        public static Func<string, string> Localize { get; set; } = key => key;
+
+        /// <summary>Yutulan istisnalari raporlar (telemetri).</summary>
+        public static Action<string> ReportException { get; set; } = _ => { };
+
+        /// <summary>data klasoru - PDN import'u ara goruntuleri buraya yaziyor.</summary>
+        public static Func<string> DataFolder { get; set; } = () => "";
+
+        /// <summary>logfiles klasoru - ayiklama goruntuleri buraya yaziliyor.</summary>
+        public static Func<string> LogFolder { get; set; } = () => "";
+
+        /// <summary>Goreli dosya yolunu mutlak hale getirir (SVG add-on dosyalari).</summary>
+        public static Func<string, string> ResolvePath { get; set; } = path => path;
+    }
+}
