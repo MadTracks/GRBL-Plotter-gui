@@ -35,6 +35,27 @@ namespace GrblPlotter.Tests
         public static string ExamplesDir => Path.Combine(RepoRoot, "GRBL-Plotter", "data", "examples");
         public static string GoldenDir => Path.Combine(RepoRoot, "GRBL-Plotter.Tests", "golden");
 
+        /// <summary>
+        /// Teste özel fixture'lar. Uygulamanın örnek dosyaları arasında HPGL, Gerber,
+        /// Drill ve koordinat-CSV örneği yok; bunlar formatlarına uygun şekilde elle
+        /// yazıldı. Uygulamanın kendi örnekleri data/examples altında kalıyor.
+        /// </summary>
+        public static string TestFixturesDir => Path.Combine(RepoRoot, "GRBL-Plotter.Tests", "fixtures");
+
+        /// <summary>Fixture'ı önce uygulamanın örnekleri, sonra teste özel klasörde arar.</summary>
+        public static string ResolveFixture(string fileName)
+        {
+            string fromExamples = Path.Combine(ExamplesDir, fileName);
+            if (File.Exists(fromExamples)) return fromExamples;
+
+            string fromTests = Path.Combine(TestFixturesDir, fileName);
+            if (File.Exists(fromTests)) return fromTests;
+
+            throw new FileNotFoundException(
+                "Fixture bulunamadı: " + fileName +
+                " (bakılan: " + ExamplesDir + ", " + TestFixturesDir + ")");
+        }
+
         /// <summary>Golden dosyaları yeniden üretmek için: GRBLPLOTTER_UPDATE_GOLDEN=1</summary>
         public static bool UpdateGolden =>
             Environment.GetEnvironmentVariable("GRBLPLOTTER_UPDATE_GOLDEN") == "1";

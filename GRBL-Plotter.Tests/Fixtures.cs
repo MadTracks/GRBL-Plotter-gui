@@ -1,10 +1,14 @@
 /*  Golden testlerin fixture listesi.
  *
- *  Dosyalar GRBL-Plotter/data/examples altından okunuyor - kopyalanmıyor, çünkü
- *  bunlar uygulamanın kendi örnek dosyaları ve tek kaynakta kalmaları gerekiyor.
+ *  Fixture'lar iki yerden geliyor (bkz. TestEnv.ResolveFixture):
+ *    - GRBL-Plotter/data/examples : uygulamanın kendi örnekleri, kopyalanmıyor
+ *    - GRBL-Plotter.Tests/fixtures: teste özel, elle yazılmış dosyalar
  *
- *  CSV örnekleri (Stabilo_by_*.csv) bilinçli olarak dışarıda: onlar çizim değil,
- *  kalem/renk tablosu. Ayrı bir test sınıfını hak ediyorlar.
+ *  Amaç, Core'a taşınacak HER importer'ın en az bir golden'ı olması. HPGL, Gerber,
+ *  Drill ve koordinat-CSV için uygulamanın örnekleri arasında dosya yoktu.
+ *
+ *  data/examples/Stabilo_by_*.csv bilinçli olarak kullanılmıyor: onlar çizim değil,
+ *  kalem/renk tablosu. Yerine koordinat içeren test_points.csv yazıldı.
  */
 
 using System.Collections.Generic;
@@ -42,6 +46,16 @@ namespace GrblPlotter.Tests
             "pattern_rect.dxf",
             "pattern_star1.dxf",
             "pattern_star2.dxf",
+
+            // Paint.NET JSON - uygulamanın kendi örneği
+            "bunny_new.pdn-json",
+
+            // Teste özel fixture'lar (GRBL-Plotter.Tests/fixtures) - bu formatlar için
+            // uygulamanın örnekleri arasında dosya yok, formatına uygun elle yazıldı.
+            "test_shapes.plt",
+            "test_pads.gbr",
+            "test_holes.drl",
+            "test_points.csv",
         };
 
         public static IEnumerable<object[]> AsTheoryData => All.Select(f => new object[] { f });

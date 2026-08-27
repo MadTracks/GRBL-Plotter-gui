@@ -26,6 +26,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Windows.Forms;
 
@@ -165,8 +166,8 @@ namespace GrblPlotter
                         //  int tnr = 0;
                         //	double dinch = 0;
                         double dmm = 0;
-                        if (!Int32.TryParse(part[0].Substring(1), out int tnr)) { tnr = 1; tryParseError++; Logger.Error("Error parsing int {0}", line); }
-                        if (!Double.TryParse(part[1].Substring(0), out double dinch)) { dinch = 1; tryParseError++; Logger.Error("Error parsing double {0}", line); }
+                        if (!Int32.TryParse(part[0].Substring(1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int tnr)) { tnr = 1; tryParseError++; Logger.Error("Error parsing int {0}", line); }
+                        if (!Double.TryParse(part[1].Substring(0), NumberStyles.Float, CultureInfo.InvariantCulture, out double dinch)) { dinch = 1; tryParseError++; Logger.Error("Error parsing double {0}", line); }
                         dmm = dinch * 25.4;
                         infoDrill[tnr] = part[1] + " Inch = " + dmm.ToString() + " mm";
                         Graphic.SetHeaderInfo(string.Format(" Tool-Nr.:{0} Diameter:{1:0.00} mm  ({2:0.000} inch)", tnr, dmm, dinch));
@@ -182,7 +183,7 @@ namespace GrblPlotter
                     {
                         groupCount++;
                         // int tnr = 0;
-                        if (!Int32.TryParse(line.Substring(1), out int tnr)) { tnr = 1; tryParseError++; Logger.Error("Error parsing int {0}", line); }
+                        if (!Int32.TryParse(line.Substring(1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int tnr)) { tnr = 1; tryParseError++; Logger.Error("Error parsing int {0}", line); }
                         Graphic.SetPenWidth(infoDrill[tnr].ToString());
                         Graphic.SetPenColor(line);
                     }
@@ -192,8 +193,8 @@ namespace GrblPlotter
                         string[] part = line.Split('Y');
                         //     double x = 0;
                         //     double y = 0;
-                        if (!double.TryParse(part[0].Substring(1), out double x)) { x = 0; tryParseError++; Logger.Error("Error parsing x {0}", line); }
-                        if (!double.TryParse(part[1].Substring(0), out double y)) { y = 0; tryParseError++; Logger.Error("Error parsing y {0}", line); }
+                        if (!double.TryParse(part[0].Substring(1), NumberStyles.Float, CultureInfo.InvariantCulture, out double x)) { x = 0; tryParseError++; Logger.Error("Error parsing x {0}", line); }
+                        if (!double.TryParse(part[1].Substring(0), NumberStyles.Float, CultureInfo.InvariantCulture, out double y)) { y = 0; tryParseError++; Logger.Error("Error parsing y {0}", line); }
 
                         x *= infoFraction;
                         y *= infoFraction;

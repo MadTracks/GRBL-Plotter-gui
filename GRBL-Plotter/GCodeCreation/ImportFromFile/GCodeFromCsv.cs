@@ -1,4 +1,4 @@
-/*  GRBL-Plotter. Another GCode sender for GRBL.
+﻿/*  GRBL-Plotter. Another GCode sender for GRBL.
     This file is part of the GRBL-Plotter application.
    
     Copyright (C) 2015-2021 Sven Hasemann contact: svenhb@web.de
@@ -164,7 +164,7 @@ namespace GrblPlotter
                     splitSample = csvCode[i].Trim().Split(delimeter);
                     if (splitSample.Length == columns)
                     {
-                        if (double.TryParse(splitSample[columnX], out _) && double.TryParse(splitSample[columnY], out _))
+                        if (double.TryParse(splitSample[columnX], NumberStyles.Float, CultureInfo.InvariantCulture, out _) && double.TryParse(splitSample[columnY], NumberStyles.Float, CultureInfo.InvariantCulture, out _))
                         {   // seems to be regualr data
                             startAtLine = i;
                             break;

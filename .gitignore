@@ -259,3 +259,10 @@ paket-files/
 # Python Tools for Visual Studio (PTVS)
 __pycache__/
 *.pyc
+
+# Geçici: paylaşılan sohbet dökümü, repoya ait değil
+_Gemini*.htm
+_Gemini*_files/
+
+# PDN-json import'unun yazdigi ara goruntuler (GCodeFromPDNJson.cs:78)
+GRBL-Plotter/data/_imageProcessing/

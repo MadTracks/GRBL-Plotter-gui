@@ -1005,7 +1005,7 @@ namespace GrblPlotter
             if (cmdG.Length > 0)
             {
                 int retval = -1;
-                if (!int.TryParse(cmdG.Substring(1), out retval))
+                if (!int.TryParse(cmdG.Substring(1), NumberStyles.Integer, CultureInfo.InvariantCulture, out retval))
                 { Logger.Error("int.TryParse nok: code:'{0}' string:'{1}'  convert:'{2}'", code, tmp, cmdG.Substring(1)); }
                 return retval;
             }

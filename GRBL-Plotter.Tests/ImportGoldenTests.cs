@@ -86,15 +86,23 @@ namespace GrblPlotter.Tests
     {
         public static string Run(string fixtureName)
         {
-            string path = Path.Combine(TestEnv.ExamplesDir, fixtureName);
-            Assert.True(File.Exists(path), "Fixture bulunamadı: " + path);
+            string path = TestEnv.ResolveFixture(fixtureName);
 
+            // Uzantı eşlemesi MainFormLoadFile.cs:125-131'deki listelerle aynı olmalı.
             bool ok;
             switch (Path.GetExtension(path).ToLowerInvariant())
             {
                 case ".svg": ok = GCodeFromSvg.ConvertFromFile(path, null, null); break;
                 case ".dxf": ok = GCodeFromDxf.ConvertFromFile(path, null, null); break;
-                case ".csv": ok = GCodeFromCsv.ConvertFromFile(path, null, null); break;
+                case ".csv":
+                case ".dat": ok = GCodeFromCsv.ConvertFromFile(path, null, null); break;
+                case ".plt":
+                case ".hpgl": ok = GCodeFromHpgl.ConvertFromFile(path, null, null); break;
+                case ".gbr":
+                case ".ger": ok = GCodeFromGerber.ConvertFromFile(path, null, null); break;
+                case ".drl":
+                case ".drd": ok = GCodeFromDrill.ConvertFromFile(path, null, null); break;
+                case ".pdn-json": ok = GCodeFromPDNJson.ConvertFromFile(path, null, null); break;
                 default:
                     throw new NotSupportedException("Desteklenmeyen fixture uzantısı: " + fixtureName);
             }
