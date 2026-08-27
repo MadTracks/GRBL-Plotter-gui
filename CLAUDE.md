@@ -49,8 +49,14 @@ Bunlar tercih değil, kırılırsa iş geri alınır:
 **`ToolList` sızıntısı.** Kalem genişlikleri statik `ToolList.toolListArray`'den geliyor
 ve import'lar arasında sıfırlanmıyor; `MainFormLoadFile.cs`'te `ToolList.Init()` çağrısı
 yorum satırında. Aynı süreçte A sonra B dosyasını import etmek B'ye yanlış kalem
-genişliği verebiliyor. Düzeltilmedi çünkü çıktıyı değiştirir — golden'ların yenilenmesi
-ve gözden geçirilmesi gerekir.
+genişliği verebiliyor. **Uygulamada hâlâ düzeltilmedi.**
+
+Testlerde ise `TestEnv.Reset()` artık `ToolList.Reset()` çağırıyor. Bunun bedeli iki
+golden'ın yenilenmesi oldu: `graphic_Hershey_Fonts.svg` ve
+`fonts-in-librecad-examples-sheet1.dxf` `PenWidth="1.000"` yerine `PenWidth="1.230"`
+üretiyor. 1.230 grafiğin kendi çizgi kalınlığı; 1.000 sızmış araç listesinden
+geliyordu — yani eski golden'lar kirli durumu dondurmuştu ve o iki test ara sıra
+kırılıyordu. Artık deterministik.
 
 ## Feed / speed değerleri nereden geliyor
 

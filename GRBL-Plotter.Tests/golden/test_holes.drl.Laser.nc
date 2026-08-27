@@ -22,23 +22,23 @@ M04 S0 (PU)(laser off)
 M9 
 (<Figure Id="1" PenColor="T1" PenWidth="0.0394 Inch = 1.00076 mm"> )
 G00 X0.000 Y0.000  
-M4 S9 (PD)(laser on)
+M4 S111 (PD)(laser on)
 M4 S0 (PU DOT)(laser off)
 (</Figure>)
 (<Figure Id="2" PenColor="T2" PenWidth="0.0630 Inch = 1.6002 mm"> )
 G00 X12.700 Y12.700  
-M4 S9 (PD)(laser on)
+M4 S111 (PD)(laser on)
 M4 S0 (PU DOT)(laser off)
 (</Figure>)
 (<Figure Id="3" PenColor="T1" PenWidth="0.0394 Inch = 1.00076 mm"> )
 G00 X25.400 Y25.400  
-M4 S9 (PD)(laser on)
+M4 S111 (PD)(laser on)
 M4 S0 (PU DOT)(laser off)
 G00 X25.400 Y0.000  
-M4 S9 (PD)(laser on)
+M4 S111 (PD)(laser on)
 M4 S0 (PU DOT)(laser off)
 G00 X0.000 Y25.400  
-M4 S9 (PD)(laser on)
+M4 S111 (PD)(laser on)
 M4 S0 (PU DOT)(laser off)
 (</Figure>)
 (</Group>)

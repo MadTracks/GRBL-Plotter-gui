@@ -20,7 +20,7 @@ G54 (Setup - GCode-Header)
 G90
 M04 S0 (PU)(laser off)
 (<Group Id="1" none="" ToolNr="1" ToolName="ne: " PathLength="4865.0" PathArea="20899.6">)
-(<Figure Id="1"  PenColor="000000"  PenWidth="1.000">)
+(<Figure Id="1"  PenColor="000000"  PenWidth="1.230">)
 M9 
 G00 X19.056 Y277.847  
 M4 S9 (PD)(laser on)

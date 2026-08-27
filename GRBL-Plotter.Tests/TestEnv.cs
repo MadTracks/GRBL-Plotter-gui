@@ -95,6 +95,14 @@ namespace GrblPlotter.Tests
             // değiştirdiği için artık açıkça sıfırlanmalı, yoksa golden'lar test sırasına
             // göre değişir.
             MyControl.SelectedDevice = DeviceSelection.Laser;
+
+            // ToolList statik ve import'lar arası sıfırlanmıyor (CLAUDE.md'deki açık
+            // hata). Testler arasında da sızıyordu: DeviceProfileTests kendi araçlarını
+            // yerleştirince sonraki 68 test onları görüyordu. Burada temizliyoruz;
+            // liste boşken ToolList.ReadXML tek bir varsayılan araç ekliyor, yani
+            // testler yine eskisiyle aynı başlangıç durumundan başlıyor.
+            ToolList.Reset();
+
             InstallDeviceProfiles(distinct: false);
         }
 
@@ -120,6 +128,25 @@ namespace GrblPlotter.Tests
             MyControl.SetToolsProperties(DeviceSelection.Laser, p);
             MyControl.SetToolsProperties(DeviceSelection.Plotter, p);
             MyControl.SetToolsProperties(DeviceSelection.Router, p);
+
+            if (!distinct) return;
+
+            // 3. KATMAN: araç listesi. Gcode.GetValuesFromToolList bunu en son
+            // uyguluyor, yani yukarıdaki cihaz profilini eziyor. Testlerde
+            // data/tools/_currentToolList.xml yok; ToolList.ReadXML bu durumda
+            // TEK bir varsayılan araç ekliyor (FeedXY 999, FinalS 9) ve üç cihaz
+            // da aynı değerleri alıyor. Matrisi değer düzeyinde anlamlı kılmak
+            // için burada cihaz başına farklı bir araç yerleştiriyoruz.
+            //
+            // distinct=false yolunda BİLEREK dokunulmuyor: mevcut 28 golden
+            // otomatik oluşan varsayılan araca dayanıyor.
+            ToolProperty t = new ToolProperty { ToolNr = 1 };
+            t.Laser.FeedXY = 1111; t.Laser.FinalS = 111;
+            t.Plotter.FeedXY = 2222; t.Plotter.FinalS = 222;
+            t.Router.FeedXY = 3333; t.Router.FinalS = 333;
+
+            ToolList.Reset();
+            ToolList.Add(t);
         }
     }
 }
