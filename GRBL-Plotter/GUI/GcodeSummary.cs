@@ -1,12 +1,12 @@
 ﻿/*  Import ozeti (kullaniciya gosterilen yerellestirilmis HTML raporu).
  *
  *  NEDEN BURADA: bu bir SUNUM isi, motor degil. Graphic2GCodeRelated.cs icinden
- *  buraya tasindi cunku G-code uretim yolunun ona sifir referansi var - sadece
- *  MainFormLoadFile kullaniyor. Tasinmasi Core adayindan ~55 Localization.GetString
- *  cagrisini, Grbl.GetSetting ve MessageText bagimliligini birden kaldirdi.
+ *  buraya tasindi; boylece Core adayindan ~55 Localization.GetString cagrisi ile
+ *  Grbl.GetSetting ve MessageText bagimliligi birden kalkti.
  *
- *  Core'a tasinmayacak; GcodeDefaults ve ImportSettings'i okumasi sorun degil,
- *  bagimlilik yonu GUI -> Core seklinde dogru.
+ *  Motor buraya YAZMIYOR. "Hangi varsayilan dis kaynaktan geldi" bayraklari
+ *  GcodeDefaultsApplied'da (Core) tutuluyor; burasi onlari sadece okuyor.
+ *  Bagimlilik yonu GUI -> Core, yani dogru yonde.
  */
 
 using GrblPlotter.UserControls;   // MyControl - cihaz secimi ozette gosteriliyor
@@ -35,29 +35,13 @@ namespace GrblPlotter
         private static readonly string fromMetadata = "<td class = 'highlightWarn'>" + Localization.GetString("importMessageSourceMetadata") + "</td>";
         public static string Filename = "";
         public static string Metadata = "";
-        public static bool MetadataUse = false;
-
-        public static bool SetFeedXY = false;
-        public static bool SetFeedZ = false;
-        public static bool SetZEnable = false;
-        public static bool SetZUp = false;
-        public static bool SetZDown = false;
-        public static bool SetPWMEnable = false;
-        public static bool SetPWMUp = false;
-        public static bool SetPWMZero = false;
-        public static bool SetPWMDown = false;
-        public static bool SetSpindleEnable = false;
-        public static bool SetSpindleSpeed = false;
-        public static bool SetLaserEnable = false;
 
 
         public static void Reset()
         {
             Filename = "";
             Metadata = "";
-            SetFeedXY = SetFeedZ = SetZEnable = SetZUp = SetZDown = false;
-            SetPWMEnable = SetPWMUp = SetPWMZero = SetPWMDown = false;
-            SetSpindleEnable = SetSpindleSpeed = SetLaserEnable = false;
+            GcodeDefaultsApplied.Reset();   // bayraklar artik Core tarafinda
         }
         public static string Get()
         {
@@ -107,7 +91,7 @@ namespace GrblPlotter
             Summary.AppendFormat("<tr><th colspan='3'>{0}</td></tr>\r\n", title);
 
             tmpMetadata = "<td></td>"; tmpHL = "";
-            if (SetFeedXY) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; }
+            if (GcodeDefaultsApplied.SetFeedXY) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; }
             tmpTT = (useValueFromToolTable && ImportSettings.Current.importGCTTXYFeed) ? fromTable : tmpMetadata;
             Summary.AppendFormat("<tr{0}><td>{1}</td><td>{2}</td>{3}</tr>\r\n", tmpHL, Localization.GetString("importMessageXYFeed"), GcodeDefaults.FeedXY, tmpTT);
             if (connected)
@@ -119,9 +103,9 @@ namespace GrblPlotter
             Summary.AppendFormat("<tr><td>{0}</td><td colspan='2'>{1}</td></tr>\r\n", Localization.GetString("importMessageGcodeFooter"), ImportSettings.Current.importGCFooter);
 
             tmpMetadata = "<td></td>"; tmpHL = " class='line2'";
-            if (SetSpindleSpeed) { tmpMetadata = fromMetadata; tmpHL = highlightInfo2; }
+            if (GcodeDefaultsApplied.SetSpindleSpeed) { tmpMetadata = fromMetadata; tmpHL = highlightInfo2; }
             tmpTT = (useValueFromToolTable && ImportSettings.Current.importGCTTSSpeed) ? fromTable : tmpMetadata;
-            string speedPower = SetLaserEnable ? Localization.GetString("importMessageLaserPower") : Localization.GetString("importMessageSpindleSpeed");
+            string speedPower = GcodeDefaultsApplied.SetLaserEnable ? Localization.GetString("importMessageLaserPower") : Localization.GetString("importMessageSpindleSpeed");
 
             Summary.AppendFormat("<tr{0}><td>{1}</td><td>{2}</td>{3}</tr>\r\n", tmpHL, speedPower, GcodeDefaults.SpindleSpeed, tmpTT);
             if (connected)
@@ -147,24 +131,24 @@ namespace GrblPlotter
             if (GcodeDefaults.ZEnable)
             {
                 tmpMetadata = ""; tmpHL = ""; span = 3;
-                if (SetZEnable) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; span = 2; }
+                if (GcodeDefaultsApplied.SetZEnable) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; span = 2; }
                 Summary.AppendFormat("<tr{0}><th colspan='{1}' align='left'>{2}</th>{3}</tr>\r\n", tmpHL, span, Localization.GetString("importMessagePUDZ"), tmpMetadata);
                 if (ImportSettings.Current.importGCZPreventSpindle)
                 {
                     Summary.AppendFormat("<tr style='background-color:yellow;'><td colspan='3'>{0}</td></tr>\r\n", Localization.GetString("importMessagePUDZNoSpindle"));
                 }
                 tmpMetadata = "<td></td>"; tmpHL = "";
-                if (SetFeedZ) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; }
+                if (GcodeDefaultsApplied.SetFeedZ) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; }
                 tmpTT = (useValueFromToolTable && ImportSettings.Current.importGCTTZAxis) ? fromTable : tmpMetadata;
                 Summary.AppendFormat("<tr{0}><td>{1}</td><td>{2}</td>{3}</td>\r\n", tmpHL, Localization.GetString("importMessagePUDZFeed"), GcodeDefaults.FeedZ, tmpTT);
 
                 tmpMetadata = "<td></td>"; tmpHL = " class='line2'";
-                if (SetZUp) { tmpMetadata = fromMetadata; tmpHL = highlightInfo2; }
+                if (GcodeDefaultsApplied.SetZUp) { tmpMetadata = fromMetadata; tmpHL = highlightInfo2; }
                 tmpTT = (useValueFromToolTable && ImportSettings.Current.importGCTTZAxis) ? fromTable : tmpMetadata;
                 Summary.AppendFormat("<tr{0}><td>{1}</td><td>{2}</td>{3}</tr>\r\n", tmpHL, Localization.GetString("importMessagePUDZUp"), GcodeDefaults.ZUp, tmpTT);
 
                 tmpMetadata = "<td></td>"; tmpHL = "";
-                if (SetZDown) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; }
+                if (GcodeDefaultsApplied.SetZDown) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; }
                 tmpTT = (useValueFromToolTable && ImportSettings.Current.importGCTTZAxis) ? fromTable : tmpMetadata;
                 Summary.AppendFormat("<tr{0}><td>{1}</td><td>{2}</td>{3}</tr>\r\n", tmpHL, Localization.GetString("importMessagePUDZDown"), GcodeDefaults.ZDown, tmpTT);
                 if (ImportSettings.Current.importGCZIncEnable)
@@ -184,16 +168,16 @@ namespace GrblPlotter
             if (GcodeDefaults.PWMEnable)
             {
                 tmpMetadata = ""; tmpHL = ""; span = 3;
-                if (SetPWMEnable) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; span = 2; }
+                if (GcodeDefaultsApplied.SetPWMEnable) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; span = 2; }
                 Summary.AppendFormat("<tr{0}><th colspan='{1}'>{2}</th>{3}</tr>\r\n", tmpHL, span, Localization.GetString("importMessagePUDPWM"), tmpMetadata);
                 tmpMetadata = "<td></td>"; tmpHL = "";
-                if (SetPWMUp) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; }
+                if (GcodeDefaultsApplied.SetPWMUp) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; }
                 Summary.AppendFormat("<tr{0}><td>{1}</td><td>{2}</td>{3}</tr>\r\n", tmpHL, Localization.GetString("importMessagePUDPWMUp"), GcodeDefaults.PWMUp, tmpMetadata);
                 tmpMetadata = "<td></td>"; tmpHL = " class='line2'";
-                if (SetPWMZero) { tmpMetadata = fromMetadata; tmpHL = highlightInfo2; }
+                if (GcodeDefaultsApplied.SetPWMZero) { tmpMetadata = fromMetadata; tmpHL = highlightInfo2; }
                 Summary.AppendFormat("<tr{0}><td>{1}</td><td>{2}</td>{3}</tr>\r\n", tmpHL, Localization.GetString("importMessagePUDPWMZero"), GcodeDefaults.PWMZero, tmpMetadata);
                 tmpMetadata = "<td></td>"; tmpHL = "";
-                if (SetPWMDown) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; }
+                if (GcodeDefaultsApplied.SetPWMDown) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; }
                 Summary.AppendFormat("<tr{0}><td>{1}</td><td>{2}</td>{3}</tr>\r\n", tmpHL, Localization.GetString("importMessagePUDPWMDown"), GcodeDefaults.PWMDown, tmpMetadata);
                 if (connected)
                 {
@@ -205,7 +189,7 @@ namespace GrblPlotter
             if (GcodeDefaults.SpindleEnable)
             {
                 tmpMetadata = ""; tmpHL = ""; span = 3;
-                if (SetSpindleEnable) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; span = 2; }
+                if (GcodeDefaultsApplied.SetSpindleEnable) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; span = 2; }
                 Summary.AppendFormat("<tr{0}><th colspan='{1}'>{2}</th>{3}</tr>\r\n", tmpHL, span, Localization.GetString("importMessagePUDSpindle"), tmpMetadata);
                 Summary.AppendFormat("<tr><td colspan='3'>-</td></tr>\r\n");
             }

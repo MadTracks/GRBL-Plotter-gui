@@ -327,7 +327,7 @@ namespace GrblPlotter
         private void NewCodeStart(bool cleanupGraphic = true)
         {
             Logger.Trace("===== newCodeStart - clear 2D-view and editor");
-            GcodeSummary.MetadataUse = false;
+            GcodeDefaultsApplied.MetadataUse = false;
             stopwatch.Start();
             Cursor.Current = Cursors.WaitCursor;
             pictureBox1.Cursor = Cursors.WaitCursor;
@@ -1165,7 +1165,7 @@ namespace GrblPlotter
                             int metaDataCount = GcodeDefaults.Set(metaData);
                             Logger.Info("►►► StartConvert Process Metadata from SVG file: count:{0} source:{1}", metaDataCount, metaData.Replace("\n", "_").Replace("\r", "_"));
                             GcodeSummary.Metadata = Localization.GetString("importMessageSVGMetaDataOk");
-                            GcodeSummary.MetadataUse = true;
+                            GcodeDefaultsApplied.MetadataUse = true;
                         }
                     }
                     /* Show import options */
@@ -1351,7 +1351,7 @@ namespace GrblPlotter
                         int metaDataCount = GcodeDefaults.Set(metaData);
                         Logger.Info("►►► StartConvert Process Metadata from SVG file: count:{0} source:{1}", metaDataCount, metaData.Replace("\n", "_").Replace("\r", "_"));
                         GcodeSummary.Metadata = Localization.GetString("importMessageSVGMetaDataOk");
-                        GcodeSummary.MetadataUse = true;
+                        GcodeDefaultsApplied.MetadataUse = true;
                     }
                 }
                 /* Show import options */
@@ -1596,7 +1596,7 @@ namespace GrblPlotter
         {
             MyControl.StartConvert(type);
             UseCaseDialog();
-            GcodeSummary.MetadataUse = false;
+            GcodeDefaultsApplied.MetadataUse = false;
             int importMessageDelayTime = (int)Properties.Settings.Default.importMessageDelay;
 
             if (Properties.Settings.Default.importGroupObjects)
@@ -1640,7 +1640,7 @@ namespace GrblPlotter
                         Logger.Info("►►► StartConvert Process Metadata from SVG file: count:{0} source:{1}", metaDataCount, metaData.Replace("\n", "_").Replace("\r", "_"));
                         conversionInfo += "[SVG Metadata]";
                         GcodeSummary.Metadata = Localization.GetString("importMessageSVGMetaDataOk");
-                        GcodeSummary.MetadataUse = true;
+                        GcodeDefaultsApplied.MetadataUse = true;
                     }
                 }
                 else
@@ -1648,7 +1648,7 @@ namespace GrblPlotter
                     if (metaDataAvailable)
                     {
                         GcodeSummary.Metadata = Localization.GetString("importMessageSVGMetaDataNok1");
-                        GcodeSummary.MetadataUse = false;
+                        GcodeDefaultsApplied.MetadataUse = false;
                     }
                 }
             }

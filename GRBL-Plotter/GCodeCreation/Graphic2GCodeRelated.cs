@@ -58,7 +58,7 @@
  * 2024-03-24 l:1540 f:SplitArc  split also A,B,C
  * 2024-04-13 l:1815 f:SetHeaderInfo add output of path length and new format for process time
  * 2024-05-06 l:1817 f:GetHeader avoid timespan overflow
- * 2024-05-07 l:643 f:Setup check GcodeSummary.MetadataUse  instead of Properties.ListSettings.Default.importSVGMetaData)
+ * 2024-05-07 l:643 f:Setup check GcodeDefaultsApplied.MetadataUse  instead of Properties.ListSettings.Default.importSVGMetaData)
  * 2024-05-28 l:699 f:Setup gcodeAngleStep set min to 0.01
  * 2024-07-08 l:2004 f:IntermediateZ - Z-Up at least on final pass
  * 2024-11-28 l:1810 f:GetHeader add pen up/down translation info
@@ -159,78 +159,78 @@ namespace GrblPlotter
             if (part[0].ToLower().Contains("feedxy"))
             {
                 if (float.TryParse(part[1], NumberStyles.Number, NumberFormatInfo.InvariantInfo, out float val))
-                { FeedXY = val; ValuesFound++; GcodeSummary.SetFeedXY = true; AddLog(line); }
+                { FeedXY = val; ValuesFound++; GcodeDefaultsApplied.SetFeedXY = true; AddLog(line); }
                 else
                 { ErrorsFound++; Errors += line + ";"; }
             }
             else if (part[0].ToLower().Contains("feedz"))
             {
                 if (float.TryParse(part[1], NumberStyles.Number, NumberFormatInfo.InvariantInfo, out float val))
-                { FeedZ = val; ValuesFound++; GcodeSummary.SetFeedZ = true; AddLog(line); }
+                { FeedZ = val; ValuesFound++; GcodeDefaultsApplied.SetFeedZ = true; AddLog(line); }
                 else
                 { ErrorsFound++; Errors += line + ";"; }
             }
             else if (part[0].ToLower().Contains("zup"))
             {
                 if (float.TryParse(part[1], NumberStyles.Number, NumberFormatInfo.InvariantInfo, out float val))
-                { ZUp = val; ValuesFound++; GcodeSummary.SetZUp = true; AddLog(line); }
+                { ZUp = val; ValuesFound++; GcodeDefaultsApplied.SetZUp = true; AddLog(line); }
                 else
                 { ErrorsFound++; Errors += line + ";"; }
             }
             else if (part[0].ToLower().Contains("zdown"))
             {
                 if (float.TryParse(part[1], NumberStyles.Number, NumberFormatInfo.InvariantInfo, out float val))
-                { ZDown = val; ValuesFound++; GcodeSummary.SetZDown = true; AddLog(line); }
+                { ZDown = val; ValuesFound++; GcodeDefaultsApplied.SetZDown = true; AddLog(line); }
                 else
                 { ErrorsFound++; Errors += line + ";"; }
             }
             else if (part[0].ToLower().Contains("pwmup"))
             {
                 if (float.TryParse(part[1], NumberStyles.Number, NumberFormatInfo.InvariantInfo, out float val))
-                { PWMUp = val; ValuesFound++; GcodeSummary.SetPWMUp = true; AddLog(line); }
+                { PWMUp = val; ValuesFound++; GcodeDefaultsApplied.SetPWMUp = true; AddLog(line); }
                 else
                 { ErrorsFound++; Errors += line + ";"; }
             }
             else if (part[0].ToLower().Contains("pwmzero"))
             {
                 if (float.TryParse(part[1], NumberStyles.Number, NumberFormatInfo.InvariantInfo, out float val))
-                { PWMZero = val; ValuesFound++; GcodeSummary.SetPWMZero = true; AddLog(line); }
+                { PWMZero = val; ValuesFound++; GcodeDefaultsApplied.SetPWMZero = true; AddLog(line); }
                 else
                 { ErrorsFound++; Errors += line + ";"; }
             }
             else if (part[0].ToLower().Contains("pwmdown"))
             {
                 if (float.TryParse(part[1], NumberStyles.Number, NumberFormatInfo.InvariantInfo, out float val))
-                { PWMDown = val; ValuesFound++; GcodeSummary.SetPWMDown = true; AddLog(line); }
+                { PWMDown = val; ValuesFound++; GcodeDefaultsApplied.SetPWMDown = true; AddLog(line); }
                 else
                 { ErrorsFound++; Errors += line + ";"; }
             }
             else if (part[0].ToLower().Contains("spindlespeed") || part[0].ToLower().Contains("laserpower"))
             {
                 if (float.TryParse(part[1], NumberStyles.Number, NumberFormatInfo.InvariantInfo, out float val))
-                { SpindleSpeed = val; ValuesFound++; GcodeSummary.SetSpindleSpeed = true; AddLog(line); }
+                { SpindleSpeed = val; ValuesFound++; GcodeDefaultsApplied.SetSpindleSpeed = true; AddLog(line); }
                 else
                 { ErrorsFound++; Errors += line + ";"; }
             }
             else if (part[0].ToLower().Contains("zenable"))
             {
                 ClearModes();
-                ZEnable = true; GcodeSummary.SetZEnable = true; ValuesFound++; AddLog(line);
+                ZEnable = true; GcodeDefaultsApplied.SetZEnable = true; ValuesFound++; AddLog(line);
             }
             else if (part[0].ToLower().Contains("pwmenable"))
             {
                 ClearModes();
-                PWMEnable = true; GcodeSummary.SetPWMEnable = true; ValuesFound++; AddLog(line);
+                PWMEnable = true; GcodeDefaultsApplied.SetPWMEnable = true; ValuesFound++; AddLog(line);
             }
             else if (part[0].ToLower().Contains("spindleenable"))
             {
                 ClearModes();
-                SpindleEnable = true; GcodeSummary.SetSpindleEnable = true; ValuesFound++; AddLog(line);
+                SpindleEnable = true; GcodeDefaultsApplied.SetSpindleEnable = true; ValuesFound++; AddLog(line);
             }
             else if (part[0].ToLower().Contains("laserenable"))
             {
                 ClearModes();
-                LaserEnable = true; GcodeSummary.SetLaserEnable = true; ValuesFound++; AddLog(line);
+                LaserEnable = true; GcodeDefaultsApplied.SetLaserEnable = true; ValuesFound++; AddLog(line);
             }
 
             void ClearModes()
@@ -560,7 +560,7 @@ namespace GrblPlotter
         public static void Setup(bool convertGraphics)	// true for SVG, DXF, HPGL, CSV		false for shape,
         {
             Logger.Trace("Setup - Reset GCode options");
-            if (!GcodeSummary.MetadataUse)//            Properties.ListSettings.Default.importSVGMetaData)
+            if (!GcodeDefaultsApplied.MetadataUse)//            Properties.ListSettings.Default.importSVGMetaData)
                 GcodeDefaults.Reset();
 
             decimalPlaces = (int)ImportSettings.Current.importGCDecPlaces;

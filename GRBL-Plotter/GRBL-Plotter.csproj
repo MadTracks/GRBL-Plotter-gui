@@ -169,6 +169,7 @@
   <ItemGroup>
     <Compile Include="GCodeCreation\ImportSettings.cs" />
     <Compile Include="GCodeCreation\ImportNotifier.cs" />
+    <Compile Include="GCodeCreation\GcodeDefaultsApplied.cs" />
     <Compile Include="GUI\GcodeSummary.cs" />
     <Compile Include="GUI\ImportSettingsProvider.cs" />
     <Compile Include="GCodeCreation\CreateFromForm\BarcodeLib.cs" />
@@ -530,6 +531,7 @@
       <DesignTime>True</DesignTime>
       <DependentUpon>ResStrings.resx</DependentUpon>
     </Compile>
+    <Compile Include="Helper\CoreTypes.cs" />
     <Compile Include="Helper\Colors.cs" />
     <Compile Include="Helper\Dimensions.cs" />
     <Compile Include="Helper\GrblPoint.cs" />
