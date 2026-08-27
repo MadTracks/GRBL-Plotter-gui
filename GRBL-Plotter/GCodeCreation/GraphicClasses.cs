@@ -54,36 +54,36 @@ namespace GrblPlotter
     }
     public static class ImportParameter
     {//ImportParameter.AvoidArcCommand
-        public static int BezierControlPointsCnt { get; set; }  // Properties.Settings.Default.importBezierLineSegmentsCnt;
-        public static bool AvoidArcCommand { get; set; }        // Properties.Settings.Default.importGCNoArcs;
-        public static double ArcCircumfenceStep { get; set; }   // Properties.Settings.Default.importGCSegment;
-        public static bool RemoveShortMovesEnable { get; set; } // Properties.Settings.Default.importRemoveShortMovesEnable;
-        public static double RemoveShortMovesLimit { get; set; }// Properties.Settings.Default.importRemoveShortMovesLimit;
-        public static double AssumeAsEqualDistance { get; set; }// Properties.Settings.Default.importAssumeAsEqualDistance;
+        public static int BezierControlPointsCnt { get; set; }  // ImportSettings.Current.importBezierLineSegmentsCnt;
+        public static bool AvoidArcCommand { get; set; }        // ImportSettings.Current.importGCNoArcs;
+        public static double ArcCircumfenceStep { get; set; }   // ImportSettings.Current.importGCSegment;
+        public static bool RemoveShortMovesEnable { get; set; } // ImportSettings.Current.importRemoveShortMovesEnable;
+        public static double RemoveShortMovesLimit { get; set; }// ImportSettings.Current.importRemoveShortMovesLimit;
+        public static double AssumeAsEqualDistance { get; set; }// ImportSettings.Current.importAssumeAsEqualDistance;
 
         public static void Init()
         {
-            BezierControlPointsCnt = (int)Properties.Settings.Default.importBezierLineSegmentsCnt;
-            AvoidArcCommand = Properties.Settings.Default.importGCNoArcs;
-            ArcCircumfenceStep = (double)Properties.Settings.Default.importGCSegment;
-            RemoveShortMovesEnable = Properties.Settings.Default.importRemoveShortMovesEnable;
-            RemoveShortMovesLimit = (double)Properties.Settings.Default.importRemoveShortMovesLimit;
-            AssumeAsEqualDistance = (double)Properties.Settings.Default.importAssumeAsEqualDistance;
+            BezierControlPointsCnt = (int)ImportSettings.Current.importBezierLineSegmentsCnt;
+            AvoidArcCommand = ImportSettings.Current.importGCNoArcs;
+            ArcCircumfenceStep = (double)ImportSettings.Current.importGCSegment;
+            RemoveShortMovesEnable = ImportSettings.Current.importRemoveShortMovesEnable;
+            RemoveShortMovesLimit = (double)ImportSettings.Current.importRemoveShortMovesLimit;
+            AssumeAsEqualDistance = (double)ImportSettings.Current.importAssumeAsEqualDistance;
         }
     }
     public static class SortParameter
     {//ImportParameter.AvoidArcCommand
 
-        public static bool ByDistance { get; set; } //Properties.Settings.Default.importGraphicSortDistance;
-        public static bool ByDistanceRotate { get; set; } //Properties.Settings.Default.importGraphicSortDistanceAllowRotate;
-        public static bool ByDistanceLargestLast { get; set; } //Properties.Settings.Default.importGraphicLargestLast;
-        public static bool ByDimension { get; set; } //Properties.Settings.Default.importGraphicSortDimension;
+        public static bool ByDistance { get; set; } //ImportSettings.Current.importGraphicSortDistance;
+        public static bool ByDistanceRotate { get; set; } //ImportSettings.Current.importGraphicSortDistanceAllowRotate;
+        public static bool ByDistanceLargestLast { get; set; } //ImportSettings.Current.importGraphicLargestLast;
+        public static bool ByDimension { get; set; } //ImportSettings.Current.importGraphicSortDimension;
         public static void Init()
         {
-            ByDistance = Properties.Settings.Default.importGraphicSortDistance;
-            ByDistanceRotate = Properties.Settings.Default.importGraphicSortDistanceAllowRotate;
-            ByDistanceLargestLast = Properties.Settings.Default.importGraphicLargestLast;
-            ByDimension = Properties.Settings.Default.importGraphicSortDimension;
+            ByDistance = ImportSettings.Current.importGraphicSortDistance;
+            ByDistanceRotate = ImportSettings.Current.importGraphicSortDistanceAllowRotate;
+            ByDistanceLargestLast = ImportSettings.Current.importGraphicLargestLast;
+            ByDimension = ImportSettings.Current.importGraphicSortDimension;
         }
     }
     public static partial class Graphic
@@ -105,52 +105,52 @@ namespace GrblPlotter
             public GroupOption GroupOption { get; set; }     // public enum GroupOptions { none=0, ByColor= 1, ByWidth=2, ByLayer=3, ByTile=4};
             public SortOption SortOption { get; set; }       // public enum SortOptions  { none=0, ByToolNr=1, ByCodeSize=2, ByGraphicDimension=3};
 
-            //Properties.Settings.Default.multipleLoadLimitNo
-            //Properties.Settings.Default.multipleLoadByX
-            //Properties.Settings.Default.importGraphicFilterEnable
+            //ImportSettings.Current.multipleLoadLimitNo
+            //ImportSettings.Current.multipleLoadByX
+            //ImportSettings.Current.importGraphicFilterEnable
 
             /* new */
-            public bool ImportOutputRelative { get; set; }  // Properties.Settings.Default.importGCRelative
-            public bool ImportRemoveShortMoves { get; set; }// Properties.Settings.Default.importRemoveShortMovesEnable
-            public double ImportRemoveShortMovesLimit { get; set; }              //	public double ImportRemoveShortMovesLimit { get; set; }// Properties.Settings.Default.importRemoveShortMovesLimit
-            public bool ImportSVGAddOnEnable { get; set; }  // Properties.Settings.Default.importSVGAddOnEnable
-                                                            //	public int importSVGAddOnPosition { get; set; }	// Properties.Settings.Default.importSVGAddOnPosition
-                                                            //	public double importSVGAddOnScale { get; set; }	// Properties.Settings.Default.importSVGAddOnScale
+            public bool ImportOutputRelative { get; set; }  // ImportSettings.Current.importGCRelative
+            public bool ImportRemoveShortMoves { get; set; }// ImportSettings.Current.importRemoveShortMovesEnable
+            public double ImportRemoveShortMovesLimit { get; set; }              //	public double ImportRemoveShortMovesLimit { get; set; }// ImportSettings.Current.importRemoveShortMovesLimit
+            public bool ImportSVGAddOnEnable { get; set; }  // ImportSettings.Current.importSVGAddOnEnable
+                                                            //	public int importSVGAddOnPosition { get; set; }	// ImportSettings.Current.importSVGAddOnPosition
+                                                            //	public double importSVGAddOnScale { get; set; }	// ImportSettings.Current.importSVGAddOnScale
             public bool ImportDxfConsiderZ { get; set; }    // ImportDxfConsiderZ  ImportDxfConsiderZ
-            public bool ImportOptionAddSimpleFrame { get; set; }// Properties.Settings.Default.importGraphicAddFrameEnable
+            public bool ImportOptionAddSimpleFrame { get; set; }// ImportSettings.Current.importGraphicAddFrameEnable
 
             public bool OptionCodeOffset { get; set; }		// General options, Graphics import general
-            public bool OptionCodeOffsetLargestLast { get; set; }		// Properties.Settings.Default.importGraphicOffsetLargestLast
-            public bool OptionCodeOffsetLargestRemove { get; set; }     // Properties.Settings.Default.importGraphicOffsetLargestRemove
+            public bool OptionCodeOffsetLargestLast { get; set; }		// ImportSettings.Current.importGraphicOffsetLargestLast
+            public bool OptionCodeOffsetLargestRemove { get; set; }     // ImportSettings.Current.importGraphicOffsetLargestRemove
             public bool OptionCodeSortDistance { get; set; }
-            public int OptionCodeSortDistanceStartIndex { get; set; }//            int sort = Properties.Settings.Default.importGraphicSortDistanceStart;
+            public int OptionCodeSortDistanceStartIndex { get; set; }//            int sort = ImportSettings.Current.importGraphicSortDistanceStart;
 
-            public bool OptionCodeSortDistanceNewStartOnClosedPath { get; set; }    // Properties.Settings.Default.importGraphicSortDistanceAllowRotate;
-            public bool OptionCodeSortDistanceLargestLast { get; set; }	//Properties.Settings.Default.importGraphicLargestLast
+            public bool OptionCodeSortDistanceNewStartOnClosedPath { get; set; }    // ImportSettings.Current.importGraphicSortDistanceAllowRotate;
+            public bool OptionCodeSortDistanceLargestLast { get; set; }	//ImportSettings.Current.importGraphicLargestLast
             public bool OptionCodeSortDimension { get; set; }
 
 
-            //Properties.Settings.Default.importGraphicOffsetLargestLast
+            //ImportSettings.Current.importGraphicOffsetLargestLast
 
-            // Properties.Settings.Default.importGraphicMultiplyGraphicsEnable
+            // ImportSettings.Current.importGraphicMultiplyGraphicsEnable
 
-            public bool ImportFilterPathsEnable { get; set; }// Properties.Settings.Default.importGraphicFilterEnable
+            public bool ImportFilterPathsEnable { get; set; }// ImportSettings.Current.importGraphicFilterEnable
 
             public bool OptionRepeatCode { get; set; }
             public int OptionRepeatCodeNumber { get; set; }
             public bool OptionRepeatCodeZEnable { get; set; }
             public double OptionRepeatCodeZValue { get; set; }
-            // Properties.Settings.Default.importRepeatCnt
-            public bool OptionRepeatCodeComplete { get; set; } // Properties.Settings.Default.importRepeatComplete
-            public bool OptionMultiplyGraphicsEnable { get; set; } //Properties.Settings.Default.importGraphicMultiplyGraphicsEnable
+            // ImportSettings.Current.importRepeatCnt
+            public bool OptionRepeatCodeComplete { get; set; } // ImportSettings.Current.importRepeatComplete
+            public bool OptionMultiplyGraphicsEnable { get; set; } //ImportSettings.Current.importGraphicMultiplyGraphicsEnable
 
             public bool OptionSpecialDevelopment { get; set; }	// Special conversion
             public bool OptionSpecialWireBender { get; set; }	// Special conversion
             public bool OptionSpecialConvertToPolar { get; set; }   // Special conversion
 
             //	OptionClipCodeEnable
-            public bool OptionClipCode { get; set; } // Properties.Settings.Default.importGraphicClipEnable
-            public bool OptionClipCodeClip { get; set; } // Properties.Settings.Default.importGraphicClip
+            public bool OptionClipCode { get; set; } // ImportSettings.Current.importGraphicClipEnable
+            public bool OptionClipCodeClip { get; set; } // ImportSettings.Current.importGraphicClip
 
             /* /new */
             public bool ReProcess { get; set; }
@@ -190,9 +190,9 @@ namespace GrblPlotter
                 Title = "";
                 FilePath = "";
                 SourceType = SourceType.none;		// from where comes the data?
-                GroupOption = (GroupOption)Properties.Settings.Default.importGroupItem;	//GroupOption.ByColor;
-                SortOption = (SortOption)Properties.Settings.Default.importGroupSort;   //SortOption.ByToolNr;
-                GroupEnable = Properties.Settings.Default.importGroupObjects;
+                GroupOption = (GroupOption)ImportSettings.Current.importGroupItem;	//GroupOption.ByColor;
+                SortOption = (SortOption)ImportSettings.Current.importGroupSort;   //SortOption.ByToolNr;
+                GroupEnable = ImportSettings.Current.importGroupObjects;
                 FigureEnable = true;
                 ReProcess = false;
                 PenWidthMin = 999999;
@@ -203,54 +203,54 @@ namespace GrblPlotter
 
                 ImportParameter.Init();
 
-                OptionSpecialDevelopment = Properties.Settings.Default.importGraphicDevelopmentEnable;
-                OptionSpecialWireBender = Properties.Settings.Default.importGraphicWireBenderEnable;
-                OptionSpecialConvertToPolar = Properties.Settings.Default.importGCConvertToPolar;
+                OptionSpecialDevelopment = ImportSettings.Current.importGraphicDevelopmentEnable;
+                OptionSpecialWireBender = ImportSettings.Current.importGraphicWireBenderEnable;
+                OptionSpecialConvertToPolar = ImportSettings.Current.importGCConvertToPolar;
 
                 if (OptionSpecialWireBender || OptionSpecialDevelopment || OptionSpecialConvertToPolar)
                 { ResetOptions(true); }
                 else
                 {
-                    ImportOutputRelative = Properties.Settings.Default.importGCRelative;
+                    ImportOutputRelative = ImportSettings.Current.importGCRelative;
                     ImportRemoveShortMoves = ImportParameter.RemoveShortMovesEnable;
-                    ImportRemoveShortMovesLimit = (double)Properties.Settings.Default.importRemoveShortMovesLimit;
-                    ImportSVGAddOnEnable = Properties.Settings.Default.importSVGAddOnEnable;
-                    ImportOptionAddSimpleFrame = Properties.Settings.Default.importGraphicAddFrameEnable;
+                    ImportRemoveShortMovesLimit = (double)ImportSettings.Current.importRemoveShortMovesLimit;
+                    ImportSVGAddOnEnable = ImportSettings.Current.importSVGAddOnEnable;
+                    ImportOptionAddSimpleFrame = ImportSettings.Current.importGraphicAddFrameEnable;
 
-                    ApplyHatchFillSVG = Properties.Settings.Default.importSVGApplyFill;
-                    OptionDashPattern = Properties.Settings.Default.importLineDashPattern;
-                    OptionZFromWidth = Properties.Settings.Default.importDepthFromWidth;
-                    OptionSFromWidth = Properties.Settings.Default.importPWMFromWidth;
-                    OptionDotFromCircle = Properties.Settings.Default.importSVGCircleToDot;
-                    OptionZFromRadius = Properties.Settings.Default.importSVGCircleToDotZ || Properties.Settings.Default.importSVGCircleToDotS;
-                    OptionRepeatCode = Properties.Settings.Default.importRepeatEnable;
-                    OptionRepeatCodeNumber = (int)Properties.Settings.Default.importRepeatCnt;
+                    ApplyHatchFillSVG = ImportSettings.Current.importSVGApplyFill;
+                    OptionDashPattern = ImportSettings.Current.importLineDashPattern;
+                    OptionZFromWidth = ImportSettings.Current.importDepthFromWidth;
+                    OptionSFromWidth = ImportSettings.Current.importPWMFromWidth;
+                    OptionDotFromCircle = ImportSettings.Current.importSVGCircleToDot;
+                    OptionZFromRadius = ImportSettings.Current.importSVGCircleToDotZ || ImportSettings.Current.importSVGCircleToDotS;
+                    OptionRepeatCode = ImportSettings.Current.importRepeatEnable;
+                    OptionRepeatCodeNumber = (int)ImportSettings.Current.importRepeatCnt;
                     OptionRepeatCodeZEnable = false;
                     OptionRepeatCodeZValue = 0;
                     OptionAddZProfile = false;
 
-                    OptionRepeatCodeComplete = Properties.Settings.Default.importRepeatComplete;
-                    OptionMultiplyGraphicsEnable = Properties.Settings.Default.importGraphicMultiplyGraphicsEnable;
-                    ImportFilterPathsEnable = Properties.Settings.Default.importGraphicFilterEnable;
-                    OptionHatchFill = Properties.Settings.Default.importGraphicHatchFillEnable;
-                    OptionNoise = Properties.Settings.Default.importGraphicNoiseEnable;
-                    OptionClipCode = Properties.Settings.Default.importGraphicClipEnable;
-                    OptionClipCodeClip = Properties.Settings.Default.importGraphicClip;
-                    OptionNodesOnly = Properties.Settings.Default.importSVGNodesOnly;
-                    OptionTangentialAxis = Properties.Settings.Default.importGCTangentialEnable;
-                    OptionDragTool = Properties.Settings.Default.importGCDragKnifeEnable;
-                    OptionExtendPath = Properties.Settings.Default.importGraphicExtendPathEnable;
-                    OptionRampOnPenDown = Properties.Settings.Default.importGraphicLeadInEnable;
+                    OptionRepeatCodeComplete = ImportSettings.Current.importRepeatComplete;
+                    OptionMultiplyGraphicsEnable = ImportSettings.Current.importGraphicMultiplyGraphicsEnable;
+                    ImportFilterPathsEnable = ImportSettings.Current.importGraphicFilterEnable;
+                    OptionHatchFill = ImportSettings.Current.importGraphicHatchFillEnable;
+                    OptionNoise = ImportSettings.Current.importGraphicNoiseEnable;
+                    OptionClipCode = ImportSettings.Current.importGraphicClipEnable;
+                    OptionClipCodeClip = ImportSettings.Current.importGraphicClip;
+                    OptionNodesOnly = ImportSettings.Current.importSVGNodesOnly;
+                    OptionTangentialAxis = ImportSettings.Current.importGCTangentialEnable;
+                    OptionDragTool = ImportSettings.Current.importGCDragKnifeEnable;
+                    OptionExtendPath = ImportSettings.Current.importGraphicExtendPathEnable;
+                    OptionRampOnPenDown = ImportSettings.Current.importGraphicLeadInEnable;
                 }
-                PauseBeforePath = Properties.Settings.Default.importPauseElement;
-                OptionCodeOffset = Properties.Settings.Default.importGraphicOffsetOrigin;
-                OptionCodeOffsetLargestLast = Properties.Settings.Default.importGraphicOffsetLargestLast;
-                OptionCodeOffsetLargestRemove = Properties.Settings.Default.importGraphicOffsetLargestRemove;
-                OptionCodeSortDistance = Properties.Settings.Default.importGraphicSortDistance;
-                OptionCodeSortDistanceStartIndex = Properties.Settings.Default.importGraphicSortDistanceStart;
-                OptionCodeSortDistanceNewStartOnClosedPath = Properties.Settings.Default.importGraphicSortDistanceAllowRotate;
-                OptionCodeSortDistanceLargestLast = Properties.Settings.Default.importGraphicLargestLast;
-                OptionCodeSortDimension = Properties.Settings.Default.importGraphicSortDimension;
+                PauseBeforePath = ImportSettings.Current.importPauseElement;
+                OptionCodeOffset = ImportSettings.Current.importGraphicOffsetOrigin;
+                OptionCodeOffsetLargestLast = ImportSettings.Current.importGraphicOffsetLargestLast;
+                OptionCodeOffsetLargestRemove = ImportSettings.Current.importGraphicOffsetLargestRemove;
+                OptionCodeSortDistance = ImportSettings.Current.importGraphicSortDistance;
+                OptionCodeSortDistanceStartIndex = ImportSettings.Current.importGraphicSortDistanceStart;
+                OptionCodeSortDistanceNewStartOnClosedPath = ImportSettings.Current.importGraphicSortDistanceAllowRotate;
+                OptionCodeSortDistanceLargestLast = ImportSettings.Current.importGraphicLargestLast;
+                OptionCodeSortDimension = ImportSettings.Current.importGraphicSortDimension;
 
                 SetConvertArcToLine();
             }
@@ -264,14 +264,14 @@ namespace GrblPlotter
             public void ResetOptions(bool enableFigures)
             {
                 /* path transformations */
-                //    OptionSpecialWireBender = false;        // Properties.Settings.Default.importGraphicWireBenderEnable
-                //    OptionSpecialDevelopment = false;       // Properties.Settings.Default.importGraphicDevelopmentEnable
-                //    OptionSpecialConvertToPolar = false;    // Properties.Settings.Default.importGCConvertToPolar
+                //    OptionSpecialWireBender = false;        // ImportSettings.Current.importGraphicWireBenderEnable
+                //    OptionSpecialDevelopment = false;       // ImportSettings.Current.importGraphicDevelopmentEnable
+                //    OptionSpecialConvertToPolar = false;    // ImportSettings.Current.importGCConvertToPolar
 
                 /* path modifications */
-                ImportFilterPathsEnable = false;// Properties.Settings.Default.importGraphicFilterEnable
-                OptionClipCode = false; // Properties.Settings.Default.importGraphicClipEnable
-                OptionClipCodeClip = false; // Properties.Settings.Default.importGraphicClip
+                ImportFilterPathsEnable = false;// ImportSettings.Current.importGraphicFilterEnable
+                OptionClipCode = false; // ImportSettings.Current.importGraphicClipEnable
+                OptionClipCodeClip = false; // ImportSettings.Current.importGraphicClip
 
                 OptionNodesOnly = false;
                 OptionZFromWidth = false;
@@ -280,8 +280,8 @@ namespace GrblPlotter
                 OptionZFromRadius = false;
 
                 /* path add ons */
-                ImportSVGAddOnEnable = false;   // Properties.Settings.Default.importSVGAddOnEnable
-                ImportOptionAddSimpleFrame = false;// Properties.Settings.Default.importGraphicAddFrameEnable
+                ImportSVGAddOnEnable = false;   // ImportSettings.Current.importSVGAddOnEnable
+                ImportOptionAddSimpleFrame = false;// ImportSettings.Current.importGraphicAddFrameEnable
                 ImportDxfConsiderZ = false;
                 OptionDashPattern = false;
                 ApplyHatchFillSVG = false;
@@ -295,8 +295,8 @@ namespace GrblPlotter
                 /* Output modification */
                 OptionCodeSortDistance = false;
                 OptionCodeSortDimension = false;
-                ImportOutputRelative = false;   // Properties.Settings.Default.importGCRelative
-                ImportRemoveShortMoves = false;// Properties.Settings.Default.importRemoveShortMovesEnable
+                ImportOutputRelative = false;   // ImportSettings.Current.importGCRelative
+                ImportRemoveShortMoves = false;// ImportSettings.Current.importRemoveShortMovesEnable
                 OptionCodeOffset = false;       // General options, Graphics import general
                 OptionCodeOffsetLargestLast = false;
                 OptionCodeOffsetLargestRemove = false;      // General options, Graphics import general
@@ -336,7 +336,7 @@ namespace GrblPlotter
             {
                 string importOptions = "";
                 if (OptionSpecialConvertToPolar) importOptions += "<POLAR> ";
-                if (Properties.Settings.Default.importGraphicFilterEnable) importOptions += "<FILTER> ";
+                if (ImportSettings.Current.importGraphicFilterEnable) importOptions += "<FILTER> ";
                 if (ImportDxfConsiderZ) importOptions += "<DXF Z> ";
                 if (OptionSpecialDevelopment || OptionSpecialWireBender) importOptions += "<Special conversion!> ";
                 if (ConvertArcToLine) importOptions += "<Arc to Line> ";
@@ -344,10 +344,10 @@ namespace GrblPlotter
                 if (OptionSFromWidth) importOptions += "<S from width> ";
                 if (OptionDotFromCircle) importOptions += "<Dot from circle> ";
                 if (OptionZFromRadius) importOptions += "<Dot depth from circle radius> ";
-                if (Properties.Settings.Default.importGraphicAddFrameEnable) importOptions += "<Add frame> ";
+                if (ImportSettings.Current.importGraphicAddFrameEnable) importOptions += "<Add frame> ";
                 if (OptionCodeOffset) importOptions += "<Remove offset> ";
                 if (OptionCodeOffset && OptionCodeOffsetLargestRemove) importOptions += "<REMOVE LARGEST> ";
-                if (Properties.Settings.Default.importGraphicMultiplyGraphicsEnable) importOptions += "<Multiply> ";
+                if (ImportSettings.Current.importGraphicMultiplyGraphicsEnable) importOptions += "<Multiply> ";
                 if (OptionCodeSortDistance) importOptions += "<Sort objects> ";
                 if (ApplyHatchFillSVG) importOptions += "<SVG fill> ";
                 if (OptionNoise) importOptions += "<Noise> ";
@@ -356,7 +356,7 @@ namespace GrblPlotter
                 if (OptionRepeatCode && OptionRepeatCodeComplete) importOptions += "<Repeat code> ";
                 if (OptionClipCode) importOptions += "<Clipping> ";
                 if (GroupEnable) importOptions += "<Grouping> ";
-                if (Properties.Settings.Default.importLineDashPattern) importOptions += "<DashPattern> ";
+                if (ImportSettings.Current.importLineDashPattern) importOptions += "<DashPattern> ";
                 if (OptionNodesOnly) importOptions += "<Nodes only> ";
 
                 if (OptionTangentialAxis) importOptions += "<Tangential axis> ";
@@ -863,7 +863,7 @@ namespace GrblPlotter
                 else
                 {
                     double radius;
-                    double noiseAmplitude = (double)Properties.Settings.Default.importGraphicNoiseAmplitude / 2;
+                    double noiseAmplitude = (double)ImportSettings.Current.importGraphicNoiseAmplitude / 2;
 
                     double x, y;
                     double stepwidth = ImportParameter.ArcCircumfenceStep;

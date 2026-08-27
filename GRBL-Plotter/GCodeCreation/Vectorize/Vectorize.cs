@@ -1,4 +1,4 @@
-/*  GRBL-Plotter. Another GCode sender for GRBL.
+﻿/*  GRBL-Plotter. Another GCode sender for GRBL.
     This file is part of the GRBL-Plotter application.
    
     Copyright (C) 2024-2024 Sven Hasemann contact: svenhb@web.de
@@ -100,9 +100,9 @@ namespace GrblPlotter
 
         public static void DoTracing(Bitmap bmp, int treshold, int smooth, bool findTransparency, bool invert)
         {
-            skipOptimazion = !Properties.Settings.Default.importVectorizeOptimize1;
-            uint logFlags = (uint)Properties.Settings.Default.importLoggerSettings;
-            log = logEdge = Properties.Settings.Default.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level1) > 0);
+            skipOptimazion = !ImportSettings.Current.importVectorizeOptimize1;
+            uint logFlags = (uint)ImportSettings.Current.importLoggerSettings;
+            log = logEdge = ImportSettings.Current.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level1) > 0);
             logBmp = logEdge || log;
 
             BmpWidth = bmp.Width;

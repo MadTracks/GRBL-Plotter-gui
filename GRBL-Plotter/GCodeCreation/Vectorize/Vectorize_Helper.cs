@@ -504,7 +504,7 @@ namespace GrblPlotter
                 List<Point> secPoint = DouglasPeuckerReduction(pixelPathPartial, 15);
                 Logger.Trace("    DouglasPeuckerReduction  {0}  {1}", pixelPathPartial.Count, secPoint.Count);
 
-                if (!Properties.Settings.Default.importVectorizeOptimize2)
+                if (!ImportSettings.Current.importVectorizeOptimize2)
                 { /* show DouglasPeucker result */
                     int ii = 0;
                     for (int k = start; k < end; k++)

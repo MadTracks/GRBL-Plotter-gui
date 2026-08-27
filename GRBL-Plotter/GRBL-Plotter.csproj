@@ -167,6 +167,8 @@
     <Reference Include="WindowsBase" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="GCodeCreation\ImportSettings.cs" />
+    <Compile Include="GUI\ImportSettingsProvider.cs" />
     <Compile Include="GCodeCreation\CreateFromForm\BarcodeLib.cs" />
     <Compile Include="GCodeCreation\CreateFromForm\BarcodeLibSymbologies.cs" />
     <Compile Include="GCodeCreation\CreateFromForm\GCodeForWireCutter.cs">

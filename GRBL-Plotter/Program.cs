@@ -33,6 +33,10 @@ namespace GrblPlotter
         [STAThread]
         static void Main()
         {
+            // Import motorunun ayarlari Properties.Settings'ten okumasini saglayan
+            // sinir katmani. Motor artik Properties.Settings'i dogrudan tanimiyor.
+            ImportSettingsProvider.Install();
+
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             //      bool newInstance;

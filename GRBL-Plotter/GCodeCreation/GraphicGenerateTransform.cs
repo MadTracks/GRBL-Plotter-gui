@@ -1,4 +1,4 @@
-/*  GRBL-Plotter. Another GCode sender for GRBL.
+﻿/*  GRBL-Plotter. Another GCode sender for GRBL.
     This file is part of the GRBL-Plotter application.
    
     Copyright (C) 2019-2026 Sven Hasemann contact: svenhb@web.de
@@ -312,7 +312,7 @@ namespace GrblPlotter
 
         private static void RemoveShortMoves(List<PathObject> graphicToImprove, double minDistance)
         {
-            bool backward = !Properties.Settings.Default.importDepthFromWidth;
+            bool backward = !ImportSettings.Current.importDepthFromWidth;
             List<int> indexToRemove = new List<int>();
 
 

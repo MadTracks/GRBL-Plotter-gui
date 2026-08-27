@@ -74,7 +74,7 @@ namespace GrblPlotter
         // wire bender
         internal static void WireBender()
         {
-            double rBend = (double)Properties.Settings.Default.importGraphicWireBenderRadius;
+            double rBend = (double)ImportSettings.Current.importGraphicWireBenderRadius;
 
             if (logModification) Logger.Trace("...Wire bender, r:{0}", rBend);
 
@@ -138,9 +138,9 @@ namespace GrblPlotter
 
                             Logger.Trace("Correct length: orig:{0:0.00}  new:{1:0.00}  a1:{2:0.00}  a2:{3:0.00}  diff:{4:0.00}", distanceOrig, distanceCorrected, (angle1 * 180 / Math.PI), (angle2 * 180 / Math.PI), (angleDiff * 180 / Math.PI));
 
-                            angleApply = Math.Sign(angleDiff) * (Math.Abs(angleDiff) + (double)Properties.Settings.Default.importGraphicWireBenderAngleAddOn * Math.PI / 180);
-                            if (!Properties.Settings.Default.importGraphicWireBenderAngleAbsolute)
-                                angleApply *= (1 + (double)Properties.Settings.Default.importGraphicWireBenderAngleAddOn);
+                            angleApply = Math.Sign(angleDiff) * (Math.Abs(angleDiff) + (double)ImportSettings.Current.importGraphicWireBenderAngleAddOn * Math.PI / 180);
+                            if (!ImportSettings.Current.importGraphicWireBenderAngleAbsolute)
+                                angleApply *= (1 + (double)ImportSettings.Current.importGraphicWireBenderAngleAddOn);
 
                             if (distanceCorrected < 0)
                             { FeedAndBend(distanceOrig, angleApply); }
@@ -210,21 +210,21 @@ namespace GrblPlotter
         // process development of a figure.
         internal static void Develop()
         {
-            bool feedIsX = Properties.Settings.Default.importGraphicDevelopmentFeedX;   // axis which follows circumference - material feed
-            bool feedInvert = Properties.Settings.Default.importGraphicDevelopmentFeedInvert;
+            bool feedIsX = ImportSettings.Current.importGraphicDevelopmentFeedX;   // axis which follows circumference - material feed
+            bool feedInvert = ImportSettings.Current.importGraphicDevelopmentFeedInvert;
 
-            double notchWidth = (double)Properties.Settings.Default.importGraphicDevelopmentNotchWidth;
-            double notchDistance = (double)Properties.Settings.Default.importGraphicDevelopmentNotchDistance;   // feed after angle process
+            double notchWidth = (double)ImportSettings.Current.importGraphicDevelopmentNotchWidth;
+            double notchDistance = (double)ImportSettings.Current.importGraphicDevelopmentNotchDistance;   // feed after angle process
             double limit = notchDistance;   // if line length is < limit, accumulate lengths and disribute notches then
             double actualNotchPos = 0;
 
-            bool noCurve = Properties.Settings.Default.importGraphicDevelopmentNoCurve;
+            bool noCurve = ImportSettings.Current.importGraphicDevelopmentNoCurve;
 
-            double zNotch = (double)Properties.Settings.Default.importGraphicDevelopmentNotchZNotch;
-            double zCut = (double)Properties.Settings.Default.importGraphicDevelopmentNotchZCut;
+            double zNotch = (double)ImportSettings.Current.importGraphicDevelopmentNotchZNotch;
+            double zCut = (double)ImportSettings.Current.importGraphicDevelopmentNotchZCut;
 
-            double toolAngle = (double)Properties.Settings.Default.importGraphicDevelopmentToolAngle;
-            bool applyZUp = Properties.Settings.Default.importGraphicDevelopmentNotchLift;
+            double toolAngle = (double)ImportSettings.Current.importGraphicDevelopmentToolAngle;
+            bool applyZUp = ImportSettings.Current.importGraphicDevelopmentNotchLift;
 
             double toolDistance = Math.Round(2 * Math.Abs(zNotch) * Math.Tan(Math.PI * toolAngle / 360), 1);    // width of notch at given V-angle and notch depth
             double neededDistance;
@@ -417,7 +417,7 @@ namespace GrblPlotter
 
                     SetHeaderInfo(string.Format(" Id:{0} Length:{1:0.00}", item.Info.Id, fullDistance));
                 }
-                AddFeedXY((double)Properties.Settings.Default.importGraphicDevelopmentFeedAfter);
+                AddFeedXY((double)ImportSettings.Current.importGraphicDevelopmentFeedAfter);
             }
 
             AddBackgroundSurfaces();

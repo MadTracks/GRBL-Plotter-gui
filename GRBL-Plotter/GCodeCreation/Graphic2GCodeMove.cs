@@ -32,7 +32,7 @@ namespace GrblPlotter
     {
         public static void SetTangential(StringBuilder gcodeValue, double angle, bool writeCode)
         {
-            ModificationTangential.Angle = ((double)Properties.Settings.Default.importGCTangentialTurn * angle / 360);
+            ModificationTangential.Angle = ((double)ImportSettings.Current.importGCTangentialTurn * angle / 360);
             if (ModificationTangential.Enable)
             {
                 ModificationTangential.Command = string.Format(" {0}{1}", ModificationTangential.Name, FrmtNum(ModificationTangential.Angle));

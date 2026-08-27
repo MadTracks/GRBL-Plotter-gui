@@ -1,4 +1,4 @@
-/*  GRBL-Plotter. Another GCode sender for GRBL.
+﻿/*  GRBL-Plotter. Another GCode sender for GRBL.
     This file is part of the GRBL-Plotter application.
    
     Copyright (C) 2019-2026 Sven Hasemann contact: svenhb@web.de
@@ -223,15 +223,19 @@ namespace GrblPlotter
 
         public static void Init(SourceType type, string filePath, BackgroundWorker worker, DoWorkEventArgs e)
         {
-            logFlags = (uint)Properties.Settings.Default.importLoggerSettings;
-            logEnable = Properties.Settings.Default.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level2) > 0);
+            // Ayarlarin anlik goruntusunu al: bu noktadan sonra import boyunca
+            // hicbir ayar degismez. Import'u tanimi geregi saf hale getiren adim bu.
+            ImportSettings.Refresh();
+
+            logFlags = (uint)ImportSettings.Current.importLoggerSettings;
+            logEnable = ImportSettings.Current.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level2) > 0);
             logDetailed = logEnable && ((logFlags & (uint)LogEnables.Detailed) > 0);
             logSortMerge = logEnable && ((logFlags & (uint)LogEnables.Sort) > 0);
             logCoordinates = logEnable && ((logFlags & (uint)LogEnables.Coordinates) > 0);
             logProperties = logEnable && ((logFlags & (uint)LogEnables.Properties) > 0);
             logModification = logEnable && ((logFlags & (uint)LogEnables.PathModification) > 0);
 
-            VisuGCode.logEnable = Properties.Settings.Default.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level4) > 0);
+            VisuGCode.logEnable = ImportSettings.Current.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level4) > 0);
             VisuGCode.logDetailed = VisuGCode.logEnable && ((logFlags & (uint)LogEnables.Detailed) > 0);
             VisuGCode.logCoordinates = VisuGCode.logEnable && ((logFlags & (uint)LogEnables.Coordinates) > 0);
 
@@ -252,10 +256,10 @@ namespace GrblPlotter
                 SourceType = type,
                 FilePath = filePath
             };          // get Default settings
-            graphicInformation.ImportDxfConsiderZ = (graphicInformation.SourceType == SourceType.DXF) && Properties.Settings.Default.importDXFUseZ;
+            graphicInformation.ImportDxfConsiderZ = (graphicInformation.SourceType == SourceType.DXF) && ImportSettings.Current.importDXFUseZ;
 
             if (type == SourceType.SVG)
-            { graphicInformation.ApplyHatchFillSVG = graphicInformation.ApplyHatchFillSVG || Properties.Settings.Default.importSVGApplyFill; }    // no G2/G3 if hatch FillToolListElements
+            { graphicInformation.ApplyHatchFillSVG = graphicInformation.ApplyHatchFillSVG || ImportSettings.Current.importSVGApplyFill; }    // no G2/G3 if hatch FillToolListElements
             /*************************************************/
 
             /**********************************************************************************
@@ -264,13 +268,13 @@ namespace GrblPlotter
             MyControl.ChangeGraphicOptionsDeviceSpecific(graphicInformation);
             /**********************************************************************************/
 
-            maxObjectCountBeforeReducingXML = (int)Properties.Settings.Default.importFigureMaxAmount;
+            maxObjectCountBeforeReducingXML = (int)ImportSettings.Current.importFigureMaxAmount;
 
             pathBackground = new GraphicsPath();
 
             //noiseAdd = Properties.ListSettings.Default.importGraphicNoiseEnable;
-            noiseAmplitude = (double)Properties.Settings.Default.importGraphicNoiseAmplitude;
-            noiseDensity = (double)Properties.Settings.Default.importGraphicNoiseDensity;
+            noiseAmplitude = (double)ImportSettings.Current.importGraphicNoiseAmplitude;
+            noiseDensity = (double)ImportSettings.Current.importGraphicNoiseDensity;
 
             completeGraphic = new List<PathObject>();
             finalPathList = new List<PathObject>();
@@ -335,7 +339,7 @@ namespace GrblPlotter
 
             // only continue last path if same layer, color, dash-pattern - if enabled
             //if ((lastPath is ItemPath apath) && (objectCount > 0) && HasSameProperties(apath, (ItemPath)actualPath) && (IsEqual(xy, lastPoint)))	// 2023-08-16 pull request Speed up merge and sort #348
-            if ((lastPath is ItemPath apath) && (objectCount > 0) && HasSameProperties(apath, (ItemPath)actualPath, Properties.Settings.Default.importLineDashPattern) && (IsEqual(xy, lastPoint)))
+            if ((lastPath is ItemPath apath) && (objectCount > 0) && HasSameProperties(apath, (ItemPath)actualPath, ImportSettings.Current.importLineDashPattern) && (IsEqual(xy, lastPoint)))
             {
                 actualPath = apath;             // only continoue last path if it was finished
                 actualPath.Options = lastOption;
@@ -690,18 +694,18 @@ namespace GrblPlotter
 
             graphicInformation.SetPenWidth(txt);        // find min / max values
 
-            if (!Properties.Settings.Default.importGraphicFilterEnable)
+            if (!ImportSettings.Current.importGraphicFilterEnable)
                 return true;                                                                // no filter
-            if (Properties.Settings.Default.importGraphicFilterChoiceRemove)                // check remove list
+            if (ImportSettings.Current.importGraphicFilterChoiceRemove)                // check remove list
             {
-                if (Properties.Settings.Default.importGraphicFilterListRemove.Contains(txt))
+                if (ImportSettings.Current.importGraphicFilterListRemove.Contains(txt))
                     return false;                                                           // value is in remove list
                 else
                     return true;
             }
             else
             {
-                if (Properties.Settings.Default.importGraphicFilterListKeep.Contains(txt))
+                if (ImportSettings.Current.importGraphicFilterListKeep.Contains(txt))
                     return true;                                                            // value is in keep list
                 else
                     return false;
@@ -722,18 +726,18 @@ namespace GrblPlotter
             if (!actualPathInfo.SetGroupAttribute(tmpIndex, txt))
                 Logger.Error(" Error SetPenColor '{0}'", txt);
 
-            if (!Properties.Settings.Default.importGraphicFilterEnable)
+            if (!ImportSettings.Current.importGraphicFilterEnable)
                 return true;
-            if (Properties.Settings.Default.importGraphicFilterChoiceRemove)
+            if (ImportSettings.Current.importGraphicFilterChoiceRemove)
             {
-                if (Properties.Settings.Default.importGraphicFilterListRemove.Contains(txt))
+                if (ImportSettings.Current.importGraphicFilterListRemove.Contains(txt))
                     return false;
                 else
                     return true;
             }
             else
             {
-                if (Properties.Settings.Default.importGraphicFilterListKeep.Contains(txt))
+                if (ImportSettings.Current.importGraphicFilterListKeep.Contains(txt))
                     return true;
                 else
                     return false;
@@ -912,11 +916,11 @@ namespace GrblPlotter
             /* add frame */
             if (graphicInformation.ImportOptionAddSimpleFrame)
             {
-                Logger.Info("{0} Add frame, distance: {1} radius: {2}", "►►►", Properties.Settings.Default.importGraphicAddFrameDistance, Properties.Settings.Default.importGraphicAddFrameApplyRadius);
+                Logger.Info("{0} Add frame, distance: {1} radius: {2}", "►►►", ImportSettings.Current.importGraphicAddFrameDistance, ImportSettings.Current.importGraphicAddFrameApplyRadius);
                 AddFrame(actualDimension,
-                (double)Properties.Settings.Default.importGraphicAddFrameDistance,
-                Properties.Settings.Default.importGraphicAddFrameApplyRadius);
-                SetHeaderInfo(string.Format(" Option: Add frame distance:{0:0.00}  with radius:{1}", Properties.Settings.Default.importGraphicAddFrameDistance, Properties.Settings.Default.importGraphicAddFrameApplyRadius));
+                (double)ImportSettings.Current.importGraphicAddFrameDistance,
+                ImportSettings.Current.importGraphicAddFrameApplyRadius);
+                SetHeaderInfo(string.Format(" Option: Add frame distance:{0:0.00}  with radius:{1}", ImportSettings.Current.importGraphicAddFrameDistance, ImportSettings.Current.importGraphicAddFrameApplyRadius));
             } // distance from graphics dimension, corner radius
 
             pathAddOnDimx = actualDimension.dimx;
@@ -984,8 +988,8 @@ namespace GrblPlotter
             /* process add-on data - frame, sign, watermark */
             if (pathAddOnCompletion && graphicInformation.ImportSVGAddOnEnable)
             {
-                int position = Properties.Settings.Default.importSVGAddOnPosition;
-                double scale = (double)Properties.Settings.Default.importSVGAddOnScale;
+                int position = ImportSettings.Current.importSVGAddOnPosition;
+                double scale = (double)ImportSettings.Current.importSVGAddOnScale;
                 if (position > 1)    // scale
                 {
                     Scale(completeGraphic, scale, scale, pathAddOnCount);
@@ -1025,11 +1029,11 @@ namespace GrblPlotter
             /* add frame */
             if (!pathAddOnCompletion && graphicInformation.ImportOptionAddSimpleFrame)
             {
-                Logger.Info("{0} Add frame, distance: {1} radius: {2}", loggerTag, Properties.Settings.Default.importGraphicAddFrameDistance, Properties.Settings.Default.importGraphicAddFrameApplyRadius);
+                Logger.Info("{0} Add frame, distance: {1} radius: {2}", loggerTag, ImportSettings.Current.importGraphicAddFrameDistance, ImportSettings.Current.importGraphicAddFrameApplyRadius);
                 AddFrame(actualDimension,
-                (double)Properties.Settings.Default.importGraphicAddFrameDistance,
-                Properties.Settings.Default.importGraphicAddFrameApplyRadius);
-                SetHeaderInfo(string.Format(" Option: Add frame distance:{0:0.00}  with radius:{1}", Properties.Settings.Default.importGraphicAddFrameDistance, Properties.Settings.Default.importGraphicAddFrameApplyRadius));
+                (double)ImportSettings.Current.importGraphicAddFrameDistance,
+                ImportSettings.Current.importGraphicAddFrameApplyRadius);
+                SetHeaderInfo(string.Format(" Option: Add frame distance:{0:0.00}  with radius:{1}", ImportSettings.Current.importGraphicAddFrameDistance, ImportSettings.Current.importGraphicAddFrameApplyRadius));
             } // distance from graphics dimension, corner radius
 
 
@@ -1038,17 +1042,17 @@ namespace GrblPlotter
             {
                 double offX = GuiVariables.offsetOriginX;   // (double)Properties.ListSettings.Default.importGraphicOffsetOriginX;
                 double offY = GuiVariables.offsetOriginY;   // (double)Properties.ListSettings.Default.importGraphicOffsetOriginY;
-                double gap = (double)Properties.Settings.Default.multipleLoadGap;
+                double gap = (double)ImportSettings.Current.multipleLoadGap;
                 double dimX = actualDimension.dimx;
                 double dimY = actualDimension.dimy;
 
                 /*********** Adapt offset on mutlifile import ****************************/
-                if (Graphic2GCode.multiImport && !Properties.Settings.Default.multipleLoadLimitNo)
+                if (Graphic2GCode.multiImport && !ImportSettings.Current.multipleLoadLimitNo)
                 {
-                    double limitX = (double)(Properties.Settings.Default.machineLimitsRangeX + Properties.Settings.Default.machineLimitsHomeX);
-                    double limitY = (double)(Properties.Settings.Default.machineLimitsRangeY + Properties.Settings.Default.machineLimitsHomeY);
+                    double limitX = (double)(ImportSettings.Current.machineLimitsRangeX + ImportSettings.Current.machineLimitsHomeX);
+                    double limitY = (double)(ImportSettings.Current.machineLimitsRangeY + ImportSettings.Current.machineLimitsHomeY);
                     Logger.Info("{0} Remove offset: X:{1:0.0}  Y:{2:0.0}  dimX:{3:0.0}  dimY:{4:0.0} maxX:{5:0.0} maxY:{6:0.0}", loggerTag, offX, offY, dimX, dimY, limitX, limitY);
-                    if (Properties.Settings.Default.multipleLoadByX)
+                    if (ImportSettings.Current.multipleLoadByX)
                     {
                         if ((offX + dimX) > limitX)
                         {
@@ -1090,9 +1094,9 @@ namespace GrblPlotter
             /* multiply graphics */
             if (graphicInformation.OptionMultiplyGraphicsEnable)
             {
-                int nX = (int)Properties.Settings.Default.importGraphicMultiplyGraphicsDimX;
-                int nY = (int)Properties.Settings.Default.importGraphicMultiplyGraphicsDimY;
-                double dist = (double)Properties.Settings.Default.importGraphicMultiplyGraphicsDistance;
+                int nX = (int)ImportSettings.Current.importGraphicMultiplyGraphicsDimX;
+                int nY = (int)ImportSettings.Current.importGraphicMultiplyGraphicsDimY;
+                double dist = (double)ImportSettings.Current.importGraphicMultiplyGraphicsDistance;
                 Logger.Info("{0} Multiply graphics nx:{1} ny:{2} distance:{3:0.000}", loggerTag, nX, nY, dist);
                 MultiplyGraphics(completeGraphic, actualDimension, dist, nX, nY);
                 SetHeaderInfo(string.Format(" Option: Multiply graphics X:{0} Y:{1} distance:{2:0.00}", nX, nY, dist));
@@ -1130,10 +1134,10 @@ namespace GrblPlotter
             if (!cancelByWorker && graphicInformation.OptionRepeatCode && !graphicInformation.OptionRepeatCodeComplete)
             {
                 backgroundWorker?.ReportProgress(0, new MyUserState { Value = (actOpt++ * 100 / maxOpt), Content = "Repeat paths(" + countGeometry.ToString() + " elements)..." });
-                Logger.Info("{0} Repeate paths, count: {1}", loggerTag, Properties.Settings.Default.importRepeatCnt);
+                Logger.Info("{0} Repeate paths, count: {1}", loggerTag, ImportSettings.Current.importRepeatCnt);
                 RepeatPaths(completeGraphic, graphicInformation.OptionRepeatCodeNumber, graphicInformation.OptionRepeatCodeZEnable, graphicInformation.OptionRepeatCodeZValue);
-            //    RepeatPaths(completeGraphic, (int)Properties.Settings.Default.importRepeatCnt, graphicInformation.OptionRepeatCodeZEnable, graphicInformation.OptionRepeatCodeZValue);
-                SetHeaderInfo(string.Format(" Option: Repeat paths/code count:{0} ", Properties.Settings.Default.importRepeatCnt));
+            //    RepeatPaths(completeGraphic, (int)ImportSettings.Current.importRepeatCnt, graphicInformation.OptionRepeatCodeZEnable, graphicInformation.OptionRepeatCodeZValue);
+                SetHeaderInfo(string.Format(" Option: Repeat paths/code count:{0} ", ImportSettings.Current.importRepeatCnt));
             }
 
             /* sort by distance and merge paths with same start / end coordinates*/
@@ -1174,8 +1178,8 @@ namespace GrblPlotter
             {
                 backgroundWorker?.ReportProgress(0, new MyUserState { Value = (actOpt++ * 100 / maxOpt), Content = "Apply clipping (on " + countGeometry.ToString() + " elements)..." });
                 Logger.Info("◆◆◆ clipping or tiling of whole graphic");
-                ClipCode((double)Properties.Settings.Default.importGraphicTileX, (double)Properties.Settings.Default.importGraphicTileY, (double)Properties.Settings.Default.importGraphicTileAddOnX);
-                SetHeaderInfo(string.Format(" Option: Clipping/Tiling size X:{0:0.00} Y:{1:0.00}", Properties.Settings.Default.importGraphicTileX, Properties.Settings.Default.importGraphicTileY));
+                ClipCode((double)ImportSettings.Current.importGraphicTileX, (double)ImportSettings.Current.importGraphicTileY, (double)ImportSettings.Current.importGraphicTileAddOnX);
+                SetHeaderInfo(string.Format(" Option: Clipping/Tiling size X:{0:0.00} Y:{1:0.00}", ImportSettings.Current.importGraphicTileX, ImportSettings.Current.importGraphicTileY));
             }
 
             /* extend closed path for laser cutting to avoid a "nose" at start/end position */
@@ -1183,8 +1187,8 @@ namespace GrblPlotter
             {
                 backgroundWorker?.ReportProgress(0, new MyUserState { Value = (actOpt++ * 100 / maxOpt), Content = "Extend closed paths..." });
                 Logger.Info("◆◆◆ Extend closed path");
-                ExtendClosedPaths(completeGraphic, (double)Properties.Settings.Default.importGraphicExtendPathValue);
-                SetHeaderInfo(string.Format(" Option: Extend path by {0:0.00}", Properties.Settings.Default.importGraphicExtendPathValue));
+                ExtendClosedPaths(completeGraphic, (double)ImportSettings.Current.importGraphicExtendPathValue);
+                SetHeaderInfo(string.Format(" Option: Extend path by {0:0.00}", ImportSettings.Current.importGraphicExtendPathValue));
             }
 
             /* calculate tangential axis - paths may be splitted, do not merge afterwards!*/
@@ -1193,8 +1197,8 @@ namespace GrblPlotter
                 backgroundWorker?.ReportProgress(0, new MyUserState { Value = (actOpt++ * 100 / maxOpt), Content = "Calculate tangential axis (for " + countGeometry.ToString() + " elements)..." });
                 Logger.Info("●●● Calculate tangential axis ");
                 CalculateTangentialAxis();
-                SetHeaderInfo(string.Format(" Option: Tangential axis: '{0}'", Properties.Settings.Default.importGCTangentialAxis));
-                if ((Properties.Settings.Default.importGCTangentialAxis == "Z") && (Properties.Settings.Default.importGCZEnable))
+                SetHeaderInfo(string.Format(" Option: Tangential axis: '{0}'", ImportSettings.Current.importGCTangentialAxis));
+                if ((ImportSettings.Current.importGCTangentialAxis == "Z") && (ImportSettings.Current.importGCZEnable))
                     SetHeaderMessage(string.Format(" {0}-2001: Z is used as tangential axis AND as Pen-up/down axis", CodeMessage.Warning));
             }
             else
@@ -1203,7 +1207,7 @@ namespace GrblPlotter
                 CalculateStartAngle();
             }
 
-            if (Properties.Settings.Default.importGCAux1Enable)
+            if (ImportSettings.Current.importGCAux1Enable)
             {
                 Logger.Info("●●● CalculateDistances ");
                 CalculateDistances();
@@ -1216,7 +1220,7 @@ namespace GrblPlotter
                 Logger.Info("◆◆◆ Add Z information");
                 AddZProfile(completeGraphic);//, -3, 5);// maxDepth, rampLength);
                                              //   SmoothPath(completeGraphic);
-                                             //    SetHeaderInfo(string.Format(" Option: Add Z info"));// {0:0.00}", Properties.Settings.Default.importGraphicExtendPathValue));
+                                             //    SetHeaderInfo(string.Format(" Option: Add Z info"));// {0:0.00}", ImportSettings.Current.importGraphicExtendPathValue));
             }
 
 
@@ -1226,8 +1230,8 @@ namespace GrblPlotter
                 string tmp1 = string.Format(" penMin: {0:0.00} penMax: {1:0.00}",
                 graphicInformation.PenWidthMin, graphicInformation.PenWidthMax);
                 string tmp2 = string.Format("   zMin:{0:0.00}   zMax:{1:0.00}  zLimit:{2:0.00}",
-                Properties.Settings.Default.importDepthFromWidthMin, Properties.Settings.Default.importDepthFromWidthMax,
-                Properties.Settings.Default.importGCZDown);
+                ImportSettings.Current.importDepthFromWidthMin, ImportSettings.Current.importDepthFromWidthMax,
+                ImportSettings.Current.importGCZDown);
                 SetHeaderInfo(" Option: Z from width or radius");
                 SetHeaderInfo(tmp1);
                 SetHeaderInfo(tmp2);
@@ -1321,7 +1325,7 @@ namespace GrblPlotter
 
         internal static Point GetStartPos(int sort)
         {
-            //    int sort = Properties.Settings.Default.importGraphicSortDistanceStart;
+            //    int sort = ImportSettings.Current.importGraphicSortDistanceStart;
             Point start;
             if (sort == 1) { start = new Point(actualDimension.maxx, actualDimension.maxy); }
             else if (sort == 2) { start = new Point(actualDimension.maxx, actualDimension.miny); }

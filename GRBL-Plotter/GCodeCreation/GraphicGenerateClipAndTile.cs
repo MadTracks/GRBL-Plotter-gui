@@ -1,4 +1,4 @@
-/*  GRBL-Plotter. Another GCode sender for GRBL.
+﻿/*  GRBL-Plotter. Another GCode sender for GRBL.
     This file is part of the GRBL-Plotter application.
    
     Copyright (C) 2019-2026 Sven Hasemann contact: svenhb@web.de
@@ -57,8 +57,8 @@ namespace GrblPlotter
             if (logEnable) Logger.Trace("...ClipCode Path min X:{0:0.0} Y:{1:0.0} max X:{2:0.0} Y:{3:0.0}  off X:{4:0.0} Y:{5:0.0} ##################################################################", clipMin.X, clipMin.Y, clipMax.X, clipMax.Y, actualDimension.minx, actualDimension.miny);
 
             /* rotate before clipping */
-            if (Properties.Settings.Default.importGraphicClipAngleEnable)
-                Rotate(completeGraphic, (double)Properties.Settings.Default.importGraphicClipAngle * Math.PI / 180, tileSizeX / 2, tileSizeY / 2);
+            if (ImportSettings.Current.importGraphicClipAngleEnable)
+                Rotate(completeGraphic, (double)ImportSettings.Current.importGraphicClipAngle * Math.PI / 180, tileSizeX / 2, tileSizeY / 2);
 
             if (graphicInformation.OptionCodeOffset)
             {
@@ -85,7 +85,7 @@ namespace GrblPlotter
             string tileCommand;
             Point tileOffset = new Point();
 
-            bool doTilingNotClipping = !Properties.Settings.Default.importGraphicClip;
+            bool doTilingNotClipping = !ImportSettings.Current.importGraphicClip;
 
             /* show cut lines in backgroud */
             float tmpX, tmpY;
@@ -107,8 +107,8 @@ namespace GrblPlotter
             else
             {
                 pathBackground.StartFigure();
-                tmpX = (float)Properties.Settings.Default.importGraphicClipOffsetX;
-                tmpY = (float)Properties.Settings.Default.importGraphicClipOffsetY;
+                tmpX = (float)ImportSettings.Current.importGraphicClipOffsetX;
+                tmpY = (float)ImportSettings.Current.importGraphicClipOffsetY;
                 System.Drawing.RectangleF pathRect = new System.Drawing.RectangleF(tmpX, tmpY, (float)tileSizeX, (float)tileSizeY);
                 pathBackground.AddRectangle(pathRect);
                 tilesX = tilesY = 1;		// not needed, a break is applied at the end of the loop
@@ -162,8 +162,8 @@ namespace GrblPlotter
                     }
                     else
                     {
-                        clipMin.X = (double)Properties.Settings.Default.importGraphicClipOffsetX;
-                        clipMin.Y = (double)Properties.Settings.Default.importGraphicClipOffsetY;
+                        clipMin.X = (double)ImportSettings.Current.importGraphicClipOffsetX;
+                        clipMin.Y = (double)ImportSettings.Current.importGraphicClipOffsetY;
                         clipMax.X = clipMin.X + tileSizeX;
                         clipMax.Y = clipMin.Y + tileSizeY;
                     }
@@ -171,7 +171,7 @@ namespace GrblPlotter
                     tileID = string.Format("{0}_X{1}_Y{2}", tileNr, indexX, indexY);
                     if (doTilingNotClipping) CountProperty((int)GroupOption.ByTile, tileID);
                     tileCommand = GetTileCommand(indexX, indexY, tileSizeX, tileSizeY);// new 2020-12-14
-                    if ((indexX == 0) && (indexY == 0) && Properties.Settings.Default.importGraphicClipSkipCode)
+                    if ((indexX == 0) && (indexY == 0) && ImportSettings.Current.importGraphicClipSkipCode)
                     { tileCommand = ""; }
 
                     if (log) Logger.Trace("New tile {0} iX:{1}  iY:{2} +++++++++++++++++++++++++++++++++++++++", tileID, indexX, indexY);
@@ -282,7 +282,7 @@ namespace GrblPlotter
                     //    if (log) ListGraphicObjects(finalPathList);
                     if (logEnable) Logger.Trace("....ClipCode finalPathList:{0} ", finalPathList.Count);
 
-                    if (Properties.Settings.Default.importGraphicClipOffsetApply)
+                    if (ImportSettings.Current.importGraphicClipOffsetApply)
                     {
                         Logger.Info("...ClipCode Remove offset2, X: {0:0.000} , Y: {1:0.000}", clipMin.X, clipMin.Y);
                         RemoveOffset(finalPathList, clipMin.X, clipMin.Y);
@@ -300,10 +300,10 @@ namespace GrblPlotter
 
                     finalPathList = new List<PathObject>();		// 
 
-                    if (Properties.Settings.Default.importGraphicClip)	// just clipping one tile: stop X
+                    if (ImportSettings.Current.importGraphicClip)	// just clipping one tile: stop X
                         break;
                 }	// for X
-                if (Properties.Settings.Default.importGraphicClip)		// just clipping one tile: stop Y
+                if (ImportSettings.Current.importGraphicClip)		// just clipping one tile: stop Y
                     break;
             }   // for Y
 
@@ -330,7 +330,7 @@ namespace GrblPlotter
 
         private static string GetTileCommand(int indexX, int indexY, double sizeX, double sizeY)
         {
-            string command = Properties.Settings.Default.importGraphicClipGCode;
+            string command = ImportSettings.Current.importGraphicClipGCode;
             if (command.Contains("#INDX")) command = command.Replace("#INDX", string.Format("{0}", indexX));    // index X
             if (command.Contains("#INDY")) command = command.Replace("#INDY", string.Format("{0}", indexY));    // index Y
             if (command.Contains("#OFFX")) command = command.Replace("#OFFX", string.Format("{0:0.000}", (indexX * sizeX)));    // offset X

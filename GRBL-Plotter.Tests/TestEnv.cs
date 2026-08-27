@@ -68,6 +68,10 @@ namespace GrblPlotter.Tests
         {
             GrblPlotter.Properties.Settings.Default.Reset();
 
+            // Motor artık Properties.Settings'i doğrudan okumuyor; sınır katmanını
+            // kurmazsak tüm ayarlar tip varsayılanında kalır ve golden'lar anlamsızlaşır.
+            ImportSettingsProvider.Install();
+
             CultureInfo ci = CultureInfo.GetCultureInfo(culture);
             Thread.CurrentThread.CurrentCulture = ci;
             Thread.CurrentThread.CurrentUICulture = ci;

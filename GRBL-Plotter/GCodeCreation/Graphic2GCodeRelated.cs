@@ -111,18 +111,18 @@ namespace GrblPlotter
             ValuesFound = 0;
             ErrorsFound = 0;
             Errors = "";
-            FeedXY = (float)Properties.Settings.Default.importGCXYFeed;
-            FeedZ = (float)Properties.Settings.Default.importGCZFeed;
-            ZEnable = Properties.Settings.Default.importGCZEnable;
-            ZUp = (float)Properties.Settings.Default.importGCZUp;
-            ZDown = (float)Properties.Settings.Default.importGCZDown;
-            PWMEnable = Properties.Settings.Default.importGCPWMEnable;
-            PWMUp = (float)Properties.Settings.Default.importGCPWMUp;
-            PWMZero = (float)Properties.Settings.Default.importGCPWMZero;
-            PWMDown = (float)Properties.Settings.Default.importGCPWMDown;
-            SpindleEnable = Properties.Settings.Default.importGCSpindleToggle; // spindle on/off
-            SpindleSpeed = LaserPower = (float)Properties.Settings.Default.importGCSSpeed;
-            LaserEnable = Properties.Settings.Default.importGCSpindleToggleLaser; //lasermode
+            FeedXY = (float)ImportSettings.Current.importGCXYFeed;
+            FeedZ = (float)ImportSettings.Current.importGCZFeed;
+            ZEnable = ImportSettings.Current.importGCZEnable;
+            ZUp = (float)ImportSettings.Current.importGCZUp;
+            ZDown = (float)ImportSettings.Current.importGCZDown;
+            PWMEnable = ImportSettings.Current.importGCPWMEnable;
+            PWMUp = (float)ImportSettings.Current.importGCPWMUp;
+            PWMZero = (float)ImportSettings.Current.importGCPWMZero;
+            PWMDown = (float)ImportSettings.Current.importGCPWMDown;
+            SpindleEnable = ImportSettings.Current.importGCSpindleToggle; // spindle on/off
+            SpindleSpeed = LaserPower = (float)ImportSettings.Current.importGCSSpeed;
+            LaserEnable = ImportSettings.Current.importGCSpindleToggleLaser; //lasermode
             Logger.Trace("GcodeDefaults Reset");
         }
         public static int Set(string cmd)
@@ -293,7 +293,7 @@ namespace GrblPlotter
             string tmpMetadata;
             string tmpHL;
             string background;
-            bool useValueFromToolTable = Properties.Settings.Default.importGCToolListUse;
+            bool useValueFromToolTable = ImportSettings.Current.importGCToolListUse;
             bool connected = Grbl.isConnected;
             int span;
 
@@ -311,7 +311,7 @@ namespace GrblPlotter
                 else
                     Summary.AppendFormat("<span {0}>{1}</span><br>\r\n", highlightWarn, Metadata);
             }
-            if (Properties.Settings.Default.importGCRelative)
+            if (ImportSettings.Current.importGCRelative)
                 Summary.AppendFormat("<p {0}>{1}</p>", highlightWarn, Localization.GetString("importMessageRelMovement"));
 
             if (LoadProperties.MultipleImportFromForm)
@@ -320,7 +320,7 @@ namespace GrblPlotter
             }
             if (useValueFromToolTable)
             {
-                Summary.AppendFormat("<span {0}>{1} {2}</span>\r\n", highlightWarn, Localization.GetString("importMessageToolTableNeeded"), Path.GetFileName(Properties.Settings.Default.toolTableLastLoaded));
+                Summary.AppendFormat("<span {0}>{1} {2}</span>\r\n", highlightWarn, Localization.GetString("importMessageToolTableNeeded"), Path.GetFileName(ImportSettings.Current.toolTableLastLoaded));
             }
 
 
@@ -335,19 +335,19 @@ namespace GrblPlotter
 
             tmpMetadata = "<td></td>"; tmpHL = "";
             if (SetFeedXY) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; }
-            tmpTT = (useValueFromToolTable && Properties.Settings.Default.importGCTTXYFeed) ? fromTable : tmpMetadata;
+            tmpTT = (useValueFromToolTable && ImportSettings.Current.importGCTTXYFeed) ? fromTable : tmpMetadata;
             Summary.AppendFormat("<tr{0}><td>{1}</td><td>{2}</td>{3}</tr>\r\n", tmpHL, Localization.GetString("importMessageXYFeed"), GcodeDefaults.FeedXY, tmpTT);
             if (connected)
             {
                 background = ((GcodeDefaults.FeedXY > Grbl.GetSetting(110)) || (GcodeDefaults.FeedXY > Grbl.GetSetting(111))) ? highlightError : highlightGood;
                 Summary.AppendFormat("<tr{0}><td colspan='3'><a href='https://github.com/gnea/grbl/wiki/Grbl-v1.1-Configuration#110-111-and-112--xyz-max-rate-mmmin' title='Link to grbl on GitHub' target='_blank'>{1}</a> {2} / {3}</td></tr>\r\n", background, Localization.GetString("importMessageMaxXYFeed"), Grbl.GetSetting(110), Grbl.GetSetting(111));
             }
-            Summary.AppendFormat("<tr class='line2'><td>{0}</td><td colspan='2'>{1}</td></tr>\r\n", Localization.GetString("importMessageGcodeHeader"), Properties.Settings.Default.importGCHeader);
-            Summary.AppendFormat("<tr><td>{0}</td><td colspan='2'>{1}</td></tr>\r\n", Localization.GetString("importMessageGcodeFooter"), Properties.Settings.Default.importGCFooter);
+            Summary.AppendFormat("<tr class='line2'><td>{0}</td><td colspan='2'>{1}</td></tr>\r\n", Localization.GetString("importMessageGcodeHeader"), ImportSettings.Current.importGCHeader);
+            Summary.AppendFormat("<tr><td>{0}</td><td colspan='2'>{1}</td></tr>\r\n", Localization.GetString("importMessageGcodeFooter"), ImportSettings.Current.importGCFooter);
 
             tmpMetadata = "<td></td>"; tmpHL = " class='line2'";
             if (SetSpindleSpeed) { tmpMetadata = fromMetadata; tmpHL = highlightInfo2; }
-            tmpTT = (useValueFromToolTable && Properties.Settings.Default.importGCTTSSpeed) ? fromTable : tmpMetadata;
+            tmpTT = (useValueFromToolTable && ImportSettings.Current.importGCTTSSpeed) ? fromTable : tmpMetadata;
             string speedPower = SetLaserEnable ? Localization.GetString("importMessageLaserPower") : Localization.GetString("importMessageSpindleSpeed");
 
             Summary.AppendFormat("<tr{0}><td>{1}</td><td>{2}</td>{3}</tr>\r\n", tmpHL, speedPower, GcodeDefaults.SpindleSpeed, tmpTT);
@@ -359,7 +359,7 @@ namespace GrblPlotter
             if (GcodeDefaults.LaserEnable)
             {
                 Summary.AppendFormat("<tr style='background-color:yellow;'><td colspan='3'>{0}</td></tr>\r\n", Localization.GetString("importMessageLaserMode"));
-                tmpMetadata = Properties.Settings.Default.importGCSDirM3 ? Localization.GetString("importMessageSpindleDirectionM3") : Localization.GetString("importMessageSpindleDirectionM4");
+                tmpMetadata = ImportSettings.Current.importGCSDirM3 ? Localization.GetString("importMessageSpindleDirectionM3") : Localization.GetString("importMessageSpindleDirectionM4");
                 Summary.AppendFormat("<tr><td><a href='https://github.com/gnea/grbl/wiki/Grbl-v1.1-Laser-Mode#laser-mode-operation' title='Link to grbl on GitHub' target='_blank'>{0}</a></td><td colspan='2'>{1}</td></tr>\r\n", Localization.GetString("importMessageSpindleDirection"), tmpMetadata);
                 if (connected && (Grbl.GetSetting(32) < 1))
                     Summary.AppendFormat("<tr style='background-color:yellow;'><td colspan='3'><a href='https://github.com/gnea/grbl/wiki/Grbl-v1.1-Laser-Mode' title='Link to grbl on GitHub' target='_blank'>{0}</a></td></tr>\r\n", Localization.GetString("importMessageLaserModeNok"));
@@ -376,28 +376,28 @@ namespace GrblPlotter
                 tmpMetadata = ""; tmpHL = ""; span = 3;
                 if (SetZEnable) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; span = 2; }
                 Summary.AppendFormat("<tr{0}><th colspan='{1}' align='left'>{2}</th>{3}</tr>\r\n", tmpHL, span, Localization.GetString("importMessagePUDZ"), tmpMetadata);
-                if (Properties.Settings.Default.importGCZPreventSpindle)
+                if (ImportSettings.Current.importGCZPreventSpindle)
                 {
                     Summary.AppendFormat("<tr style='background-color:yellow;'><td colspan='3'>{0}</td></tr>\r\n", Localization.GetString("importMessagePUDZNoSpindle"));
                 }
                 tmpMetadata = "<td></td>"; tmpHL = "";
                 if (SetFeedZ) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; }
-                tmpTT = (useValueFromToolTable && Properties.Settings.Default.importGCTTZAxis) ? fromTable : tmpMetadata;
+                tmpTT = (useValueFromToolTable && ImportSettings.Current.importGCTTZAxis) ? fromTable : tmpMetadata;
                 Summary.AppendFormat("<tr{0}><td>{1}</td><td>{2}</td>{3}</td>\r\n", tmpHL, Localization.GetString("importMessagePUDZFeed"), GcodeDefaults.FeedZ, tmpTT);
 
                 tmpMetadata = "<td></td>"; tmpHL = " class='line2'";
                 if (SetZUp) { tmpMetadata = fromMetadata; tmpHL = highlightInfo2; }
-                tmpTT = (useValueFromToolTable && Properties.Settings.Default.importGCTTZAxis) ? fromTable : tmpMetadata;
+                tmpTT = (useValueFromToolTable && ImportSettings.Current.importGCTTZAxis) ? fromTable : tmpMetadata;
                 Summary.AppendFormat("<tr{0}><td>{1}</td><td>{2}</td>{3}</tr>\r\n", tmpHL, Localization.GetString("importMessagePUDZUp"), GcodeDefaults.ZUp, tmpTT);
 
                 tmpMetadata = "<td></td>"; tmpHL = "";
                 if (SetZDown) { tmpMetadata = fromMetadata; tmpHL = highlightInfo; }
-                tmpTT = (useValueFromToolTable && Properties.Settings.Default.importGCTTZAxis) ? fromTable : tmpMetadata;
+                tmpTT = (useValueFromToolTable && ImportSettings.Current.importGCTTZAxis) ? fromTable : tmpMetadata;
                 Summary.AppendFormat("<tr{0}><td>{1}</td><td>{2}</td>{3}</tr>\r\n", tmpHL, Localization.GetString("importMessagePUDZDown"), GcodeDefaults.ZDown, tmpTT);
-                if (Properties.Settings.Default.importGCZIncEnable)
+                if (ImportSettings.Current.importGCZIncEnable)
                 {
-                    Summary.AppendFormat("<tr class='line2'><td>{0}</td><td>{1}</td>{2}</tr>\r\n", Localization.GetString("importMessagePUDZDepthPass"), Properties.Settings.Default.importGCZIncrement, tmpTT);
-                    if (Properties.Settings.Default.importGCZIncNoZUp)
+                    Summary.AppendFormat("<tr class='line2'><td>{0}</td><td>{1}</td>{2}</tr>\r\n", Localization.GetString("importMessagePUDZDepthPass"), ImportSettings.Current.importGCZIncrement, tmpTT);
+                    if (ImportSettings.Current.importGCZIncNoZUp)
                     {
                         Summary.AppendFormat("<tr style='background-color:yellow;'><td colspan='3'>{0}</td></tr>\r\n", Localization.GetString("importMessagePUDZDepthPassNoZUp"));
                     }
@@ -436,11 +436,11 @@ namespace GrblPlotter
                 Summary.AppendFormat("<tr{0}><th colspan='{1}'>{2}</th>{3}</tr>\r\n", tmpHL, span, Localization.GetString("importMessagePUDSpindle"), tmpMetadata);
                 Summary.AppendFormat("<tr><td colspan='3'>-</td></tr>\r\n");
             }
-            if (Properties.Settings.Default.importGCIndEnable)
+            if (ImportSettings.Current.importGCIndEnable)
             {
                 Summary.AppendFormat("<tr><th colspan='3' align='left'>{0}</th></tr>\r\n", Localization.GetString("importMessagePUDIndividual"));
-                Summary.AppendFormat("<tr><td>{0}</td><td colspan='2'>{1}</td></tr>\r\n", Localization.GetString("importMessagePUDPenUp"), Properties.Settings.Default.importGCIndPenUp);
-                Summary.AppendFormat("<tr><td>{0}</td><td colspan='2'>{1}</td></tr>\r\n", Localization.GetString("importMessagePUDPenDown"), Properties.Settings.Default.importGCIndPenDown);
+                Summary.AppendFormat("<tr><td>{0}</td><td colspan='2'>{1}</td></tr>\r\n", Localization.GetString("importMessagePUDPenUp"), ImportSettings.Current.importGCIndPenUp);
+                Summary.AppendFormat("<tr><td>{0}</td><td colspan='2'>{1}</td></tr>\r\n", Localization.GetString("importMessagePUDPenDown"), ImportSettings.Current.importGCIndPenDown);
             }
             Summary.AppendFormat("</table>\r\n");
             /* End Pen up/down translation */
@@ -449,14 +449,14 @@ namespace GrblPlotter
             Summary.AppendFormat("<br><table class='optlist'>\r\n");
 
             StringBuilder options = new StringBuilder();
-            if (Properties.Settings.Default.importSVGNodesOnly) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionNodesOnly"));
-            if (Properties.Settings.Default.importDepthFromWidth)
-            { options.AppendFormat("<li>{0} (Z {1} - {2})</li>\r\n", Localization.GetString("importMessageOptionZFromWidth"), Properties.Settings.Default.importDepthFromWidthMin, Properties.Settings.Default.importDepthFromWidthMax); }
-            if (Properties.Settings.Default.importPWMFromWidth)
-            { options.AppendFormat("<li>{0} (S {1} - {2})</li>\r\n", Localization.GetString("importMessageOptionSFromWidth"), Properties.Settings.Default.importImageSMin, Properties.Settings.Default.importImageSMax); }
-            if (Properties.Settings.Default.importSVGCircleToDot) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionCircleToDot"));
-            if (Properties.Settings.Default.importSVGCircleToDotZ) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionCircleRadiusToZ"));
-            if (Properties.Settings.Default.importSVGCircleToDotS) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionCircleRadiusToS"));
+            if (ImportSettings.Current.importSVGNodesOnly) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionNodesOnly"));
+            if (ImportSettings.Current.importDepthFromWidth)
+            { options.AppendFormat("<li>{0} (Z {1} - {2})</li>\r\n", Localization.GetString("importMessageOptionZFromWidth"), ImportSettings.Current.importDepthFromWidthMin, ImportSettings.Current.importDepthFromWidthMax); }
+            if (ImportSettings.Current.importPWMFromWidth)
+            { options.AppendFormat("<li>{0} (S {1} - {2})</li>\r\n", Localization.GetString("importMessageOptionSFromWidth"), ImportSettings.Current.importImageSMin, ImportSettings.Current.importImageSMax); }
+            if (ImportSettings.Current.importSVGCircleToDot) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionCircleToDot"));
+            if (ImportSettings.Current.importSVGCircleToDotZ) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionCircleRadiusToZ"));
+            if (ImportSettings.Current.importSVGCircleToDotS) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionCircleRadiusToS"));
             if (options.Length > 3)
             {
                 Summary.AppendFormat("<tr><th>{0}</th></tr>\r\n", Localization.GetString("importMessageOption1"));
@@ -475,17 +475,17 @@ namespace GrblPlotter
             Summary.AppendFormat("<br><table class='optlist'>\r\n");
 
             options.Clear();
-            if (Properties.Settings.Default.importGraphicFilterEnable) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionFilter"));
-            if (Properties.Settings.Default.importGraphicHatchFillEnable ||
-                Properties.Settings.Default.importSVGApplyFill)
-            { options.AppendFormat("<li>{0} ({1} units)</li>\r\n", Localization.GetString("importMessageOptionHatchFill"), Properties.Settings.Default.importGraphicHatchFillDistance); }
-            if (Properties.Settings.Default.importGraphicClipEnable) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionClip"));
-            if (Properties.Settings.Default.importGCTangentialEnable) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionTangential"));
-            if (Properties.Settings.Default.importGCDragKnifeEnable) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionDragTool"));
-            if (Properties.Settings.Default.importGraphicExtendPathEnable)
-            { options.AppendFormat("<li>{0} ({1} units)</li>\r\n", Localization.GetString("importMessageOptionExtend"), Properties.Settings.Default.importGraphicExtendPathValue); }
-            if (Properties.Settings.Default.importGraphicDevelopmentEnable) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionOutlineDevelop"));
-            if (Properties.Settings.Default.importGraphicWireBenderEnable) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionWireBender"));
+            if (ImportSettings.Current.importGraphicFilterEnable) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionFilter"));
+            if (ImportSettings.Current.importGraphicHatchFillEnable ||
+                ImportSettings.Current.importSVGApplyFill)
+            { options.AppendFormat("<li>{0} ({1} units)</li>\r\n", Localization.GetString("importMessageOptionHatchFill"), ImportSettings.Current.importGraphicHatchFillDistance); }
+            if (ImportSettings.Current.importGraphicClipEnable) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionClip"));
+            if (ImportSettings.Current.importGCTangentialEnable) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionTangential"));
+            if (ImportSettings.Current.importGCDragKnifeEnable) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionDragTool"));
+            if (ImportSettings.Current.importGraphicExtendPathEnable)
+            { options.AppendFormat("<li>{0} ({1} units)</li>\r\n", Localization.GetString("importMessageOptionExtend"), ImportSettings.Current.importGraphicExtendPathValue); }
+            if (ImportSettings.Current.importGraphicDevelopmentEnable) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionOutlineDevelop"));
+            if (ImportSettings.Current.importGraphicWireBenderEnable) options.AppendFormat("<li>{0}</li>\r\n", Localization.GetString("importMessageOptionWireBender"));
             if (options.Length > 3)
             {
                 Summary.AppendFormat("<tr><th>{0}</th></tr>\r\n", Localization.GetString("importMessageOption2"));
@@ -609,26 +609,26 @@ namespace GrblPlotter
 
             internal static void Reset(bool convertGraphics)
             {
-                ToolChangeAddCommand = Properties.Settings.Default.importGCTool;
-                ToolChangeM0Enable = Properties.Settings.Default.importGCToolM0;
-                ToolChangePerform = Properties.Settings.Default.ctrlToolChange;
-                InsertSubroutineEnable = convertGraphics && Properties.Settings.Default.importGCSubEnable;
-                InsertSubroutinePenUpDown = convertGraphics && Properties.Settings.Default.importGCSubPenUpDown;
+                ToolChangeAddCommand = ImportSettings.Current.importGCTool;
+                ToolChangeM0Enable = ImportSettings.Current.importGCToolM0;
+                ToolChangePerform = ImportSettings.Current.ctrlToolChange;
+                InsertSubroutineEnable = convertGraphics && ImportSettings.Current.importGCSubEnable;
+                InsertSubroutinePenUpDown = convertGraphics && ImportSettings.Current.importGCSubPenUpDown;
                 SubroutineCount = 0;
                 SubroutineFound = 0;
                 SubroutineCode = "";
-                gcodeCompress = convertGraphics && Properties.Settings.Default.importGCCompress;
+                gcodeCompress = convertGraphics && ImportSettings.Current.importGCCompress;
 
-                bool auxIsRelative = (Properties.Settings.Default.importGCAux1Enable && !Properties.Settings.Default.importGCAux1SumUp) ||
-                                        (Properties.Settings.Default.importGCAux2Enable && !Properties.Settings.Default.importGCAux2SumUp);
-                GcodeRelative = (convertGraphics && Properties.Settings.Default.importGCRelative || auxIsRelative);
+                bool auxIsRelative = (ImportSettings.Current.importGCAux1Enable && !ImportSettings.Current.importGCAux1SumUp) ||
+                                        (ImportSettings.Current.importGCAux2Enable && !ImportSettings.Current.importGCAux2SumUp);
+                GcodeRelative = (convertGraphics && ImportSettings.Current.importGCRelative || auxIsRelative);
 
                 gcodeNoArcs = convertGraphics && ImportParameter.AvoidArcCommand;
                 gcodeAngleStep = Math.Max(ImportParameter.ArcCircumfenceStep, 0.01);
                 stopwatch = new Stopwatch();
                 stopwatch.Start();
                 LastMovewasG0 = true;
-                AvoidM30AtEnd = Properties.Settings.Default.importGCPWMSkipM30;
+                AvoidM30AtEnd = ImportSettings.Current.importGCPWMSkipM30;
             }
         }
 
@@ -660,13 +660,13 @@ namespace GrblPlotter
                 Up = GcodeDefaults.ZUp;         //(float)Properties.ListSettings.Default.importGCZUp;
                 Down = GcodeDefaults.ZDown;     //(float)Properties.ListSettings.Default.importGCZDown;
                 Feed = GcodeDefaults.FeedZ;     //(float)Properties.ListSettings.Default.importGCZFeed;
-                                                //    gcodeZFeedToolTable = useValueFromToolTable && Properties.Settings.Default.importGCTTZAxis;
-                IncrementStep = (float)Properties.Settings.Default.importGCZIncrement;             // depth per pass
-                IncrementNoToolUp = Properties.Settings.Default.importGCZIncNoZUp;
-                PreventSpindle = Properties.Settings.Default.importGCZPreventSpindle;
-                IncrementEnable = convertGraphics && Properties.Settings.Default.importGCZIncEnable;    // do final Z in several passes?
-                IncrementStartAtZero = Properties.Settings.Default.importGCZIncStartZero;
-                finalZ = (float)Properties.Settings.Default.importGCZDown;                      // final Z
+                                                //    gcodeZFeedToolTable = useValueFromToolTable && ImportSettings.Current.importGCTTZAxis;
+                IncrementStep = (float)ImportSettings.Current.importGCZIncrement;             // depth per pass
+                IncrementNoToolUp = ImportSettings.Current.importGCZIncNoZUp;
+                PreventSpindle = ImportSettings.Current.importGCZPreventSpindle;
+                IncrementEnable = convertGraphics && ImportSettings.Current.importGCZIncEnable;    // do final Z in several passes?
+                IncrementStartAtZero = ImportSettings.Current.importGCZIncStartZero;
+                finalZ = (float)ImportSettings.Current.importGCZDown;                      // final Z
                 LeadInEnable = false;
                 LeadOutEnable = false;
             }
@@ -684,11 +684,11 @@ namespace GrblPlotter
             {
                 Spindle.ToggleEnable = GcodeDefaults.SpindleEnable;   // Properties.ListSettings.Default.importGCSpindleToggle;
                 Spindle.Speed = GcodeDefaults.SpindleSpeed;     //(float)Properties.ListSettings.Default.importGCSSpeed;
-                                                                //            Spindle.gcodeSpindleToolTable = useValueFromToolTable && Properties.Settings.Default.importGCTTSSpeed;
+                                                                //            Spindle.gcodeSpindleToolTable = useValueFromToolTable && ImportSettings.Current.importGCTTSSpeed;
                 Spindle.LasermodeEnable = GcodeDefaults.LaserEnable;   // Properties.ListSettings.Default.importGCSpindleToggleLaser;
 
-                Spindle.SpindleCmd = Properties.Settings.Default.importGCSDirM3 ? "3" : "4";
-                if (Properties.Settings.Default.importGCSDirM3)
+                Spindle.SpindleCmd = ImportSettings.Current.importGCSDirM3 ? "3" : "4";
+                if (ImportSettings.Current.importGCSDirM3)
                     Spindle.SpindleCmd = "3";
                 else
                     Spindle.SpindleCmd = "4";
@@ -708,9 +708,9 @@ namespace GrblPlotter
             {
                 OptionPWM.Enable = GcodeDefaults.PWMEnable;   // Properties.ListSettings.Default.importGCPWMEnable;
                 OptionPWM.Up = GcodeDefaults.PWMUp;           // (float)Properties.ListSettings.Default.importGCPWMUp;
-                OptionPWM.DlyUp = (float)Properties.Settings.Default.importGCPWMDlyUp;
+                OptionPWM.DlyUp = (float)ImportSettings.Current.importGCPWMDlyUp;
                 OptionPWM.Down = GcodeDefaults.PWMDown;         // (float)Properties.ListSettings.Default.importGCPWMDown;
-                OptionPWM.DlyDown = (float)Properties.Settings.Default.importGCPWMDlyDown;
+                OptionPWM.DlyDown = (float)ImportSettings.Current.importGCPWMDlyDown;
             }
         }
 
@@ -724,11 +724,11 @@ namespace GrblPlotter
 
             internal static void Reset()
             {
-                DepthFromWidth.ZMin = (float)Properties.Settings.Default.importDepthFromWidthMin;
-                DepthFromWidth.ZMax = (float)Properties.Settings.Default.importDepthFromWidthMax;
-                DepthFromWidth.SMin = (float)Properties.Settings.Default.importImageSMin;
-                DepthFromWidth.SMax = (float)Properties.Settings.Default.importImageSMax;
-                DepthFromWidth.SEnable = Properties.Settings.Default.importPWMFromWidth;
+                DepthFromWidth.ZMin = (float)ImportSettings.Current.importDepthFromWidthMin;
+                DepthFromWidth.ZMax = (float)ImportSettings.Current.importDepthFromWidthMax;
+                DepthFromWidth.SMin = (float)ImportSettings.Current.importImageSMin;
+                DepthFromWidth.SMax = (float)ImportSettings.Current.importImageSMax;
+                DepthFromWidth.SEnable = ImportSettings.Current.importPWMFromWidth;
             }
         }
 
@@ -739,9 +739,9 @@ namespace GrblPlotter
             internal static string Down = "";
             internal static void Reset()
             {
-                OptionIndividual.Enable = Properties.Settings.Default.importGCIndEnable;
-                OptionIndividual.Up = Properties.Settings.Default.importGCIndPenUp;
-                OptionIndividual.Down = Properties.Settings.Default.importGCIndPenDown;
+                OptionIndividual.Enable = ImportSettings.Current.importGCIndEnable;
+                OptionIndividual.Up = ImportSettings.Current.importGCIndPenUp;
+                OptionIndividual.Down = ImportSettings.Current.importGCIndPenDown;
             }
         }
 
@@ -756,10 +756,10 @@ namespace GrblPlotter
                 ModificationSegmentation.Enable = false;
                 if (convertGraphics)
                 {
-                    ModificationSegmentation.Enable = Properties.Settings.Default.importGCLineSegmentation;
-                    ModificationSegmentation.Length = (float)Properties.Settings.Default.importGCLineSegmentLength;
-                    ModificationSegmentation.Equidistant = Properties.Settings.Default.importGCLineSegmentEquidistant;
-                    ModificationSegmentation.SubroutineOnPathStart = Properties.Settings.Default.importGCSubFirst;
+                    ModificationSegmentation.Enable = ImportSettings.Current.importGCLineSegmentation;
+                    ModificationSegmentation.Length = (float)ImportSettings.Current.importGCLineSegmentLength;
+                    ModificationSegmentation.Equidistant = ImportSettings.Current.importGCLineSegmentEquidistant;
+                    ModificationSegmentation.SubroutineOnPathStart = ImportSettings.Current.importGCSubFirst;
                 }
             }
         }
@@ -774,11 +774,11 @@ namespace GrblPlotter
             internal static string Command = "";
             internal static void Reset()
             {
-                Enable = Properties.Settings.Default.importGCTangentialEnable;
-                Name = Properties.Settings.Default.importGCTangentialAxis;
+                Enable = ImportSettings.Current.importGCTangentialEnable;
+                Name = ImportSettings.Current.importGCTangentialAxis;
                 Angle = 0;//gcodeTangentialAngleLast
 
-                AngleDevi = (float)Properties.Settings.Default.importGCTangentialAngleDevi;
+                AngleDevi = (float)ImportSettings.Current.importGCTangentialAngleDevi;
                 Command = figureStartAlpha = "";
             }
         }
@@ -796,10 +796,10 @@ namespace GrblPlotter
             internal static string Value2Command = "";
             internal static void Reset()
             {
-                ModificationAux.Value1Enable = Properties.Settings.Default.importGCAux1Enable;
-                ModificationAux.Value2Enable = Properties.Settings.Default.importGCAux2Enable;
-                ModificationAux.Value1Name = Properties.Settings.Default.importGCAux1Axis;
-                ModificationAux.Value2Name = Properties.Settings.Default.importGCAux2Axis;
+                ModificationAux.Value1Enable = ImportSettings.Current.importGCAux1Enable;
+                ModificationAux.Value2Enable = ImportSettings.Current.importGCAux2Enable;
+                ModificationAux.Value1Name = ImportSettings.Current.importGCAux1Axis;
+                ModificationAux.Value2Name = ImportSettings.Current.importGCAux2Axis;
             }
         }
 
@@ -828,14 +828,14 @@ namespace GrblPlotter
             if (!GcodeSummary.MetadataUse)//            Properties.ListSettings.Default.importSVGMetaData)
                 GcodeDefaults.Reset();
 
-            decimalPlaces = (int)Properties.Settings.Default.importGCDecPlaces;
+            decimalPlaces = (int)ImportSettings.Current.importGCDecPlaces;
             SetDecimalPlaces(decimalPlaces);
             GcodeXYFeed = GcodeDefaults.FeedXY;		//(float)Properties.ListSettings.Default.importGCXYFeed;
 
-            useValueFromToolTable = Properties.Settings.Default.importGCToolListUse;
-            gcodeXYFeedToolTable = useValueFromToolTable && Properties.Settings.Default.importGCTTXYFeed;
+            useValueFromToolTable = ImportSettings.Current.importGCToolListUse;
+            gcodeXYFeedToolTable = useValueFromToolTable && ImportSettings.Current.importGCTTXYFeed;
 
-            gcodeComments = Properties.Settings.Default.importGCAddComments;
+            gcodeComments = ImportSettings.Current.importGCAddComments;
             Spindle.Reset();
             OptionZAxis.Reset(convertGraphics);
             OptionPWM.Reset();
@@ -845,7 +845,7 @@ namespace GrblPlotter
             Control.Reset(convertGraphics);
             Tracker.Reset();
 
-            remainingC = (float)Properties.Settings.Default.importGCLineSegmentLength;
+            remainingC = (float)ImportSettings.Current.importGCLineSegmentLength;
 
             ModificationSegmentation.Reset(convertGraphics);
             ModificationTangential.Reset();
@@ -878,20 +878,20 @@ namespace GrblPlotter
             MyControl.OverideGcodeSetup();
 
             if ((Control.InsertSubroutineEnable && ModificationSegmentation.Enable) || Control.ToolChangeAddCommand || Control.ToolChangePerform ||
-                (Properties.Settings.Default.importSVGCircleToDot && (Properties.Settings.Default.importCircleToDotScriptCount > 0)))
+                (ImportSettings.Current.importSVGCircleToDot && (ImportSettings.Current.importCircleToDotScriptCount > 0)))
             {
                 bool insertSubroutine = false;
                 if (Control.ToolChangeAddCommand)
                 {
                     insertSubroutine = false;
-                    insertSubroutine = insertSubroutine || FileContainsSubroutineCall(Properties.Settings.Default.ctrlToolScriptPut);
-                    insertSubroutine = insertSubroutine || FileContainsSubroutineCall(Properties.Settings.Default.ctrlToolScriptSelect);
-                    insertSubroutine = insertSubroutine || FileContainsSubroutineCall(Properties.Settings.Default.ctrlToolScriptGet);
-                    insertSubroutine = insertSubroutine || FileContainsSubroutineCall(Properties.Settings.Default.ctrlToolScriptProbe);
+                    insertSubroutine = insertSubroutine || FileContainsSubroutineCall(ImportSettings.Current.ctrlToolScriptPut);
+                    insertSubroutine = insertSubroutine || FileContainsSubroutineCall(ImportSettings.Current.ctrlToolScriptSelect);
+                    insertSubroutine = insertSubroutine || FileContainsSubroutineCall(ImportSettings.Current.ctrlToolScriptGet);
+                    insertSubroutine = insertSubroutine || FileContainsSubroutineCall(ImportSettings.Current.ctrlToolScriptProbe);
                 }
-                if (Control.InsertSubroutineEnable && ModificationSegmentation.Enable && FileContainsSubroutineCall(Properties.Settings.Default.importGCSubroutine))
+                if (Control.InsertSubroutineEnable && ModificationSegmentation.Enable && FileContainsSubroutineCall(ImportSettings.Current.importGCSubroutine))
                 { insertSubroutine = true; }
-                if (Properties.Settings.Default.importSVGCircleToDot && (Properties.Settings.Default.importCircleToDotScriptCount > 0))
+                if (ImportSettings.Current.importSVGCircleToDot && (ImportSettings.Current.importCircleToDotScriptCount > 0))
                 { insertSubroutine = true; }
                 if (insertSubroutine)
                 {
@@ -910,9 +910,9 @@ namespace GrblPlotter
                     Control.SubroutineCode += "M99\r\n";
                     AddToHeader("Add SR 92 Pen down");
 
-                    if (Properties.Settings.Default.importSVGCircleToDot)   // && File.Exists(Properties.ListSettings.Default.importCircleToDotScript))
+                    if (ImportSettings.Current.importSVGCircleToDot)   // && File.Exists(Properties.ListSettings.Default.importCircleToDotScript))
                     {
-                        SetSubroutine(Properties.Settings.Default.importCircleToDotScript, 95);
+                        SetSubroutine(ImportSettings.Current.importCircleToDotScript, 95);
                     }
 
                     lastz = tmp_lastz;
@@ -920,23 +920,23 @@ namespace GrblPlotter
                     if (OptionPWM.Enable)
                     {
                         tmp.Clear();
-                        SetPwm(tmp, (float)Properties.Settings.Default.importGCPWMZero, (float)Properties.Settings.Default.importGCPWMDlyDown);
+                        SetPwm(tmp, (float)ImportSettings.Current.importGCPWMZero, (float)ImportSettings.Current.importGCPWMDlyDown);
                         Control.SubroutineCode += "\r\n(subroutine)\r\nO91 (Pen zero)\r\n";
                         Control.SubroutineCode += tmp.ToString();
                         Control.SubroutineCode += "M99\r\n";
                         AddToHeader("Add SR 91 Pen zero");
                         tmp.Clear();
-                        SetPwm(tmp, (float)Properties.Settings.Default.importGCPWMP93, (float)Properties.Settings.Default.importGCPWMDlyP93);
-                        Control.SubroutineCode += "\r\n(subroutine)\r\nO93 (" + Properties.Settings.Default.importGCPWMTextP93 + ")\r\n";
+                        SetPwm(tmp, (float)ImportSettings.Current.importGCPWMP93, (float)ImportSettings.Current.importGCPWMDlyP93);
+                        Control.SubroutineCode += "\r\n(subroutine)\r\nO93 (" + ImportSettings.Current.importGCPWMTextP93 + ")\r\n";
                         Control.SubroutineCode += tmp.ToString();
                         Control.SubroutineCode += "M99\r\n";
-                        AddToHeader("Add SR 93 " + Properties.Settings.Default.importGCPWMTextP93);
+                        AddToHeader("Add SR 93 " + ImportSettings.Current.importGCPWMTextP93);
                         tmp.Clear();
-                        SetPwm(tmp, (float)Properties.Settings.Default.importGCPWMP94, (float)Properties.Settings.Default.importGCPWMDlyP94);
-                        Control.SubroutineCode += "\r\n(subroutine)\r\nO94 (" + Properties.Settings.Default.importGCPWMTextP94 + ")\r\n";
+                        SetPwm(tmp, (float)ImportSettings.Current.importGCPWMP94, (float)ImportSettings.Current.importGCPWMDlyP94);
+                        Control.SubroutineCode += "\r\n(subroutine)\r\nO94 (" + ImportSettings.Current.importGCPWMTextP94 + ")\r\n";
                         Control.SubroutineCode += tmp.ToString();
                         Control.SubroutineCode += "M99\r\n";
-                        AddToHeader("Add SR 94 " + Properties.Settings.Default.importGCPWMTextP94);
+                        AddToHeader("Add SR 94 " + ImportSettings.Current.importGCPWMTextP94);
                     }
                     else if (OptionZAxis.Enable)
                     {
@@ -948,13 +948,13 @@ namespace GrblPlotter
                         tmp.Clear();
                         //    PenUp(tmp, "");
                         Control.SubroutineCode += "\r\n(subroutine)\r\nO93 (Far up)\r\n";
-                        Control.SubroutineCode += "G01 Z" + FrmtNum(Properties.Settings.Default.DevicePlotterZP93);
+                        Control.SubroutineCode += "G01 Z" + FrmtNum(ImportSettings.Current.DevicePlotterZP93);
                         Control.SubroutineCode += "M99\r\n";
                         AddToHeader("Add SR 93 Pen far up");
                         tmp.Clear();
                         //    PenDown(tmp, "");
                         Control.SubroutineCode += "\r\n(subroutine)\r\nO93 (Down stir)\r\n";
-                        Control.SubroutineCode += "G01 Z" + FrmtNum(Properties.Settings.Default.DevicePlotterZP94);
+                        Control.SubroutineCode += "G01 Z" + FrmtNum(ImportSettings.Current.DevicePlotterZP94);
                         Control.SubroutineCode += "M99\r\n";
                         AddToHeader("Add SR 94 Pen stir");
                     }
@@ -982,7 +982,7 @@ namespace GrblPlotter
             set
             {
                 Control.gcodeCompress = value;
-                SetDecimalPlaces((int)Properties.Settings.Default.importGCDecPlaces);
+                SetDecimalPlaces((int)ImportSettings.Current.importGCDecPlaces);
             }
         }
 
@@ -1071,7 +1071,7 @@ namespace GrblPlotter
                 {
                     gcodeValue.AppendFormat("M{0} S{1} {2}\r\n", Spindle.SpindleCmd, Spindle.Speed, cmt);
                     Tracker.gcodeLines++;
-                    double delay = (double)Properties.Settings.Default.importGCSpindleDelay;
+                    double delay = (double)ImportSettings.Current.importGCSpindleDelay;
                     if (delay > 0)
                     {
                         string tmp = gcodeComments ? "( Delay )" : "";
@@ -1126,7 +1126,7 @@ namespace GrblPlotter
                         gcodeValue.AppendFormat("({0}-3002: Z is used as axis AND as auxiliary axis )\r\n", CodeMessage.Warning);
 
                     if (gcodeComments) gcodeValue.AppendFormat("({0})\r\n", "Pen up: Z-Axis");
-                    float tmpZUp = (float)Properties.Settings.Default.importGCZUp;
+                    float tmpZUp = (float)ImportSettings.Current.importGCZUp;
                     double z_relative = tmpZUp - lastz;
                     if (OptionZAxis.gcodeZFeedToolTable && gcodeComments) { cmt = cmto + " Z feed from tool-table"; }
                     if (cmt.Length > 0) { cmt = " (" + cmt + ")"; }
@@ -1166,7 +1166,7 @@ namespace GrblPlotter
                     }
                 }
 
-                if (Properties.Settings.Default.importSVGCircleToDot && (Properties.Settings.Default.importCircleToDotScriptCount > 0))
+                if (ImportSettings.Current.importSVGCircleToDot && (ImportSettings.Current.importCircleToDotScriptCount > 0))
                     CallSubroutine(gcodeValue, 95, "refresh stamp");
             }
         }
@@ -1198,7 +1198,7 @@ namespace GrblPlotter
             tmpString = new StringBuilder();
             string cmt = cmto;
             bool penDownApplied = false;
-            //    if (Properties.Settings.Default.importGCTTZAxis && gcodeComments && useValueFromToolTable) { cmt += " Z values from tool-table"; }
+            //    if (ImportSettings.Current.importGCTTZAxis && gcodeComments && useValueFromToolTable) { cmt += " Z values from tool-table"; }
             if (Control.GcodeRelative) { cmt += string.Format("rel {0}", lastz); }
             if (cmt.Length > 0) { cmt = string.Format("({0})", cmt); }
 
@@ -1566,8 +1566,8 @@ namespace GrblPlotter
             Control.SubroutineCount++;
             if (Control.SubroutineFound == 0)     // read file once
             {
-                SetSubroutine(Properties.Settings.Default.importGCSubroutine, 99);
-                SetSubroutine(Properties.Settings.Default.importCircleToDotScript, 95);
+                SetSubroutine(ImportSettings.Current.importGCSubroutine, 99);
+                SetSubroutine(ImportSettings.Current.importCircleToDotScript, 95);
                 Control.SubroutineFound++;
             }
             return xyfeedneeded;    // applyFeed is needed
@@ -1686,8 +1686,8 @@ namespace GrblPlotter
             XyzabcuvwPoint d = pos2 - pos1;
 
             if (string.IsNullOrEmpty(cmt)) cmt = "";
-            double segmentLength = (double)Properties.Settings.Default.importGCLineSegmentLength;
-            bool equidistance = Properties.Settings.Default.importGCLineSegmentEquidistant;
+            double segmentLength = (double)ImportSettings.Current.importGCLineSegmentLength;
+            bool equidistance = ImportSettings.Current.importGCLineSegmentEquidistant;
 
             ArcProperties arcMove;
             XyPoint p1 = new XyPoint(pos1.X, pos1.Y);
@@ -1789,8 +1789,8 @@ namespace GrblPlotter
             if (string.IsNullOrEmpty(cmt)) cmt = "";
             if (gcodeValue == null) return;
 
-            if (!MyControl.UseSpecificDevice() && Properties.Settings.Default.importGCToolListUse && Properties.Settings.Default.importGCToolDefNrUse)
-                toolnr = (int)Properties.Settings.Default.importGCToolDefNr;
+            if (!MyControl.UseSpecificDevice() && ImportSettings.Current.importGCToolListUse && ImportSettings.Current.importGCToolDefNrUse)
+                toolnr = (int)ImportSettings.Current.importGCToolDefNr;
 
             string toolCmd;
             if (Control.ToolChangeAddCommand)                // otherweise no command needed
@@ -1811,14 +1811,14 @@ namespace GrblPlotter
                     objects = string.Format("Cnt: {0,3} ", objectCount);
                 Tracker.gcodeToolText += string.Format("( {0} ToolNr: {1:D2} {2} Name: {3} )\r\n", Tracker.gcodeToolCounter, toolnr, objects, cmt);
 
-                remainingC = (float)Properties.Settings.Default.importGCLineSegmentLength;	// start with full segment length
+                remainingC = (float)ImportSettings.Current.importGCLineSegmentLength;	// start with full segment length
 
                 if (!MyControl.UseSpecificDevice() && OptionZAxis.Enable && !Spindle.ToggleEnable && !PreventSpindle)
                 { Gcode.SpindleOn(gcodeValue, "Start spindle - Option Z-Axis"); Tracker.gcodeLines++; }
             }
 
             // add gcode from tool table
-            if (Properties.Settings.Default.importGCToolListUse || MyControl.UseSpecificDevice())
+            if (ImportSettings.Current.importGCToolListUse || MyControl.UseSpecificDevice())
             {
                 ToolProperty toolProperty = ToolList.GetToolProperties(toolnr);
                 DeviceToolProperties dtp = toolProperty.Laser;
@@ -1837,7 +1837,7 @@ namespace GrblPlotter
                             dtp = toolProperty.Laser;
                             Spindle.Speed = dtp.FinalS;
                             Spindle.SpindleCmd = dtp.UseM3 ? "3" : "4";
-                            airCmd = dtp.UseAir ? Properties.Settings.Default.DeviceLaserCmndAirOn : Properties.Settings.Default.DeviceLaserCmndAirOff;
+                            airCmd = dtp.UseAir ? ImportSettings.Current.DeviceLaserCmndAirOn : ImportSettings.Current.DeviceLaserCmndAirOff;
                             gcode = airCmd + ";";
                         }
                         else
@@ -1857,7 +1857,7 @@ namespace GrblPlotter
                 /* create additional GCode */
                 if (Import.SelectedDevice == DeviceSelection.Laser)
                 {
-                    airCmd = dtp.UseAir ? Properties.Settings.Default.DeviceLaserCmndAirOn : Properties.Settings.Default.DeviceLaserCmndAirOff;
+                    airCmd = dtp.UseAir ? ImportSettings.Current.DeviceLaserCmndAirOn : ImportSettings.Current.DeviceLaserCmndAirOff;
                     gcode = airCmd + ";" + toolProperty.Gcode;
                 }
                 else
@@ -1926,13 +1926,13 @@ namespace GrblPlotter
             header_end += string.Format("({0} >)\r\n", XmlMarker.HeaderEnd);
             header_end += headerMessage.ToString();
 
-            if (Properties.Settings.Default.importGCConvertToPolar)
+            if (ImportSettings.Current.importGCConvertToPolar)
                 header_end += string.Format("({0} X=radius, Y=angle/>)\r\n", "Polar");
 
             if (ModificationTangential.Enable)
-                header_end += string.Format("({0} Axis=\"{1}\" UnitsFullTurn=\"{2}\"/>)\r\n", XmlMarker.TangentialAxis, ModificationTangential.Name, Properties.Settings.Default.importGCTangentialTurn);
+                header_end += string.Format("({0} Axis=\"{1}\" UnitsFullTurn=\"{2}\"/>)\r\n", XmlMarker.TangentialAxis, ModificationTangential.Name, ImportSettings.Current.importGCTangentialTurn);
 
-            string[] commands = Properties.Settings.Default.importGCHeader.Split(';');
+            string[] commands = ImportSettings.Current.importGCHeader.Split(';');
             foreach (string cmd in commands)
                 if (cmd.Length > 1)
                 { header_end += string.Format("{0} (Setup - GCode-Header)\r\n", cmd.Trim()); Tracker.gcodeLines++; }
@@ -1941,20 +1941,20 @@ namespace GrblPlotter
             else
             { header_end += string.Format("G90\r\n"); Tracker.gcodeLines++; }
 
-            if (Properties.Settings.Default.importUnitGCode)
+            if (ImportSettings.Current.importUnitGCode)
             {
-                if (Properties.Settings.Default.importUnitmm)
+                if (ImportSettings.Current.importUnitmm)
                 { header_end += "G21 (use mm as unit - check setup)\r\n"; Tracker.gcodeLines++; }
                 else
                 { header_end += "G20 (use inch as unit - check setup)\r\n"; Tracker.gcodeLines++; }
             }
 
             // take account of footer lines
-            commands = Properties.Settings.Default.importGCFooter.Split(';');
+            commands = ImportSettings.Current.importGCFooter.Split(';');
             foreach (string cmd in commands)
                 if (cmd.Length > 1)
                 { Tracker.gcodeLines++; }
-            if (Control.ToolChangeAddCommand && Properties.Settings.Default.ctrlToolChangeEmpty)
+            if (Control.ToolChangeAddCommand && ImportSettings.Current.ctrlToolChangeEmpty)
             { Tracker.gcodeLines++; }
             Tracker.gcodeLines++;
 
@@ -1990,10 +1990,10 @@ namespace GrblPlotter
 
             header += string.Format("({0} >)\r\n", XmlMarker.HeaderStart);
 
-            if (Properties.Settings.Default.importRepeatEnable)
+            if (ImportSettings.Current.importRepeatEnable)
             {
-                header += string.Format("( G-Code repetitions: {0:0} times)\r\n", Properties.Settings.Default.importRepeatCnt);
-                Logger.Info("◆◆  Header: G-Code repetitions:{0}", Properties.Settings.Default.importRepeatCnt);
+                header += string.Format("( G-Code repetitions: {0:0} times)\r\n", ImportSettings.Current.importRepeatCnt);
+                Logger.Info("◆◆  Header: G-Code repetitions:{0}", ImportSettings.Current.importRepeatCnt);
             }
 
             header += string.Format("( G-Code lines      : {0} )\r\n", Tracker.gcodeLines);
@@ -2022,12 +2022,12 @@ namespace GrblPlotter
             Control.stopwatch.Stop();
             header += string.Format("( Conv. time        : {0} )\r\n", Control.stopwatch.Elapsed);
 
-            if (Properties.Settings.Default.importGCToolListUse)
+            if (ImportSettings.Current.importGCToolListUse)
             {
                 header += "( Values from tool-table: All";
-                //    if (Properties.Settings.Default.importGCTTSSpeed) { header += "spindle speed, "; }
-                //    if (Properties.Settings.Default.importGCTTXYFeed) { header += "XY feed, "; }
-                //    if (Properties.Settings.Default.importGCTTZAxis) { header += "Z Values "; }
+                //    if (ImportSettings.Current.importGCTTSSpeed) { header += "spindle speed, "; }
+                //    if (ImportSettings.Current.importGCTTXYFeed) { header += "XY feed, "; }
+                //    if (ImportSettings.Current.importGCTTZAxis) { header += "Z Values "; }
                 header += ")\r\n";
             }
 
@@ -2048,15 +2048,15 @@ namespace GrblPlotter
         {
             string footer = "";
 
-            if (Control.ToolChangeAddCommand && Properties.Settings.Default.ctrlToolChangeEmpty)
-            { footer += string.Format("T{0} M{1} (Remove tool)\r\n", FrmtCode((int)Properties.Settings.Default.ctrlToolChangeEmptyNr), FrmtCode(6)); }
+            if (Control.ToolChangeAddCommand && ImportSettings.Current.ctrlToolChangeEmpty)
+            { footer += string.Format("T{0} M{1} (Remove tool)\r\n", FrmtCode((int)ImportSettings.Current.ctrlToolChangeEmptyNr), FrmtCode(6)); }
 
-            string[] commands = Properties.Settings.Default.importGCFooter.Split(';');
+            string[] commands = ImportSettings.Current.importGCFooter.Split(';');
             foreach (string cmd in commands)
                 if (cmd.Length > 1)
                 { footer += string.Format("{0} (Setup - GCode-Footer)\r\n", cmd.Trim()); }
 
-            //    if (Properties.Settings.Default.importGCPWMEnable && Properties.Settings.Default.importGCPWMSkipM30)
+            //    if (ImportSettings.Current.importGCPWMEnable && ImportSettings.Current.importGCPWMSkipM30)
             if (Control.AvoidM30AtEnd)
             { footer += "M30 (SKIP M30)\r\n"; }
             else
@@ -2078,7 +2078,7 @@ namespace GrblPlotter
             OptionZAxis.finalZ = OptionZAxis.Down;
             string cmt = "";
             bool fromTT = false;
-            //      if (Properties.Settings.Default.importGCTTZAxis) { cmt += " Z final, "; fromTT = true; }
+            //      if (ImportSettings.Current.importGCTTZAxis) { cmt += " Z final, "; fromTT = true; }
             //     if (Properties.ListSettings.Default.importGCTTZIncrement) { cmt += " Z step, "; fromTT = true; }
             if (OptionZAxis.gcodeZFeedToolTable) { cmt += " Z feed "; fromTT = true; }
             if (fromTT && gcodeComments) { cmt += " from tool-table"; }

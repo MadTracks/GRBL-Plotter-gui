@@ -187,6 +187,7 @@ namespace GrblPlotter
         private static bool unitIsPixel = false;
         public static bool ConvertFromText(string svgText, bool GetMetaData, bool replaceUnitByPixel)
         {
+            ImportSettings.Refresh();     // ayarlarin anlik goruntusu - HER okumadan once
             backgroundWorker = null;
             backgroundEvent = null;
             try
@@ -217,6 +218,7 @@ namespace GrblPlotter
         { return ConvertFromFile(filePath, false, worker, e); }
         public static bool ConvertFromFile(string filePath, bool GetMetaData, BackgroundWorker worker, DoWorkEventArgs e)
         {
+            ImportSettings.Refresh();     // ayarlarin anlik goruntusu - HER okumadan once
             unitIsPixel = false;
             fromClipboard = false;
             MetaData = "";
@@ -282,16 +284,16 @@ namespace GrblPlotter
         private static bool ConvertSVG(XElement svgCode, string filePath)
         {
             //    Logger.Info(" convertSVG {0}", filePath);
-            logFlags = (uint)Properties.Settings.Default.importLoggerSettings;
-            logEnable = Properties.Settings.Default.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level1) > 0);
-            logEnableCoord = Properties.Settings.Default.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Detailed) > 0);
+            logFlags = (uint)ImportSettings.Current.importLoggerSettings;
+            logEnable = ImportSettings.Current.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level1) > 0);
+            logEnableCoord = ImportSettings.Current.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Detailed) > 0);
 
-            svgScaleApply = Properties.Settings.Default.importSVGRezise;
-            svgMaxSize = (double)Properties.Settings.Default.importSVGMaxSize;
-            svgComments = Properties.Settings.Default.importSVGAddComments;
-            svgConvertToMM = Properties.Settings.Default.importUnitmm;                  // Target units and display in setup
-            svgNodesOnly = Properties.Settings.Default.importSVGNodesOnly;
-            svgConvertCircleToDot = Properties.Settings.Default.importSVGCircleToDot;
+            svgScaleApply = ImportSettings.Current.importSVGRezise;
+            svgMaxSize = (double)ImportSettings.Current.importSVGMaxSize;
+            svgComments = ImportSettings.Current.importSVGAddComments;
+            svgConvertToMM = ImportSettings.Current.importUnitmm;                  // Target units and display in setup
+            svgNodesOnly = ImportSettings.Current.importSVGNodesOnly;
+            svgConvertCircleToDot = ImportSettings.Current.importSVGCircleToDot;
             //svgPathStartNewFigure = Properties.ListSettings.Default.importSVGPathNewFigure;
 
             ConversionInfo = "";
@@ -306,9 +308,9 @@ namespace GrblPlotter
             GetVectorSVG(svgCode);                  // convert graphics
             ConversionInfo += string.Format("{0} elements imported; {1} skipped", shapeCounter, skipCounter);
 
-            if (Properties.Settings.Default.importSVGAddOnEnable)
+            if (ImportSettings.Current.importSVGAddOnEnable)
             {
-                string fileRaw = Properties.Settings.Default.importSVGAddOnFile;
+                string fileRaw = ImportSettings.Current.importSVGAddOnFile;
                 string file = Datapath.MakeAbsolutePath(fileRaw);
                 if (File.Exists(file))
                 {
@@ -318,7 +320,7 @@ namespace GrblPlotter
                     svgCode = XElement.Load(file, LoadOptions.PreserveWhitespace);    // PreserveWhitespace);
 
                     forceLayer = "svgAddon";
-                    Graphic.ImportCompletion(forceLayer, (double)Properties.Settings.Default.importSVGAddOnScale, Properties.Settings.Default.importSVGAddOnPosition);
+                    Graphic.ImportCompletion(forceLayer, (double)ImportSettings.Current.importSVGAddOnScale, ImportSettings.Current.importSVGAddOnPosition);
                     GetVectorSVG(svgCode);                  // convert graphics
                 }
                 else
@@ -338,7 +340,7 @@ namespace GrblPlotter
         /// </summary>
         private static void GetVectorSVG(XElement svgCode)
         {
-            if (Properties.Settings.Default.importSVGDPI96)
+            if (ImportSettings.Current.importSVGDPI96)
                 factor_In2Px = 96;                      // 90
             else
                 factor_In2Px = 72;
@@ -477,10 +479,10 @@ namespace GrblPlotter
             }
 
             Graphic.SetHeaderInfo(string.Format(" SVG dimension : {0:0.00} {1:0.00} ", svgWidthPx / factor_Mm2Px, svgHeightPx / factor_Mm2Px));
-            if (Properties.Settings.Default.importGraphicClipEnable && Properties.Settings.Default.importGraphicClip && Properties.Settings.Default.importGraphicClipGetDimAuto)
+            if (ImportSettings.Current.importGraphicClipEnable && ImportSettings.Current.importGraphicClip && ImportSettings.Current.importGraphicClipGetDimAuto)
             {
-                Properties.Settings.Default.importGraphicTileX = (decimal)(svgWidthPx / factor_Mm2Px);
-                Properties.Settings.Default.importGraphicTileY = (decimal)(svgHeightPx / factor_Mm2Px);
+                ImportSettings.Current.importGraphicTileX = (decimal)(svgWidthPx / factor_Mm2Px);
+                ImportSettings.Current.importGraphicTileY = (decimal)(svgHeightPx / factor_Mm2Px);
             }
 
             tmp.M22 = -scale;   // get desired scale and flip vertical
@@ -537,10 +539,10 @@ namespace GrblPlotter
             if (!string.IsNullOrEmpty(metadata))
                 Graphic.SetHeaderInfo(" Description: " + metadata.Replace("\n", "_").Replace("\r", "_"));
 
-            if (Properties.Settings.Default.importGraphicFilterEnable)
+            if (ImportSettings.Current.importGraphicFilterEnable)
             {
-                string skipTxt = Properties.Settings.Default.importGraphicFilterChoiceRemove ? "remove" : "keep";
-                string listTxt = Properties.Settings.Default.importGraphicFilterChoiceRemove ? Properties.Settings.Default.importGraphicFilterListRemove : Properties.Settings.Default.importGraphicFilterListKeep;
+                string skipTxt = ImportSettings.Current.importGraphicFilterChoiceRemove ? "remove" : "keep";
+                string listTxt = ImportSettings.Current.importGraphicFilterChoiceRemove ? ImportSettings.Current.importGraphicFilterListRemove : ImportSettings.Current.importGraphicFilterListKeep;
                 Graphic.SetHeaderInfo(string.Format(" Filtering is active: {0} {1}", skipTxt, listTxt));
                 Logger.Info("⚠⚠ FilterProperties {0} figures: {1}", skipTxt, listTxt);
             }
@@ -585,7 +587,7 @@ namespace GrblPlotter
                         idtext = groupElement.Attribute("id").Value;
 
                     /* skip layer if not visible */
-                    if (Properties.Settings.Default.importSVGDontPlot)
+                    if (ImportSettings.Current.importSVGDontPlot)
                     {
                         if ((groupElement.Attribute("style") != null) && (groupElement.Attribute("style").Value.Contains("display:none")))
                         {
@@ -768,7 +770,7 @@ namespace GrblPlotter
             }
 
             globalTextProp.Update(element); // will read all attributes again! in GCodeFromSVGText.cs
-            if (Properties.Settings.Default.importGraphicFilterEnable)
+            if (ImportSettings.Current.importGraphicFilterEnable)
                 return (filterKeepColor || filterKeepWidth);
             return true;
         }
@@ -1055,7 +1057,7 @@ namespace GrblPlotter
                 string visibility = "";
                 if (pathElement.Attribute("visibility") != null) { visibility = pathElement.Attribute("visibility").Value; }
                 if (pathElement.Attribute("fill-opacity") != null) { visibility = pathElement.Attribute("fill-opacity").Value; }
-                if (Properties.Settings.Default.importSVGDontPlot && (visibility.Contains("hidden") || visibility.Contains("0")))
+                if (ImportSettings.Current.importSVGDontPlot && (visibility.Contains("hidden") || visibility.Contains("0")))
                 {
                     Graphic.SetHeaderInfo(string.Format(" Hide SVG Element:{0}   Id:{1}", form, attrId));
                     Graphic.SetHeaderMessage(string.Format(" {0}-1102: SVG Element '{1}' is not visible and will not be imported", CodeMessage.Attention, form));
@@ -1161,7 +1163,7 @@ namespace GrblPlotter
                 }
                 else if (form == "circle")
                 {
-                    bool circleToDotSorZ = Properties.Settings.Default.importSVGCircleToDotZ || Properties.Settings.Default.importSVGCircleToDotS;
+                    bool circleToDotSorZ = ImportSettings.Current.importSVGCircleToDotZ || ImportSettings.Current.importSVGCircleToDotS;
                     if (logEnable) Logger.Trace(" circle cx:{0:0.00} cy:{1:0.00} r:{2:0.00} r=z:{3}", cx, cy, r, svgConvertCircleToDot);
 
                     if (getTextPath)
@@ -1406,7 +1408,7 @@ namespace GrblPlotter
                     /* skip element if not visible */
                     string visibility = "";
                     if (pathElement.Attribute("visibility") != null) { visibility = pathElement.Attribute("visibility").Value; }
-                    if (Properties.Settings.Default.importSVGDontPlot && visibility.Contains("hidden"))
+                    if (ImportSettings.Current.importSVGDontPlot && visibility.Contains("hidden"))
                     {
                         Graphic.SetHeaderInfo(string.Format(" Hide SVG Path Id:{0}", attrId));
                         Graphic.SetHeaderMessage(string.Format(" {0}-1102: SVG Path-Id '{1}' is not visible and will not be imported", CodeMessage.Attention, attrId));
@@ -1648,10 +1650,10 @@ namespace GrblPlotter
                             GCodeDotOnly(currentX, currentY, command.ToString());
                         else
                         {
-                            bool circleToDotSorZ = Properties.Settings.Default.importSVGCircleToDotZ || Properties.Settings.Default.importSVGCircleToDotS;
+                            bool circleToDotSorZ = ImportSettings.Current.importSVGCircleToDotZ || ImportSettings.Current.importSVGCircleToDotS;
                             if (circleToDotSorZ && (rx == ry))
                             {
-                                if (Properties.Settings.Default.importSVGCircleToDotZ)
+                                if (ImportSettings.Current.importSVGCircleToDotZ)
                                     GCodeDotOnlyWithZ(currentX, currentY, rx, "Dot r=Z");
                                 else
                                     GCodeDotOnly(currentX, currentY, "Dot");

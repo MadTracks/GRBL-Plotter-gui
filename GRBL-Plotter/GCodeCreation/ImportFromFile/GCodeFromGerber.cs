@@ -124,6 +124,7 @@ namespace GrblPlotter
         /// <returns>String with GCode of imported data</returns>
         public static bool ConvertFromFile(string file, BackgroundWorker worker, DoWorkEventArgs e)
         {
+            ImportSettings.Refresh();     // ayarlarin anlik goruntusu - HER okumadan once
             Logger.Info(" Create GCode from {0}", file);
 
             backgroundWorker = worker;
@@ -159,8 +160,8 @@ namespace GrblPlotter
         private static bool ConvertGerber(string gerberCode, string filePath)
         {
             Logger.Info(" convertGerber {0}", filePath);
-            logFlags = (uint)Properties.Settings.Default.importLoggerSettings;
-            logEnable = Properties.Settings.Default.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level1) > 0);
+            logFlags = (uint)ImportSettings.Current.importLoggerSettings;
+            logEnable = ImportSettings.Current.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level1) > 0);
             logDetailed = logEnable && ((logFlags & (uint)LogEnables.Detailed) > 0);
             logCoordinate = logEnable && ((logFlags & (uint)LogEnables.Coordinates) > 0);
             if (logEnable) Logger.Trace("  logging:{1}", Convert.ToString(logFlags, 2));
@@ -188,11 +189,11 @@ namespace GrblPlotter
             apertures.Add(key, new Aperture(key, val, 0, true));
 
             //handleM19 = Properties.ListSettings.Default.importGerberTypeEnable;
-            geometryPen = Properties.Settings.Default.importGerberTypePen;
-            geometryKnife = Properties.Settings.Default.importGerberTypeKnife;
-            geometryM19 = Properties.Settings.Default.importGerberTypeM19;
+            geometryPen = ImportSettings.Current.importGerberTypePen;
+            geometryKnife = ImportSettings.Current.importGerberTypeKnife;
+            geometryM19 = ImportSettings.Current.importGerberTypeM19;
 
-            toolDiameter = Properties.Settings.Default.importGerberFillToolDiameter.ToString().Replace(',', '.');
+            toolDiameter = ImportSettings.Current.importGerberFillToolDiameter.ToString().Replace(',', '.');
 
             messageList.Clear();
 
@@ -325,9 +326,9 @@ namespace GrblPlotter
                         string val = line.Substring(6, line.Length - 8);
 
                         bool keepCenterClear = true;
-                        double penWidth = (double)Properties.Settings.Default.importGerberFillToolDiameter;
+                        double penWidth = (double)ImportSettings.Current.importGerberFillToolDiameter;
 
-                        if (!Properties.Settings.Default.importGerberFillEnable)
+                        if (!ImportSettings.Current.importGerberFillEnable)
                             penWidth = 0;
                         if (logEnable) Logger.Trace("Set Aperture: key:{0}  val:{1}  pen-dia:{2}  centerClear:{3}", key, val, penWidth, keepCenterClear);
                         apertures.Add(key, new Aperture(key, val, penWidth, keepCenterClear));
@@ -463,7 +464,7 @@ namespace GrblPlotter
                         Graphic.SetLayer(token);
                         if (ListAperturesInGCode)
                             Graphic.SetHeaderInfo(token + " = " + actualAperture.content);
-                        if (Properties.Settings.Default.importGerberFillEnable)
+                        if (ImportSettings.Current.importGerberFillEnable)
                             Graphic.SetPenWidth(toolDiameter);
                         //Graphic.SetPenWidth("0.01");// toolDiameter);
                         else
@@ -632,8 +633,8 @@ namespace GrblPlotter
         private static void DrawSlotArc(Point pStart, Point pEnd, Point IJ, double xInch)
         {
             double toolDiameter = 0;
-            if (Properties.Settings.Default.importGerberFillEnable)
-                toolDiameter = (double)Properties.Settings.Default.importGerberFillToolDiameter;
+            if (ImportSettings.Current.importGerberFillEnable)
+                toolDiameter = (double)ImportSettings.Current.importGerberFillToolDiameter;
             double r = (ScaleValue(xInch) - toolDiameter) / 2;   // get mm value
             if (r < 0) r = 0;
 
@@ -676,8 +677,8 @@ namespace GrblPlotter
         private static void DrawSlotLine(Point pStart, Point pEnd, double xInch)
         {
             double toolDiameter = 0;
-            if (Properties.Settings.Default.importGerberFillEnable)
-                toolDiameter = (double)Properties.Settings.Default.importGerberFillToolDiameter;
+            if (ImportSettings.Current.importGerberFillEnable)
+                toolDiameter = (double)ImportSettings.Current.importGerberFillToolDiameter;
             double r = (ScaleValue(xInch) - toolDiameter) / 2;   // get mm value
             if (r < 0) r = 0;
 
@@ -706,7 +707,7 @@ namespace GrblPlotter
 
             Graphic.StopPath(); isPenDown = false;
 
-            if (Properties.Settings.Default.importGerberFillEnable)
+            if (ImportSettings.Current.importGerberFillEnable)
             {
                 /* take account of tool width */
                 int fillCount = (int)Math.Ceiling(2 * r / toolDiameter);
@@ -807,8 +808,8 @@ namespace GrblPlotter
             StartCoordinate = centerPos;
 
             double toolDiameter = 0;
-            if (Properties.Settings.Default.importGerberFillEnable)
-                toolDiameter = (double)Properties.Settings.Default.importGerberFillToolDiameter * 0.9;
+            if (ImportSettings.Current.importGerberFillEnable)
+                toolDiameter = (double)ImportSettings.Current.importGerberFillToolDiameter * 0.9;
 
             if (actualAperture.sizes.Count == 0)
             { Logger.Error("ApplyApertureShape  no sizes set"); return; }

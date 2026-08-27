@@ -73,7 +73,7 @@ namespace GrblPlotter
         private static Dictionary<Color, int> differentColor = new Dictionary<Color, int>();
         private static List<KeyValuePair<Color, int>> colorsToUse = new List<KeyValuePair<Color, int>>();
 
-        private static double resoPxMm = (double)Properties.Settings.Default.importPDNDpi;
+        private static double resoPxMm = (double)ImportSettings.Current.importPDNDpi;
 
         private static string temOutput = Datapath.Data + "\\_imageProcessing";
         private static bool logSaveImages = true;
@@ -113,6 +113,7 @@ namespace GrblPlotter
 
         public static bool ConvertFromFile(string filePath, BackgroundWorker worker, DoWorkEventArgs e)
         {
+            ImportSettings.Refresh();     // ayarlarin anlik goruntusu - HER okumadan once
             backgroundWorker = worker;
             backgroundEvent = e;
             String ext = Path.GetExtension(filePath).ToLower();
@@ -196,9 +197,9 @@ namespace GrblPlotter
         // Vectorize layered bitmaps from pjsFile.layers
         private static bool ConvertBitmaps(string filePath)
         {
-            uint logFlags = (uint)Properties.Settings.Default.importLoggerSettings;
-            logEnable = Properties.Settings.Default.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level1) > 0);
-            bool usePoTrace = Properties.Settings.Default.importVectorizeAlgorithmPoTrace;
+            uint logFlags = (uint)ImportSettings.Current.importLoggerSettings;
+            logEnable = ImportSettings.Current.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level1) > 0);
+            bool usePoTrace = ImportSettings.Current.importVectorizeAlgorithmPoTrace;
 
             if (logSaveImages)	// save color extracted bw-images to special folder
             {
@@ -224,7 +225,7 @@ namespace GrblPlotter
             Graphic.Init(Graphic.SourceType.Image, filePath, backgroundWorker, backgroundEvent);
             Graphic.SetPenWidth(penWidth);
 
-            bool showAllLayers = !Properties.Settings.Default.importPDNLayerVisible;
+            bool showAllLayers = !ImportSettings.Current.importPDNLayerVisible;
             for (int i = 0; i < pjsFile.layers.Count; i++)
             {
                 Logger.Trace("▼▼▼▼ layer:{0}  width:{1}  height:{2}  visible:{3}  name:{4}", i, pjsFile.layers[i].width, pjsFile.layers[i].height, pjsFile.layers[i].visible, pjsFile.layers[i].name);
@@ -308,9 +309,9 @@ namespace GrblPlotter
         private static bool ConvertBitmap(Bitmap orig, string filename)
         {
             int pixelArtSize = 320;
-            uint logFlags = (uint)Properties.Settings.Default.importLoggerSettings;
-            logEnable = Properties.Settings.Default.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level1) > 0);
-            bool usePoTrace = Properties.Settings.Default.importVectorizeAlgorithmPoTrace;
+            uint logFlags = (uint)ImportSettings.Current.importLoggerSettings;
+            logEnable = ImportSettings.Current.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level1) > 0);
+            bool usePoTrace = ImportSettings.Current.importVectorizeAlgorithmPoTrace;
 
             if (logSaveImages)	// save color extracted bw-images to special folder
             {
@@ -329,7 +330,7 @@ namespace GrblPlotter
             }
             ConversionInfo = "";
 
-            bool useBWThreshold = !Properties.Settings.Default.importVectorizeAutomatic;
+            bool useBWThreshold = !ImportSettings.Current.importVectorizeAutomatic;
             bool pixelArt = (orig.Width <= pixelArtSize) && (orig.Height <= pixelArtSize);
             penWidth = MyControl.GetActualToolDiameter().ToString();
             Graphic.SetPenWidth(penWidth);
@@ -462,34 +463,34 @@ namespace GrblPlotter
         private static void CalcResolution(Bitmap image)
         {
             string logString = " DPI set to:";
-            resoPxMm = (double)Properties.Settings.Default.importPDNDpi;
-            if (Properties.Settings.Default.importVectorizeDpiFromImage)
+            resoPxMm = (double)ImportSettings.Current.importPDNDpi;
+            if (ImportSettings.Current.importVectorizeDpiFromImage)
             { resoPxMm = image.HorizontalResolution; logString = " DPI from image:"; }
             logString += string.Format(" {0:0.0}", resoPxMm);
             resoPxMm /= 25.4;
 
-            if (Properties.Settings.Default.importVectorizeSetWidthOfImage)
+            if (ImportSettings.Current.importVectorizeSetWidthOfImage)
             {
-                resoPxMm = image.Width / (double)Properties.Settings.Default.importPDNWidth;
-                logString = string.Format(" DPI from given width: {0:0.0}", Properties.Settings.Default.importPDNWidth);
+                resoPxMm = image.Width / (double)ImportSettings.Current.importPDNWidth;
+                logString = string.Format(" DPI from given width: {0:0.0}", ImportSettings.Current.importPDNWidth);
             }
             Logger.Trace("CalcResolution {0}", logString);
         }
 
         private static void DoPoTrace(Bitmap image, bool colorMode = true)
         {
-            bool findTransparency = Properties.Settings.Default.importVectorizeDetectTransparency;
-            short greyThreshold = (short)Properties.Settings.Default.importVectorizeThreshold;
+            bool findTransparency = ImportSettings.Current.importVectorizeDetectTransparency;
+            short greyThreshold = (short)ImportSettings.Current.importVectorizeThreshold;
 
             CalcResolution(image);
 
             /* use of PoTrace https://potrace.sourceforge.net/potrace.pdf
                 https://potrace.sourceforge.net/potracelib.pdf */
 
-            Potrace.turdsize = (int)Properties.Settings.Default.importVectorizePoTraceTurdsize;//  2;
-            Potrace.alphamax = (double)Properties.Settings.Default.importVectorizePoTraceAlphamax;//  1;
-            Potrace.opttolerance = (double)Properties.Settings.Default.importVectorizePoTraceOpttolerance;  //0.2;
-            Potrace.curveoptimizing = Properties.Settings.Default.importVectorizePoTraceCurveoptimizing;//true;
+            Potrace.turdsize = (int)ImportSettings.Current.importVectorizePoTraceTurdsize;//  2;
+            Potrace.alphamax = (double)ImportSettings.Current.importVectorizePoTraceAlphamax;//  1;
+            Potrace.opttolerance = (double)ImportSettings.Current.importVectorizePoTraceOpttolerance;  //0.2;
+            Potrace.curveoptimizing = ImportSettings.Current.importVectorizePoTraceCurveoptimizing;//true;
 
             Logger.Trace("●●●● PoTrace  find transparency:{0}  turdsize:{1}  alphamax:{2}  opttol:{3}", findTransparency, Potrace.turdsize, Potrace.alphamax, Potrace.opttolerance);
             image.RotateFlip(RotateFlipType.RotateNoneFlipY);
@@ -547,10 +548,10 @@ namespace GrblPlotter
         {
             CalcResolution(image);
 
-            bool findTransparency = Properties.Settings.Default.importVectorizeDetectTransparency;
-            bool invertSearch = Properties.Settings.Default.importVectorizeInvertResult;
-            short greyThreshold = (short)Properties.Settings.Default.importVectorizeThreshold;
-            int smoothCnt = (int)Properties.Settings.Default.importVectorizeSmoothCycles;
+            bool findTransparency = ImportSettings.Current.importVectorizeDetectTransparency;
+            bool invertSearch = ImportSettings.Current.importVectorizeInvertResult;
+            short greyThreshold = (short)ImportSettings.Current.importVectorizeThreshold;
+            int smoothCnt = (int)ImportSettings.Current.importVectorizeSmoothCycles;
             Logger.Trace("●●●● GeometricTrace  find transparency:{0} ", findTransparency);
             try
             {

@@ -1,4 +1,4 @@
-/*  GRBL-Plotter. Another GCode sender for GRBL.
+﻿/*  GRBL-Plotter. Another GCode sender for GRBL.
     This file is part of the GRBL-Plotter application.
    
     Copyright (C) 2015-2026 Sven Hasemann contact: svenhb@web.de
@@ -39,7 +39,7 @@ namespace GrblPlotter
                 gcodeValue.AppendFormat("M{0} S{1} {2}\r\n", Spindle.SpindleCmd, Spindle.Speed, cmt);
                 Tracker.gcodeLines++;
 
-                double delay = (double)Properties.Settings.Default.importGCSpindleDelay;
+                double delay = (double)ImportSettings.Current.importGCSpindleDelay;
                 if (delay > 0)
                 {
                     string tmp = "(Delay)";

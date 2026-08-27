@@ -165,6 +165,7 @@ namespace GrblPlotter //DXFImporter
         /// <returns>String with GCode of imported data</returns>
         public static bool ConvertFromText(string text)
         {
+            ImportSettings.Refresh();     // ayarlarin anlik goruntusu - HER okumadan once
             byte[] byteArray = Encoding.UTF8.GetBytes(text);
             using (MemoryStream stream = new MemoryStream(byteArray))
             {
@@ -174,6 +175,7 @@ namespace GrblPlotter //DXFImporter
         }
         public static bool ConvertFromFile(string filePath, BackgroundWorker worker, DoWorkEventArgs e)
         {
+            ImportSettings.Refresh();     // ayarlarin anlik goruntusu - HER okumadan once
             backgroundWorker = worker;
             backgroundEvent = e;
 
@@ -233,13 +235,13 @@ namespace GrblPlotter //DXFImporter
         private static bool ConvertDXF(string filePath)
         {
             Logger.Info("▼▼▼▼ ConvertDXF  logEnable:{0}  logPosition:{1}", logEnable, logPosition);
-            logFlags = (uint)Properties.Settings.Default.importLoggerSettings;
-            logEnable = Properties.Settings.Default.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level1) > 0);
+            logFlags = (uint)ImportSettings.Current.importLoggerSettings;
+            logEnable = ImportSettings.Current.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level1) > 0);
             logPosition = logEnable && ((logFlags & (uint)LogEnables.Coordinates) > 0);
             //    Logger.Trace(" logEnable:{0}  logPosition:{1}", logEnable, logPosition);
 
-            nodesOnly = Properties.Settings.Default.importSVGNodesOnly;
-            useZ = Properties.Settings.Default.importDXFUseZ;
+            nodesOnly = ImportSettings.Current.importSVGNodesOnly;
+            useZ = ImportSettings.Current.importDXFUseZ;
             lastSetZ = null;
             shapeCounter = 0;
             ConversionInfo = "";
@@ -466,7 +468,7 @@ namespace GrblPlotter //DXFImporter
             if ((backgroundWorker != null) && (countDXFEntities > 0)) backgroundWorker.ReportProgress(countDXFEntity++ * 100 / countDXFEntities);
 
             /* skip entity if layer is invisible or printing is disabled */
-            if (Properties.Settings.Default.importDXFDontPlot && layerPlot.ContainsKey(layerName) && !layerPlot[layerName])
+            if (ImportSettings.Current.importDXFDontPlot && layerPlot.ContainsKey(layerName) && !layerPlot[layerName])
             {
                 Graphic.SetHeaderInfo(string.Format(" Hide DXF Entity:{0}  of Layer:{1}  ", entity.GetType(), layerName));
                 Graphic.SetHeaderMessage(string.Format(" {0}-1202: DXF Layer '{1}' is not visible or plotting is disabled and will not be imported", CodeMessage.Attention, layerName));
@@ -484,7 +486,7 @@ namespace GrblPlotter //DXFImporter
             if (dxfColorNr < 0) dxfColorNr = 0;             // for safety
             if (dxfColorNr > 255) dxfColorNr = 7;
 
-            if (Properties.Settings.Default.importDXFSwitchWhite && (dxfColorNr == 7))	// == 7		7=FFFFFF=white; 0=000000=black
+            if (ImportSettings.Current.importDXFSwitchWhite && (dxfColorNr == 7))	// == 7		7=FFFFFF=white; 0=000000=black
             {
                 dxfColorNr = 0; // = 0
             }
@@ -785,13 +787,13 @@ namespace GrblPlotter //DXFImporter
                 }
                 else
                 {
-                    bool circleToDotSorZ = Properties.Settings.Default.importSVGCircleToDotZ || Properties.Settings.Default.importSVGCircleToDotS;
+                    bool circleToDotSorZ = ImportSettings.Current.importSVGCircleToDotZ || ImportSettings.Current.importSVGCircleToDotS;
                     position = BlockTransform(circle.Center, blockOffset, blockAngle, blockScaling);
                     if (logPosition) Logger.Trace(" Circle center: {0:0.000};{1:0.000}  R: {2:0.000} Scaling:{3}", position.X, position.Y, circle.Radius, (double)blockScaling.X);
                     if (!nodesOnly)
                     {
                         DXFStartPath((double)position.X + circle.Radius * (double)blockScaling.X, (double)position.Y, position.Z);//, "Start Circle");
-                        if (Properties.Settings.Default.importSVGCircleToDot)
+                        if (ImportSettings.Current.importSVGCircleToDot)
                         {
                             if (circleToDotSorZ)
                             {

@@ -103,6 +103,7 @@ namespace GrblPlotter
 
         public static bool ConvertFromText(string text)
         {
+            ImportSettings.Refresh();     // ayarlarin anlik goruntusu - HER okumadan once
             return ConvertHPGL(text, "from Clipboard");
         }
         /// <summary>
@@ -112,6 +113,7 @@ namespace GrblPlotter
         /// <returns>String with GCode of imported data</returns>
         public static bool ConvertFromFile(string file, BackgroundWorker worker, DoWorkEventArgs e)
         {
+            ImportSettings.Refresh();     // ayarlarin anlik goruntusu - HER okumadan once
             Logger.Info(" Create GCode from {0}", file);
 
             backgroundWorker = worker;
@@ -146,8 +148,8 @@ namespace GrblPlotter
 
         private static bool ConvertHPGL(string hpglCode, string filePath)
         {
-            uint logFlags = (uint)Properties.Settings.Default.importLoggerSettings;
-            logEnable = Properties.Settings.Default.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level1) > 0);
+            uint logFlags = (uint)ImportSettings.Current.importLoggerSettings;
+            logEnable = ImportSettings.Current.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level1) > 0);
 
             Logger.Info("▼▼▼▼  ConvertHPGL Start {0}", filePath);
             ResetVariables();

@@ -70,9 +70,9 @@ namespace GrblPlotter
 
 		//	showLogLine = showLogArc = true;
 
-            double maxAngleChangeDeg = (double)Properties.Settings.Default.importGCTangentialAngle;
-            bool pathShorteningEnable = Properties.Settings.Default.importGCTangentialShorteningEnable;
-            double pathShortening = (double)Properties.Settings.Default.importGCTangentialShortening;
+            double maxAngleChangeDeg = (double)ImportSettings.Current.importGCTangentialAngle;
+            bool pathShorteningEnable = ImportSettings.Current.importGCTangentialShorteningEnable;
+            double pathShortening = (double)ImportSettings.Current.importGCTangentialShortening;
 
             double maxAngleRad = maxAngleChangeDeg * Math.PI / 180;     // in RAD
             double angleNow = 0, angleLast, angleOffset, angleApply, angleLastApply;
@@ -301,7 +301,7 @@ namespace GrblPlotter
 
         private static bool FixAngleExceed(ref double angleApply, ref double angleOffset)
         {
-            if (Properties.Settings.Default.importGCTangentialRange)
+            if (ImportSettings.Current.importGCTangentialRange)
             {
                 if (angleApply < 0)
                 { angleApply += 2 * Math.PI; angleOffset += 2 * Math.PI; return true; }
@@ -315,8 +315,8 @@ namespace GrblPlotter
         internal static void DragToolModificationTangential(List<PathObject> graphicToModify)
         {
             const uint loggerSelect = (uint)LogEnables.PathModification;
-            double gcodeDragRadius = (double)Properties.Settings.Default.importGCDragKnifeLength;
-            double gcodeDragAngle = (double)Properties.Settings.Default.importGCDragKnifeAngle;
+            double gcodeDragRadius = (double)ImportSettings.Current.importGCDragKnifeLength;
+            double gcodeDragAngle = (double)ImportSettings.Current.importGCDragKnifeAngle;
             finalPathList = new List<PathObject>();
             ItemPath tempPath;
 
@@ -411,9 +411,9 @@ namespace GrblPlotter
         internal static void DragToolModification(List<PathObject> graphicToModify)
         {
             const uint loggerSelect = (uint)LogEnables.PathModification;
-            double gcodeDragRadius = (double)Properties.Settings.Default.importGCDragKnifeLength;
-            double gcodeDragAngle = (double)Properties.Settings.Default.importGCDragKnifeAngle;
-            bool useKnife = Properties.Settings.Default.importGCDragKnifeUse;
+            double gcodeDragRadius = (double)ImportSettings.Current.importGCDragKnifeLength;
+            double gcodeDragAngle = (double)ImportSettings.Current.importGCDragKnifeAngle;
+            bool useKnife = ImportSettings.Current.importGCDragKnifeUse;
 
             Logger.Info("...DragToolModification radius:{0:0.00} angle:{1:0.00}", gcodeDragRadius, gcodeDragAngle);
 
@@ -613,14 +613,14 @@ namespace GrblPlotter
 
         private static double GetDragRadius(GCodeMotion entity)
         {
-            if (!Properties.Settings.Default.importGCDragKnifePercentEnable)
-                return (double)Properties.Settings.Default.importGCDragKnifeLength;
+            if (!ImportSettings.Current.importGCDragKnifePercentEnable)
+                return (double)ImportSettings.Current.importGCDragKnifeLength;
             else
             {
-                double useZ = (double)Properties.Settings.Default.importGCZDown;
+                double useZ = (double)ImportSettings.Current.importGCZDown;
                 if (graphicInformation.OptionZFromWidth)
                 { useZ = Graphic2GCode.CalculateZFromRange(graphicInformation.PenWidthMin, graphicInformation.PenWidthMax, entity.Depth); }
-                return Math.Abs(useZ * (double)Properties.Settings.Default.importGCDragKnifePercent / 100);
+                return Math.Abs(useZ * (double)ImportSettings.Current.importGCDragKnifePercent / 100);
             }
         }
 

@@ -1739,6 +1739,11 @@ namespace GrblPlotter
 
             Application.DoEvents();
 
+            // Motor artik Properties.Settings'e degil anlik goruntuye yaziyor
+            // (GCodeFromSvg auto-clip boyutlarini boyle geri veriyor). Import bitti,
+            // o degerleri uygulama ayarlarina kopyala - eskiden motor dogrudan yaziyordu.
+            ImportSettingsProvider.WriteBack();
+
             lastLoaded = source;
             ShowFormText();
             //    this.Text = appName + " | Source: " + source;

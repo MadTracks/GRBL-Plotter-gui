@@ -1,4 +1,4 @@
-/*  GRBL-Plotter. Another GCode sender for GRBL.
+﻿/*  GRBL-Plotter. Another GCode sender for GRBL.
     This file is part of the GRBL-Plotter application.
    
     Copyright (C) 2019-2026 Sven Hasemann contact: svenhb@web.de
@@ -182,9 +182,9 @@ namespace GrblPlotter
             keyToIndex = new Dictionary<string, int>();
             string tmpKey = "";
             int groupCount = -1;
-            int toolNr = (int)Properties.Settings.Default.importGCToolDefNr;
+            int toolNr = (int)ImportSettings.Current.importGCToolDefNr;
             string toolName = "";
-            bool applyToolList = Properties.Settings.Default.importGCToolListUse;
+            bool applyToolList = ImportSettings.Current.importGCToolListUse;
             bool useToolList = MyControl.UseSpecificDevice();
 
 
@@ -266,7 +266,7 @@ namespace GrblPlotter
             if (differentGroupValues > 1)	// 2021-06-03
             {
                 // Sort Groups by		
-                bool invert = Properties.Settings.Default.importGroupSortInvert;
+                bool invert = ImportSettings.Current.importGroupSortInvert;
                 Logger.Trace("...Sort by:{0}  invert:{1}", graphicInformation.SortOption, invert);
                 if (graphicInformation.SortOption != SortOption.none)       // 		public enum SortOption  { none=0, ByToolNr=1, ByCodeSize=2, ByGraphicDimension=3};
                 {
@@ -306,7 +306,7 @@ namespace GrblPlotter
             bool preventSortNow = graphicInformation.OptionTangentialAxis || graphicInformation.OptionDragTool;
 
             Logger.Trace("...GroupAllGraphics  count:{0}  sort?:{1}", groupedGraphicLocal.Count, !preventSortNow);
-            if (!preventSortNow && (graphicInformation.OptionCodeSortDistance || graphicInformation.OptionCodeSortDimension)) //                Properties.Settings.Default.importGraphicSortDistance)
+            if (!preventSortNow && (graphicInformation.OptionCodeSortDistance || graphicInformation.OptionCodeSortDimension)) //                ImportSettings.Current.importGraphicSortDistance)
             {
                 foreach (GroupObject groupObject in groupedGraphicLocal)
                 {
@@ -389,9 +389,9 @@ namespace GrblPlotter
         // keep or remove list
         private static void FilterProperties(List<PathObject> graphicToFilter)
         {
-            bool doRemove = Properties.Settings.Default.importGraphicFilterChoiceRemove;
-            string listRemove = Properties.Settings.Default.importGraphicFilterListRemove;
-            string listKeep = Properties.Settings.Default.importGraphicFilterListKeep;
+            bool doRemove = ImportSettings.Current.importGraphicFilterChoiceRemove;
+            string listRemove = ImportSettings.Current.importGraphicFilterListRemove;
+            string listKeep = ImportSettings.Current.importGraphicFilterListKeep;
             string needle;
             if (doRemove)
             {
@@ -643,9 +643,9 @@ namespace GrblPlotter
 
             SetGeometry("Frame");
             SetPenFill("none");
-            SetPenColor(Properties.Settings.Default.importGraphicAddFramePenColor);
-            SetPenWidth(Properties.Settings.Default.importGraphicAddFramePenWidth.ToString());
-            SetLayer(Properties.Settings.Default.importGraphicAddFramePenLayer);
+            SetPenColor(ImportSettings.Current.importGraphicAddFramePenColor);
+            SetPenWidth(ImportSettings.Current.importGraphicAddFramePenWidth.ToString());
+            SetLayer(ImportSettings.Current.importGraphicAddFramePenLayer);
 
             StartPath(new Point(minX, minY + radius));      // start bottom-left
             AddLine(new Point(minX, maxY - radius));        // move to top-left
@@ -892,9 +892,9 @@ namespace GrblPlotter
 			 3) more than one segments needed to archive needed length - split z positions
 			 4) if angle between two segemnts is too high, add ramp
 			*/
-            double stepWidth = (double)Properties.Settings.Default.DevicePlotterAddZGradientStepWidth;
-            double rampLength = (double)Properties.Settings.Default.DevicePlotterAddZGradientRampLength;
-            double maxDepth = (double)Properties.Settings.Default.DevicePlotterToolDiameter;
+            double stepWidth = (double)ImportSettings.Current.DevicePlotterAddZGradientStepWidth;
+            double rampLength = (double)ImportSettings.Current.DevicePlotterAddZGradientRampLength;
+            double maxDepth = (double)ImportSettings.Current.DevicePlotterToolDiameter;
 
             double dx, dy, newX, newY, maxElements, zToApply;
             double segment, segmentFront, segmentRear, pathFullLength, zFactor;
@@ -1076,7 +1076,7 @@ namespace GrblPlotter
                 if (sourcePoints.Count > 1)
                 {
                     float rdpError = 0.1f;     // 1-8
-                    float fitError = (float)Properties.Settings.Default.createTextHersheySmoothCurveFittingError;     // 1-25
+                    float fitError = (float)ImportSettings.Current.createTextHersheySmoothCurveFittingError;     // 1-25
                                                                                                                       //    List<System.Numerics.Vector2> ppPts = CurvePreprocess.RdpReduce(sourcePoints, rdpError);        //preprocess(inPts, ppMode, linDist, rdpError);
                                                                                                                       //    CubicBezier[] curves = CurveFit.Fit(ppPts, fitError);
                     CubicBezier[] curves = CurveFit.Fit(sourcePoints, fitError);
@@ -1422,7 +1422,7 @@ namespace GrblPlotter
 
             sortedGraphic.Clear();
 
-            if (largestLast)	//Properties.Settings.Default.importGraphicLargestLast)   // move largest object to the end
+            if (largestLast)	//ImportSettings.Current.importGraphicLargestLast)   // move largest object to the end
             {
                 if (logEnable) Logger.Trace(".....SortByDistance move largest objects to the end id:{0}", String.Join("; ", iLargest));
                 for (int i = 0; i < iLargest.Count; i++)
@@ -1524,7 +1524,7 @@ namespace GrblPlotter
 
             int i, k;
             int maxElements = graphicToMerge.Count;
-            bool importLineDashPattern = Properties.Settings.Default.importLineDashPattern; // Keep a local copy for speed
+            bool importLineDashPattern = ImportSettings.Current.importLineDashPattern; // Keep a local copy for speed
 
             for (i = graphicToMerge.Count - 1; i > 0; i--)
             {

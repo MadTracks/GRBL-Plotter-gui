@@ -58,6 +58,7 @@ namespace GrblPlotter
         /// <returns>String with GCode of imported data</returns>
         public static bool ConvertFromFile(string file, BackgroundWorker worker, DoWorkEventArgs e)
         {
+            ImportSettings.Refresh();     // ayarlarin anlik goruntusu - HER okumadan once
             Logger.Info(message: " Create GCode from {0}", file);
 
             backgroundWorker = worker;

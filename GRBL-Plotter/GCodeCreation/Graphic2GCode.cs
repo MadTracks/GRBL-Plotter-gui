@@ -129,18 +129,18 @@ namespace GrblPlotter
 
         public static void Init()
         {
-            logFlags = (uint)Properties.Settings.Default.importLoggerSettings;
-            logEnable = Properties.Settings.Default.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level3) > 0);
+            logFlags = (uint)ImportSettings.Current.importLoggerSettings;
+            logEnable = ImportSettings.Current.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level3) > 0);
             logDetailed = logEnable && ((logFlags & (uint)LogEnables.Detailed) > 0);
             logCoordinates = logEnable && ((logFlags & (uint)LogEnables.Coordinates) > 0);
 
-            gcodeComments = Properties.Settings.Default.importGCAddComments;
+            gcodeComments = ImportSettings.Current.importGCAddComments;
 
             Logger.Trace("▽▽▽ Graphic2GCode - Init   loggerTrace:{0}", Convert.ToString(logFlags, 2));
 
-            pauseBeforePath = Properties.Settings.Default.importPauseElement;
-            pauseBeforePenDown = Properties.Settings.Default.importPausePenDown;
-            comments = Properties.Settings.Default.importSVGAddComments;
+            pauseBeforePath = ImportSettings.Current.importPauseElement;
+            pauseBeforePenDown = ImportSettings.Current.importPausePenDown;
+            comments = ImportSettings.Current.importSVGAddComments;
             penIsDown = false;
 
             gcodeString.Clear();
@@ -156,9 +156,9 @@ namespace GrblPlotter
             Gcode.Setup(true);  // convertGraphics=true (repeat, inser sub)                              // initialize GCode creation (get stored settings for export)
             pathInfo = new PathInformation();
 
-            useAlternitveZ = Properties.Settings.Default.importDepthFromWidthRamp;
+            useAlternitveZ = ImportSettings.Current.importDepthFromWidthRamp;
 
-            useToolTable = Properties.Settings.Default.importGCToolListUse;
+            useToolTable = ImportSettings.Current.importGCToolListUse;
         }
 
         /// <summary>
@@ -308,8 +308,8 @@ namespace GrblPlotter
                     if (useToolTable && MyControl.UseSpecificDevice())                                                   // 2021-08-26 #217
                     {
                         int toolToUse = groupObject.ToolNr;
-                        if (Properties.Settings.Default.importGCToolDefNrUse)
-                            toolToUse = (int)Properties.Settings.Default.importGCToolDefNr;
+                        if (ImportSettings.Current.importGCToolDefNrUse)
+                            toolToUse = (int)ImportSettings.Current.importGCToolDefNr;
                         string toolColor = ToolList.GetToolColor(toolToUse);
                         double toolWidth = ToolList.GetToolDiameter(toolToUse);        // 2024-01-07 #370
                                                                                        //        string toolColor = useToolList ? ToolList.GetToolColor(toolToUse) : ToolTable.GetToolColor(toolToUse);
@@ -375,8 +375,8 @@ namespace GrblPlotter
                 setAux1FinalDistance = 0;
                 setAux2FinalDistance = 0;
                 dotCounter = 0;
-                if (Properties.Settings.Default.importSVGCircleToDot && (Properties.Settings.Default.importCircleToDotScriptCount > 0))
-                    Gcode.SetSubroutine(Properties.Settings.Default.importCircleToDotScript, 95);
+                if (ImportSettings.Current.importSVGCircleToDot && (ImportSettings.Current.importCircleToDotScriptCount > 0))
+                    Gcode.SetSubroutine(ImportSettings.Current.importCircleToDotScript, 95);
             }
 
             SetHalftoneMode(finalGcodeString, graphicInfo);
@@ -410,7 +410,7 @@ namespace GrblPlotter
             foreach (PathObject pathObject in completeGraphic)		// go through all graphics elements
             {
                 // get tool-nr by color or use color-id		 
-                if (Properties.Settings.Default.importDXFToolIndex)
+                if (ImportSettings.Current.importDXFToolIndex)
                 { toolNr = pathObject.Info.PenColorId + 1; }     // avoid ID=0 to start tool-table with index 1
                 else
                 {
@@ -422,8 +422,8 @@ namespace GrblPlotter
 
                 // real tool to use: default or from graphic	   
                 int toolToUse = toolNr;
-                if (useToolTable && Properties.Settings.Default.importGCToolDefNrUse)
-                    toolToUse = (int)Properties.Settings.Default.importGCToolDefNr;
+                if (useToolTable && ImportSettings.Current.importGCToolDefNrUse)
+                    toolToUse = (int)ImportSettings.Current.importGCToolDefNr;
 
                 toolName = ToolList.GetToolName(toolToUse);
                 toolColor = ToolList.GetToolColor(toolToUse);          // 2021-08-26 before toolNr
@@ -484,7 +484,7 @@ namespace GrblPlotter
             float origPWM = Gcode.OptionPWM.Down;
             float origSpindle = Gcode.Spindle.Speed;
 
-            useAlternitveZ = Properties.Settings.Default.importDepthFromWidthRamp || graphicInfo.ImportDxfConsiderZ;
+            useAlternitveZ = ImportSettings.Current.importDepthFromWidthRamp || graphicInfo.ImportDxfConsiderZ;
 
             GlobalPathLengthPD += pathObject.PathLength;
 
@@ -531,7 +531,7 @@ namespace GrblPlotter
                 StopPath("PU DOT");
                 GlobalPathStart = DotData.Start;
 
-                if (Properties.Settings.Default.importSVGCircleToDot && (Properties.Settings.Default.importCircleToDotScriptCount > 0) && (dotCounter >= Properties.Settings.Default.importCircleToDotScriptCount))
+                if (ImportSettings.Current.importSVGCircleToDot && (ImportSettings.Current.importCircleToDotScriptCount > 0) && (dotCounter >= ImportSettings.Current.importCircleToDotScriptCount))
                 {
                     dotCounter = 0;
                     Gcode.CallSubroutine(gcodeString, 95, "refresh stamp");
@@ -562,7 +562,7 @@ namespace GrblPlotter
                 }
                 if (graphicInfo.OptionSpecialWireBender)
                 {
-                    InsertCode(Properties.Settings.Default.importGraphicWireBenderCodePegOff);
+                    InsertCode(ImportSettings.Current.importGraphicWireBenderCodePegOff);
                 }
 
                 pathObject.FigureId = StartPath(PathData, toolNr, toolCmt, "PD");
@@ -586,7 +586,7 @@ namespace GrblPlotter
 
                         newZ = Math.Max(origZ, newZ);        // don't go deeper than set Z
                         Gcode.OptionZAxis.Down = (float)newZ;
-                        if (!Properties.Settings.Default.importDepthFromWidthRamp)
+                        if (!ImportSettings.Current.importDepthFromWidthRamp)
                             penIsDown = false;
                         if (logEnable) Logger.Trace("--ProcessPathObject-OptionZFromWidth: penWidth:{0:0.00}  -> setZ:{1:0.00}  min:{2:0.00}  max:{3:0.00}  orig:{4:0.00}", entity.Depth, newZ, graphicInfo.PenWidthMin, graphicInfo.PenWidthMax, origZ);
                     }
@@ -606,12 +606,12 @@ namespace GrblPlotter
                         if ((entity.Depth > 0.9) && !optionSpecialWireBendOn)
                         {
                             optionSpecialWireBendOn = true;
-                            InsertCode(Properties.Settings.Default.importGraphicWireBenderCodePegOn);
+                            InsertCode(ImportSettings.Current.importGraphicWireBenderCodePegOn);
                         }
                         else if ((entity.Depth < 0.1) && optionSpecialWireBendOn)
                         {
                             optionSpecialWireBendOn = false;
-                            InsertCode(Properties.Settings.Default.importGraphicWireBenderCodePegOff);
+                            InsertCode(ImportSettings.Current.importGraphicWireBenderCodePegOff);
                         }
                     }
                     if (ModificationAux.Value1Enable) { CalculateAux1(entity); }	// UpdateToolTip setAux1FinalDistance
@@ -634,7 +634,7 @@ namespace GrblPlotter
                 GlobalPathStart = PathData.End;
                 if (graphicInfo.OptionSpecialWireBender)
                 {
-                    InsertCode(Properties.Settings.Default.importGraphicWireBenderCodeCut);
+                    InsertCode(ImportSettings.Current.importGraphicWireBenderCodeCut);
                 }
 
             }
@@ -665,17 +665,17 @@ namespace GrblPlotter
         }
         private static void CalculateAux1(GCodeMotion entity)
         {
-            int setAux1ZMode = Properties.Settings.Default.importGCAux1ZMode;
-            double setAux1ZFactor = (double)Properties.Settings.Default.importGCAux1ZFactor;
-            double distValue = entity.Depth * (double)Properties.Settings.Default.importGCAux1Factor;
-            if (Properties.Settings.Default.importGCAux1ZUse)
+            int setAux1ZMode = ImportSettings.Current.importGCAux1ZMode;
+            double setAux1ZFactor = (double)ImportSettings.Current.importGCAux1ZFactor;
+            double distValue = entity.Depth * (double)ImportSettings.Current.importGCAux1Factor;
+            if (ImportSettings.Current.importGCAux1ZUse)
             {
                 if (setAux1ZMode == 0) { distValue *= Gcode.OptionZAxis.Down * setAux1ZFactor; }
                 else if (setAux1ZMode == 1) { distValue *= Math.Abs(Gcode.OptionZAxis.Down) * setAux1ZFactor; }                                   // +/-Z but only +result
                 else if ((setAux1ZMode == 2) && (Gcode.OptionZAxis.Down >= 0)) { distValue *= Math.Abs(Gcode.OptionZAxis.Down) * setAux1ZFactor; }  // +Z only
                 else if ((setAux1ZMode == 3) && (Gcode.OptionZAxis.Down <= 0)) { distValue *= Math.Abs(Gcode.OptionZAxis.Down) * setAux1ZFactor; }  // -Z only
             }
-            if (Properties.Settings.Default.importGCAux1SumUp)
+            if (ImportSettings.Current.importGCAux1SumUp)
                 setAux1FinalDistance += distValue;
             else
                 setAux1FinalDistance = distValue;
@@ -683,17 +683,17 @@ namespace GrblPlotter
 
         private static void CalculateAux2(GCodeMotion entity)
         {
-            int setAux2ZMode = Properties.Settings.Default.importGCAux2ZMode;
-            double setAux2ZFactor = (double)Properties.Settings.Default.importGCAux2ZFactor;
-            double distValue = entity.Depth * (double)Properties.Settings.Default.importGCAux2Factor;
-            if (Properties.Settings.Default.importGCAux2ZUse)
+            int setAux2ZMode = ImportSettings.Current.importGCAux2ZMode;
+            double setAux2ZFactor = (double)ImportSettings.Current.importGCAux2ZFactor;
+            double distValue = entity.Depth * (double)ImportSettings.Current.importGCAux2Factor;
+            if (ImportSettings.Current.importGCAux2ZUse)
             {
                 if (setAux2ZMode == 0) { distValue *= Gcode.OptionZAxis.Down * setAux2ZFactor; }
                 else if (setAux2ZMode == 1) { distValue *= Math.Abs(Gcode.OptionZAxis.Down) * setAux2ZFactor; }                                   // +/-Z but only +result
                 else if ((setAux2ZMode == 2) && (Gcode.OptionZAxis.Down >= 0)) { distValue *= Math.Abs(Gcode.OptionZAxis.Down) * setAux2ZFactor; }  // +Z only
                 else if ((setAux2ZMode == 3) && (Gcode.OptionZAxis.Down <= 0)) { distValue *= Math.Abs(Gcode.OptionZAxis.Down) * setAux2ZFactor; }  // -Z only
             }
-            if (Properties.Settings.Default.importGCAux2SumUp)
+            if (ImportSettings.Current.importGCAux2SumUp)
                 setAux2FinalDistance += distValue;
             else
                 setAux2FinalDistance = distValue;
@@ -711,7 +711,7 @@ namespace GrblPlotter
             {
                 double zMin = Math.Abs((double)DepthFromWidth.SMin);
                 double zMax = Math.Abs((double)DepthFromWidth.SMax);
-                //    double width = Math.Abs((double)Properties.Settings.Default.importDepthFromWidthMax);
+                //    double width = Math.Abs((double)ImportSettings.Current.importDepthFromWidthMax);
                 Gcode.Comment(gcodeString, string.Format("{0} Min=\"{1}\" Max=\"{2}\" Width=\"{3}\" />", XmlMarker.HalftoneS, zMin, zMax, graphicInfo.PenWidthMax));  //width
             }
         }
@@ -876,7 +876,7 @@ namespace GrblPlotter
             if (overWriteId && (pathObject.FigureId > 0))
                 iDToSet = pathObject.FigureId;
 
-            if (Properties.Settings.Default.importLineDashPattern && (PathDashArray != null) && (PathDashArray.Length > 1))
+            if (ImportSettings.Current.importLineDashPattern && (PathDashArray != null) && (PathDashArray.Length > 1))
             {
                 string dash = "";
                 for (int k = 0; k < PathDashArray.Length; k++)
@@ -930,11 +930,11 @@ namespace GrblPlotter
 			with  leadin :  p0 ramp to p1
 			with  leadout:  p2 ramp to p3
 			*/
-            if (Properties.Settings.Default.importGraphicLeadInEnable)
+            if (ImportSettings.Current.importGraphicLeadInEnable)
             {
-                if (Properties.Settings.Default.importGCZEnable)
+                if (ImportSettings.Current.importGCZEnable)
                 {      // Z movement
-                    double leadIn = (double)Properties.Settings.Default.importGraphicLeadInDistance;
+                    double leadIn = (double)ImportSettings.Current.importGraphicLeadInDistance;
 
                     if (true)		//Properties.ListSettings.Default.importGraphicLeadTopZUp)        //startAtPenUp)
                     {
@@ -949,12 +949,12 @@ namespace GrblPlotter
                     PenDown(penCmt + " ramp");                     	// will do XYZ move
                     Gcode.ClearLeadIn();
                 }
-                else if (Properties.Settings.Default.importGCPWMEnable)
+                else if (ImportSettings.Current.importGCPWMEnable)
                 {   // PWM in steps
                     double steps;
-                    double leadIn = (double)Properties.Settings.Default.importGraphicLeadInDistance;
-                    double pwmUp = (double)Properties.Settings.Default.importGCPWMZero;
-                    double pwmDelta = pwmUp - (double)Properties.Settings.Default.importGCPWMDown;
+                    double leadIn = (double)ImportSettings.Current.importGraphicLeadInDistance;
+                    double pwmUp = (double)ImportSettings.Current.importGCPWMZero;
+                    double pwmDelta = pwmUp - (double)ImportSettings.Current.importGCPWMDown;
                     double factorX = Math.Cos(angle + Math.PI);
                     double factorY = Math.Sin(angle + Math.PI);
                     startRamp.X += factorX * leadIn;
@@ -963,7 +963,7 @@ namespace GrblPlotter
                     double pwmDown;
 
                     steps = Math.Abs(pwmDelta / 10);
-                    double pwmDownDlyMax = (double)Properties.Settings.Default.importGCPWMDlyDown;
+                    double pwmDownDlyMax = (double)ImportSettings.Current.importGCPWMDlyDown;
                     //double partDly = pwmDownDlyMax / steps;
                     Gcode.ApplyXYFeedRate = true;
                     for (int stp = 0; stp < steps; stp++)     // create ramp step by step
@@ -990,9 +990,9 @@ namespace GrblPlotter
             }
             if (logCoordinates) Logger.Trace("  StartPath G0 at x{0:0.000} y{1:0.000} a={2:0.00}", startRamp.X, startRamp.Y, setangle);
 
-            if (Properties.Settings.Default.importGraphicLeadInEnable)		// importGraphicLeadOutEnable)
+            if (ImportSettings.Current.importGraphicLeadInEnable)		// importGraphicLeadOutEnable)
             {
-                if (Properties.Settings.Default.importGCZEnable)
+                if (ImportSettings.Current.importGCZEnable)
                 {
                     Point endRamp = pathObject.End;
                     if (pathObject is ItemPath pathObjectPath)
@@ -1000,7 +1000,7 @@ namespace GrblPlotter
                         if (pathObjectPath.Path.Count >= 2)
                         {
                             angle = GcodeMath.GetAlpha(pathObjectPath.Path[pathObjectPath.Path.Count - 2].MoveTo, pathObjectPath.Path[pathObjectPath.Path.Count - 1].MoveTo);
-                            double leadOut = (double)Properties.Settings.Default.importGraphicLeadInDistance;       // importGraphicLeadOutDistance;
+                            double leadOut = (double)ImportSettings.Current.importGraphicLeadInDistance;       // importGraphicLeadOutDistance;
                             leadOut = (Math.Abs(Gcode.OptionZAxis.Down) + Math.Abs(Gcode.OptionZAxis.Up)) * leadOut / Math.Abs(Gcode.OptionZAxis.Down);  // extend distance
                             endRamp.X -= leadOut * Math.Cos(angle + Math.PI);   //offsetX;
                             endRamp.Y -= leadOut * Math.Sin(angle + Math.PI);   //offsetY;
@@ -1029,7 +1029,7 @@ namespace GrblPlotter
         /// </summary>
         private static void StopPath(string cmt)
         {
-            if (Properties.Settings.Default.importGraphicLeadInEnable) // importGraphicLeadOutEnable)
+            if (ImportSettings.Current.importGraphicLeadInEnable) // importGraphicLeadOutEnable)
                 cmt += " ramp";
             if (logCoordinates) Logger.Trace("  StopPath {0}", cmt);
             PenUp(cmt);
@@ -1041,7 +1041,7 @@ namespace GrblPlotter
         /// </summary>
         private static void MoveTo(Point coordxy, double newZ, double? newS, double tangAngle, string cmt)
         {
-            bool applyDashPattern = Properties.Settings.Default.importLineDashPattern && (PathDashArray != null) && (PathDashArray.Length > 1);
+            bool applyDashPattern = ImportSettings.Current.importLineDashPattern && (PathDashArray != null) && (PathDashArray.Length > 1);
 
             if (!useAlternitveZ && !applyDashPattern)    //Properties.ListSettings.Default.importDepthFromWidthRamp)
                 PenDown(cmt);   //  + " moveto"                      // also process tangetial axis
@@ -1071,9 +1071,9 @@ namespace GrblPlotter
         {
             if (logCoordinates) Logger.Trace("  MoveToDashed from X:{0:0.000} Y:{1:0.000}  to X:{0:0.000} Y:{1:0.000}", lastGC.X, lastGC.Y, coordxy.X, coordxy.Y);
 
-            if (logCoordinates) Logger.Trace("  MoveToDashed enabled:{0} length:{1}", Properties.Settings.Default.importLineDashPattern, PathDashArray.Length);
+            if (logCoordinates) Logger.Trace("  MoveToDashed enabled:{0} length:{1}", ImportSettings.Current.importLineDashPattern, PathDashArray.Length);
 
-            bool penUpG1 = !Properties.Settings.Default.importLineDashPatternG0;
+            bool penUpG1 = !ImportSettings.Current.importLineDashPatternG0;
             double dX = coordxy.X - lastGC.X;           // full distance
             double dY = coordxy.Y - lastGC.Y;
             double dFull = Math.Sqrt(dX * dX + dY * dY);
@@ -1206,25 +1206,25 @@ namespace GrblPlotter
             if (MyControl.UseSpecificDevice())
                 header.AppendFormat("( Use case: Device {0} )\r\n", MyControl.GetSelectedDeviceName());
             else
-                header.AppendFormat("( Use case: {0} )\r\n", Properties.Settings.Default.useCaseLastLoaded);
+                header.AppendFormat("( Use case: {0} )\r\n", ImportSettings.Current.useCaseLastLoaded);
             header.Append(Gcode.GetHeader(titel, file));
 
-            if (Properties.Settings.Default.importRepeatEnable && Properties.Settings.Default.importRepeatComplete)      // repeat code x times
+            if (ImportSettings.Current.importRepeatEnable && ImportSettings.Current.importRepeatComplete)      // repeat code x times
             {
-                if (Properties.Settings.Default.importRepeatEnableAll)
+                if (ImportSettings.Current.importRepeatEnableAll)
                 {
-                    Logger.Trace("FinalGCode() importRepeatEnableAll {0}", Properties.Settings.Default.importRepeatCnt);
+                    Logger.Trace("FinalGCode() importRepeatEnableAll {0}", ImportSettings.Current.importRepeatCnt);
                     header.Append(finalGcodeString);
                     header.Append(footer);
-                    for (int i = 0; i < Properties.Settings.Default.importRepeatCnt; i++)
-                    { output.AppendFormat("(----- Repeate All {0} of {1} ---------)\r\n", (i + 1), Properties.Settings.Default.importRepeatCnt); output.Append(header); output.AppendLine("(----------------------------------)\r\n"); }
+                    for (int i = 0; i < ImportSettings.Current.importRepeatCnt; i++)
+                    { output.AppendFormat("(----- Repeate All {0} of {1} ---------)\r\n", (i + 1), ImportSettings.Current.importRepeatCnt); output.Append(header); output.AppendLine("(----------------------------------)\r\n"); }
                     header = output;
                 }
                 else
                 {
-                    Logger.Trace("FinalGCode() !importRepeatEnableAll {0}", Properties.Settings.Default.importRepeatCnt);
-                    for (int i = 0; i < Properties.Settings.Default.importRepeatCnt; i++)
-                    { output.AppendFormat("(----- Repeate code {0} of {1} --------)\r\n", (i + 1), Properties.Settings.Default.importRepeatCnt); output.Append(finalGcodeString); output.AppendLine("(----------------------------------)\r\n"); }
+                    Logger.Trace("FinalGCode() !importRepeatEnableAll {0}", ImportSettings.Current.importRepeatCnt);
+                    for (int i = 0; i < ImportSettings.Current.importRepeatCnt; i++)
+                    { output.AppendFormat("(----- Repeate code {0} of {1} --------)\r\n", (i + 1), ImportSettings.Current.importRepeatCnt); output.Append(finalGcodeString); output.AppendLine("(----------------------------------)\r\n"); }
                     header.Append(output);
                     header.Append(footer);
                 }
@@ -1236,14 +1236,14 @@ namespace GrblPlotter
             }
             //header.AppendLine("M30"); // 2021-05-07 reomved
 
-            if (Properties.Settings.Default.ctrlLineNumbers || Properties.Settings.Default.ctrlLineEndEnable)
+            if (ImportSettings.Current.ctrlLineNumbers || ImportSettings.Current.ctrlLineEndEnable)
             {
                 int n = 1;
                 string[] lines = header.ToString().Split('\n');
                 string end = "";
-                if (Properties.Settings.Default.ctrlLineEndEnable)
-                    end = Properties.Settings.Default.ctrlLineEndText;
-                bool addNr = Properties.Settings.Default.ctrlLineNumbers;
+                if (ImportSettings.Current.ctrlLineEndEnable)
+                    end = ImportSettings.Current.ctrlLineEndText;
+                bool addNr = ImportSettings.Current.ctrlLineNumbers;
                 for (int i = 0; i < lines.Length; i++)
                 {
                     if (addNr)

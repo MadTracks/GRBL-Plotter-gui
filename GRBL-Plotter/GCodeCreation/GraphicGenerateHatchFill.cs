@@ -46,23 +46,23 @@ namespace GrblPlotter
             bool DeviceSpecificOptions = MyControl.UseSpecificDevice();	// device Laser, Plotter or Router
             if (!DeviceSpecificOptions)
             {
-                if (!Properties.Settings.Default.importGraphicHatchFillEnable)
+                if (!ImportSettings.Current.importGraphicHatchFillEnable)
                     return;
             }
 
             OptionPropHatchFill Fill = new OptionPropHatchFill
             {
-                Cross = Properties.Settings.Default.importGraphicHatchFillCross,
-                Distance = (float)Properties.Settings.Default.importGraphicHatchFillDistance,
-                DistanceOffsetEnable = Properties.Settings.Default.importGraphicHatchFillOffsetInc,
-                DistanceOffset = (float)Properties.Settings.Default.importGraphicHatchFillOffset,
+                Cross = ImportSettings.Current.importGraphicHatchFillCross,
+                Distance = (float)ImportSettings.Current.importGraphicHatchFillDistance,
+                DistanceOffsetEnable = ImportSettings.Current.importGraphicHatchFillOffsetInc,
+                DistanceOffset = (float)ImportSettings.Current.importGraphicHatchFillOffset,
                 Gradient = 0,
-                Angle = (float)Properties.Settings.Default.importGraphicHatchFillAngle,
-                AngleIncrementEnable = Properties.Settings.Default.importGraphicHatchFillAngleInc,
-                AngleIncrement = (float)Properties.Settings.Default.importGraphicHatchFillAngle2,
-                InsetEnable = Properties.Settings.Default.importGraphicHatchFillInsetEnable && Properties.Settings.Default.importGraphicHatchFillInsetEnable2,
-                InsetDistance = (float)Properties.Settings.Default.importGraphicHatchFillInset,
-                DeletePath = Properties.Settings.Default.importGraphicHatchFillDeletePath
+                Angle = (float)ImportSettings.Current.importGraphicHatchFillAngle,
+                AngleIncrementEnable = ImportSettings.Current.importGraphicHatchFillAngleInc,
+                AngleIncrement = (float)ImportSettings.Current.importGraphicHatchFillAngle2,
+                InsetEnable = ImportSettings.Current.importGraphicHatchFillInsetEnable && ImportSettings.Current.importGraphicHatchFillInsetEnable2,
+                InsetDistance = (float)ImportSettings.Current.importGraphicHatchFillInset,
+                DeletePath = ImportSettings.Current.importGraphicHatchFillDeletePath
             };
             if (DeviceSpecificOptions && !MyControl.ApplyToolList)
             {
@@ -72,13 +72,13 @@ namespace GrblPlotter
                     return;
             }
 
-            bool shortenLines = Properties.Settings.Default.importGraphicHatchFillInsetEnable && !Properties.Settings.Default.importGraphicHatchFillInsetEnable2;
+            bool shortenLines = ImportSettings.Current.importGraphicHatchFillInsetEnable && !ImportSettings.Current.importGraphicHatchFillInsetEnable2;
             double distOffset = 0;
 
             bool nextIsSameHatch;
             bool fillColorEnable = graphicInformation.ApplyHatchFillSVG;	// only hatch if fillColorEnable is set
 
-            bool applyDash = Properties.Settings.Default.importGraphicHatchFillDash;
+            bool applyDash = ImportSettings.Current.importGraphicHatchFillDash;
             int maxObject = graphicToFill.Count;
 
             Logger.Info("►►► HatchFill objects:{0}  useToolList:{1}  defaults: distance:{2} angle:{3} cross:{4}  dash:{5}  inset2:{6}", maxObject, DeviceSpecificOptions, Fill.Distance, Fill.Angle, Fill.Cross, applyDash, Fill.InsetEnable);
@@ -306,9 +306,9 @@ namespace GrblPlotter
             Point start, end;
             bool switchColor = graphicInformation.ApplyHatchFillSVG;
 
-            bool noiseAdd = !Properties.Settings.Default.importGraphicNoiseEnable && Properties.Settings.Default.importGraphicHatchFillNoise;
-            double noiseAmplitude = (double)Properties.Settings.Default.importGraphicNoiseAmplitude;
-            double noiseDensity = (double)Properties.Settings.Default.importGraphicNoiseDensity;
+            bool noiseAdd = !ImportSettings.Current.importGraphicNoiseEnable && ImportSettings.Current.importGraphicHatchFillNoise;
+            double noiseAmplitude = (double)ImportSettings.Current.importGraphicNoiseAmplitude;
+            double noiseDensity = (double)ImportSettings.Current.importGraphicNoiseDensity;
 
             for (int i = 0; i < HatchLines.Count; i++)
             {
@@ -437,8 +437,8 @@ namespace GrblPlotter
             log = "0 ";
             List<IntersectionInfo> d_and_a = new List<IntersectionInfo>();
 
-            double holdBack = (double)Properties.Settings.Default.importGraphicHatchFillInset;
-            bool holdBackEnable = shortenLines;	//Properties.Settings.Default.importGraphicHatchFillInsetEnable && !Properties.Settings.Default.importGraphicHatchFillInsetEnable2; ;
+            double holdBack = (double)ImportSettings.Current.importGraphicHatchFillInset;
+            bool holdBackEnable = shortenLines;	//ImportSettings.Current.importGraphicHatchFillInsetEnable && !ImportSettings.Current.importGraphicHatchFillInsetEnable2; ;
             bool b_unconditionally_excise_hatch;
             double prelim_length_to_be_removed = 0;
             double dist_intersection_to_relevant_end, dist_intersection_to_irrelevant_end;
@@ -564,7 +564,7 @@ namespace GrblPlotter
 
             int j = 0;
             double x1, y1, x2, y2;
-            double distance = (double)Properties.Settings.Default.importGraphicHatchFillDistance;
+            double distance = (double)ImportSettings.Current.importGraphicHatchFillDistance;
             double f_min_allowed_hatch_length, f_initial_hatch_length, f_length_to_be_removed_from_pt1, f_length_to_be_removed_from_pt2;
 
             while (j < (d_and_a.Count - 1))

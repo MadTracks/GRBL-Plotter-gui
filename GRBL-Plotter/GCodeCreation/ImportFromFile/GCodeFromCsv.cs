@@ -84,6 +84,7 @@ namespace GrblPlotter
         /// <returns>String with GCode of imported data</returns>
         public static bool ConvertFromFile(string filePath, BackgroundWorker worker, DoWorkEventArgs e)
         {
+            ImportSettings.Refresh();     // ayarlarin anlik goruntusu - HER okumadan once
             Logger.Info(" Create GCode from {0}", filePath);
 
             ConversionInfo = "";
@@ -125,7 +126,7 @@ namespace GrblPlotter
             string[] splitSample;
             ConversionInfo = string.Format("CSV Import: Lines:{0} ", size);
 
-            tryAutomatic = Properties.Settings.Default.importCSVAutomatic;
+            tryAutomatic = ImportSettings.Current.importCSVAutomatic;
             if (tryAutomatic)
             {   // get probe from middle of data range
                 int sampleLine = size / 2;
@@ -179,16 +180,16 @@ namespace GrblPlotter
             }
             else        // get defaults
             {
-                delimeter = Properties.Settings.Default.importCSVDelimeter[0];
-                startAtLine = (int)Properties.Settings.Default.importCSVStartLine;
-                columnX = (int)Properties.Settings.Default.importCSVColumnX;
-                columnY = (int)Properties.Settings.Default.importCSVColumnY;
-                columnZ = (int)Properties.Settings.Default.importCSVColumnZ;
-                scaleX = (double)Properties.Settings.Default.importCSVScaleX;
-                scaleY = (double)Properties.Settings.Default.importCSVScaleY;
-                scaleZ = (double)Properties.Settings.Default.importCSVScaleZ;
-                processZ = Properties.Settings.Default.importCSVProzessZ;
-                processAsLine = Properties.Settings.Default.importCSVProzessAsLine;
+                delimeter = ImportSettings.Current.importCSVDelimeter[0];
+                startAtLine = (int)ImportSettings.Current.importCSVStartLine;
+                columnX = (int)ImportSettings.Current.importCSVColumnX;
+                columnY = (int)ImportSettings.Current.importCSVColumnY;
+                columnZ = (int)ImportSettings.Current.importCSVColumnZ;
+                scaleX = (double)ImportSettings.Current.importCSVScaleX;
+                scaleY = (double)ImportSettings.Current.importCSVScaleY;
+                scaleZ = (double)ImportSettings.Current.importCSVScaleZ;
+                processZ = ImportSettings.Current.importCSVProzessZ;
+                processAsLine = ImportSettings.Current.importCSVProzessAsLine;
                 continuousX = false;
             }
 
