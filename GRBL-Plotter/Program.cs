@@ -37,6 +37,16 @@ namespace GrblPlotter
             // sinir katmani. Motor artik Properties.Settings'i dogrudan tanimiyor.
             ImportSettingsProvider.Install();
 
+            // Cihaz modeli Core'a tasindi; bu iki kanca modelin uygulamaya
+            // uzanmasi gereken tek iki noktayi karsiliyor.
+            DeviceProfile.SelectionChangedByName = tab =>
+                UserControls.MyControl.NotifyDeviceTabChanged(tab);
+            DeviceProfile.BeforeApplyDeviceOptions = () =>
+            {
+                if (!UserControls.MyControl.ProcessAutomationRunning)
+                    LoadProperties.Off();
+            };
+
             // Motorun uygulamadan aldigi servisler (bkz. ImportHost).
             ImportHost.Version         = MyApplication.GetVersion;
             ImportHost.Localize        = Localization.GetString;

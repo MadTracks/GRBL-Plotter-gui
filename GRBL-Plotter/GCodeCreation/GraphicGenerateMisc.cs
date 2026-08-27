@@ -185,7 +185,7 @@ namespace GrblPlotter
             int toolNr = (int)ImportSettings.Current.importGCToolDefNr;
             string toolName = "";
             bool applyToolList = ImportSettings.Current.importGCToolListUse;
-            bool useToolList = MyControl.UseSpecificDevice();
+            bool useToolList = DeviceProfile.UseSpecificDevice();
 
 
             Logger.Info("►►► GroupAllGraphics by:{0} ", graphicInformation.GroupOption.ToString());
@@ -455,7 +455,7 @@ namespace GrblPlotter
             // if (logEnable) 
             Logger.Trace("...RepeatPaths({0})  addZ:{1}  zMax:{2:0.00}", repetitions, addZ, zMax);
             if (logDetailed) ListGraphicObjects(graphicToRepeat, true);
-            bool DeviceSpecificOptions = MyControl.UseSpecificDevice();
+            bool DeviceSpecificOptions = DeviceProfile.UseSpecificDevice();
             if (!DeviceSpecificOptions && (repetitions <= 1))
             {
                 Logger.Warn("RepeatPaths repetitions:{0} - abort", repetitions);
@@ -501,7 +501,7 @@ namespace GrblPlotter
                                 break;
                             default: break;
                         }
-                        repetitions = ToolList.GetToolRepetition(toolNr, MyControl.SelectedDevice);
+                        repetitions = ToolList.GetToolRepetition(toolNr, DeviceProfile.SelectedDevice);
                         toolRepetition.Add(colorStr, repetitions);
                         Logger.Trace("RepeatPaths  toolNr:{0}  repetitions:{1}", toolNr, repetitions);
                     }

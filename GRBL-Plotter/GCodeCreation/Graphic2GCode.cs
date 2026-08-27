@@ -234,7 +234,7 @@ namespace GrblPlotter
         internal static bool CreateGCode(List<Graphic.GroupObject> completeGraphic, List<string> headerInfo, List<string> headerMessage, Graphic.GraphicInformationClass graphicInfo, bool useTiles)
         {
             if (graphicInfo == null) return false;
-            bool useToolList = MyControl.UseSpecificDevice();
+            bool useToolList = DeviceProfile.UseSpecificDevice();
 
             overWriteId = graphicInfo.ReProcess;    // keep IDs from previous conversion
                                                     //    useIndividualZ = graphicInfo.OptionZFromWidth;
@@ -305,7 +305,7 @@ namespace GrblPlotter
                 {
                     if (logEnable) Logger.Trace(" ProcessPathObject id:{0} ", pathObject.Info.Id);
 
-                    if (useToolTable && MyControl.UseSpecificDevice())                                                   // 2021-08-26 #217
+                    if (useToolTable && DeviceProfile.UseSpecificDevice())                                                   // 2021-08-26 #217
                     {
                         int toolToUse = groupObject.ToolNr;
                         if (ImportSettings.Current.importGCToolDefNrUse)
@@ -385,7 +385,7 @@ namespace GrblPlotter
             string toolName;
             string toolColor;
             double toolWidth;
-            bool useToolList = MyControl.UseSpecificDevice();
+            bool useToolList = DeviceProfile.UseSpecificDevice();
             if ((completeGraphic == null) || (completeGraphic.Count == 0))
             {
                 Gcode.JobStart(finalGcodeString, "StartJob");
@@ -431,7 +431,7 @@ namespace GrblPlotter
 
             //    Logger.Trace("toolToUse:{0}  toolName:{1}  toolColor:{2}  toolWidth:{3}", toolToUse, toolName, toolColor, toolWidth);
 
-                if (useToolTable && MyControl.UseSpecificDevice())                                       // 2021-08-26 #217
+                if (useToolTable && DeviceProfile.UseSpecificDevice())                                       // 2021-08-26 #217
                 {
                     pathObject.Info.GroupAttributes[(int)GroupOption.ByColor] = toolColor;
                     pathObject.Info.GroupAttributes[(int)GroupOption.ByWidth] = string.Format("{0:0.000}", toolWidth);  // 2024-01-07 #370
@@ -1203,8 +1203,8 @@ namespace GrblPlotter
             StringBuilder footer = new StringBuilder(Gcode.GetFooter());
             StringBuilder output = new StringBuilder();
 
-            if (MyControl.UseSpecificDevice())
-                header.AppendFormat("( Use case: Device {0} )\r\n", MyControl.GetSelectedDeviceName());
+            if (DeviceProfile.UseSpecificDevice())
+                header.AppendFormat("( Use case: Device {0} )\r\n", DeviceProfile.GetSelectedDeviceName());
             else
                 header.AppendFormat("( Use case: {0} )\r\n", ImportSettings.Current.useCaseLastLoaded);
             header.Append(Gcode.GetHeader(titel, file));

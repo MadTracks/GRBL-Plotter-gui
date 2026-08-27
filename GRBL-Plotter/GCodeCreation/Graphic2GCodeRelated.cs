@@ -610,7 +610,7 @@ namespace GrblPlotter
             ModificationAux.Value1Command = "";
             ModificationAux.Value2Command = "";
 
-            MyControl.OverideGcodeSetup();
+            DeviceProfile.OverideGcodeSetup();
 
             if ((Control.InsertSubroutineEnable && ModificationSegmentation.Enable) || Control.ToolChangeAddCommand || Control.ToolChangePerform ||
                 (ImportSettings.Current.importSVGCircleToDot && (ImportSettings.Current.importCircleToDotScriptCount > 0)))
@@ -843,7 +843,7 @@ namespace GrblPlotter
 
         public static void JobStart(StringBuilder gcodeValue, string cmto)
         {
-            if (MyControl.UseSpecificDevice())
+            if (DeviceProfile.UseSpecificDevice())
             { JobStartDevice(gcodeValue, cmto); return; }
 
             bool penup = false;
@@ -907,7 +907,7 @@ namespace GrblPlotter
         }
         public static void JobEnd(StringBuilder gcodeValue, string cmt)
         {
-            if (MyControl.UseSpecificDevice())
+            if (DeviceProfile.UseSpecificDevice())
             { JobEndDevice(gcodeValue, cmt); return; }
 
             if (gcodeValue != null)
@@ -926,7 +926,7 @@ namespace GrblPlotter
 
         public static void PenDown(StringBuilder gcodeValue, string cmto)
         {
-            if (MyControl.UseSpecificDevice())
+            if (DeviceProfile.UseSpecificDevice())
             { PenDownDevice(gcodeValue, cmto); return; }
             if (LoggerTraceImport) Logger.Trace("    PenDown gcodeZDown:{0} lastz:{1}", OptionZAxis.Down, lastz);
 
@@ -1025,7 +1025,7 @@ namespace GrblPlotter
 
         public static void PenUp(StringBuilder gcodeValue, string cmto)
         {
-            if (MyControl.UseSpecificDevice())
+            if (DeviceProfile.UseSpecificDevice())
             { PenUpDevice(gcodeValue, cmto); return; }
 
             if (gcodeValue == null)
@@ -1524,13 +1524,13 @@ namespace GrblPlotter
             if (string.IsNullOrEmpty(cmt)) cmt = "";
             if (gcodeValue == null) return;
 
-            if (!MyControl.UseSpecificDevice() && ImportSettings.Current.importGCToolListUse && ImportSettings.Current.importGCToolDefNrUse)
+            if (!DeviceProfile.UseSpecificDevice() && ImportSettings.Current.importGCToolListUse && ImportSettings.Current.importGCToolDefNrUse)
                 toolnr = (int)ImportSettings.Current.importGCToolDefNr;
 
             string toolCmd;
             if (Control.ToolChangeAddCommand)                // otherweise no command needed
             {
-                if (!MyControl.UseSpecificDevice() && OptionZAxis.Enable && !PreventSpindle)
+                if (!DeviceProfile.UseSpecificDevice() && OptionZAxis.Enable && !PreventSpindle)
                 { Gcode.SpindleOff(gcodeValue, "Stop spindle - Option Z-Axis"); }
 
                 toolCmd = string.Format("T{0:D2} M{1} (Tool:{2} {3})", toolnr, FrmtCode(6), toolnr, cmt);
@@ -1548,12 +1548,12 @@ namespace GrblPlotter
 
                 remainingC = (float)ImportSettings.Current.importGCLineSegmentLength;	// start with full segment length
 
-                if (!MyControl.UseSpecificDevice() && OptionZAxis.Enable && !Spindle.ToggleEnable && !PreventSpindle)
+                if (!DeviceProfile.UseSpecificDevice() && OptionZAxis.Enable && !Spindle.ToggleEnable && !PreventSpindle)
                 { Gcode.SpindleOn(gcodeValue, "Start spindle - Option Z-Axis"); Tracker.gcodeLines++; }
             }
 
             // add gcode from tool table
-            if (ImportSettings.Current.importGCToolListUse || MyControl.UseSpecificDevice())
+            if (ImportSettings.Current.importGCToolListUse || DeviceProfile.UseSpecificDevice())
             {
                 ToolProperty toolProperty = ToolList.GetToolProperties(toolnr);
                 DeviceToolProperties dtp = toolProperty.Laser;

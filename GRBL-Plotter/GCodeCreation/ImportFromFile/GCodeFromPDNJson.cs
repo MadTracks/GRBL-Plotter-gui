@@ -37,7 +37,7 @@
  * 2024-08-20 option to find white background
  * 2024-09-20 add paste from clipboard
  * 2024-10-08 support PoTrace with different DPIs
- * 2026-03-20 get penWidth from selected device default - MyControl.GetActualToolDiameter()
+ * 2026-03-20 get penWidth from selected device default - DeviceProfile.GetActualToolDiameter()
 */
 
 using AForge.Imaging.Filters;
@@ -222,8 +222,8 @@ namespace GrblPlotter
                 }
             }
 
-            penWidth = MyControl.GetActualToolDiameter().ToString();
-            Logger.Info("▼▼▼▼  ConvertBitmaps Start {0}  Pen width {1:0.000}  from {2}", filePath, penWidth, MyControl.GetSelectedDeviceName());
+            penWidth = DeviceProfile.GetActualToolDiameter().ToString();
+            Logger.Info("▼▼▼▼  ConvertBitmaps Start {0}  Pen width {1:0.000}  from {2}", filePath, penWidth, DeviceProfile.GetSelectedDeviceName());
             Logger.Trace("►►►► pjsFile width:{0}  height:{1}  layers:{2}", pjsFile.width, pjsFile.height, pjsFile.layers.Count);
 
             ConversionInfo = "";
@@ -339,9 +339,9 @@ namespace GrblPlotter
 
             bool useBWThreshold = !ImportSettings.Current.importVectorizeAutomatic;
             bool pixelArt = (orig.Width <= pixelArtSize) && (orig.Height <= pixelArtSize);
-            penWidth = MyControl.GetActualToolDiameter().ToString();
+            penWidth = DeviceProfile.GetActualToolDiameter().ToString();
             Graphic.SetPenWidth(penWidth);
-            Logger.Info("▼▼▼▼  ConvertBitmap size:{0}x{1}  orig pixelFormat:{2}   Device:{3}   pixelArt:{4} Pen width:{5:0.000} use PoTrace?:{6}", orig.Width, orig.Height, orig.PixelFormat, MyControl.GetSelectedDeviceName(), pixelArt, penWidth, usePoTrace);
+            Logger.Info("▼▼▼▼  ConvertBitmap size:{0}x{1}  orig pixelFormat:{2}   Device:{3}   pixelArt:{4} Pen width:{5:0.000} use PoTrace?:{6}", orig.Width, orig.Height, orig.PixelFormat, DeviceProfile.GetSelectedDeviceName(), pixelArt, penWidth, usePoTrace);
 
             Bitmap image = orig;
 

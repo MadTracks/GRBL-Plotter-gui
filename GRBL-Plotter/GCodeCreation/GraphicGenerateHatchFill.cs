@@ -43,7 +43,7 @@ namespace GrblPlotter
         {
             if (graphicToFill == null) return;
 
-            bool DeviceSpecificOptions = MyControl.UseSpecificDevice();	// device Laser, Plotter or Router
+            bool DeviceSpecificOptions = DeviceProfile.UseSpecificDevice();	// device Laser, Plotter or Router
             if (!DeviceSpecificOptions)
             {
                 if (!ImportSettings.Current.importGraphicHatchFillEnable)
@@ -64,10 +64,10 @@ namespace GrblPlotter
                 InsetDistance = (float)ImportSettings.Current.importGraphicHatchFillInset,
                 DeletePath = ImportSettings.Current.importGraphicHatchFillDeletePath
             };
-            if (DeviceSpecificOptions && !MyControl.ApplyToolList)
+            if (DeviceSpecificOptions && !DeviceProfile.ApplyToolList)
             {
-                Fill = MyControl.GetActualFill();
-                Logger.Trace("►►► HatchFill Get fill from device:{0}  enabled:{1}", MyControl.GetSelectedDeviceName(), Fill.Enable);
+                Fill = DeviceProfile.GetActualFill();
+                Logger.Trace("►►► HatchFill Get fill from device:{0}  enabled:{1}", DeviceProfile.GetSelectedDeviceName(), Fill.Enable);
                 if (!Fill.Enable)
                     return;
             }
@@ -125,11 +125,11 @@ namespace GrblPlotter
                         else
                         {
                             CountProperty((int)GroupOption.ByColor, fillColor);      // now FillToolListElements-color is also penColor -> for grouping
-                            if (!MyControl.ApplyToolList)
+                            if (!DeviceProfile.ApplyToolList)
                                 ToolList.Add(new ToolProperty(fillColor));
                         }
 
-                        if (DeviceSpecificOptions && MyControl.ApplyToolList)	// Device is Laser, Plotter, Router
+                        if (DeviceSpecificOptions && DeviceProfile.ApplyToolList)	// Device is Laser, Plotter, Router
                         {
                             shortenLines = false;
 
@@ -154,11 +154,11 @@ namespace GrblPlotter
 
                             Logger.Trace("...HatchFill GroupOption:'{0}'  Group-Value:'{1}'  fillColor:'{2}'  toolNr:{3}", graphicInformation.GroupOption, itemNow.Info.GroupAttributes[(int)GroupOption.ByColor], fillColor, toolNr);
 
-                            Fill = ToolList.GetToolFill(toolNr, MyControl.SelectedDevice);	// no match?, get new OptionPropHatchFill(); -> Enable=false;
+                            Fill = ToolList.GetToolFill(toolNr, DeviceProfile.SelectedDevice);	// no match?, get new OptionPropHatchFill(); -> Enable=false;
 
                             if (!Fill.Enable)
                             {
-                                Logger.Trace("!!! DeviceSpecificOptions && MyControl.ApplyToolList && !Fill.Enable -> continue");
+                                Logger.Trace("!!! DeviceSpecificOptions && DeviceProfile.ApplyToolList && !Fill.Enable -> continue");
                                 continue;
                             }
                         }

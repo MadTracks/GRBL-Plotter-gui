@@ -265,7 +265,7 @@ namespace GrblPlotter
             /**********************************************************************************
             ** override import defaults if a specific device is selected - userControls.cs
             ***********************************************************************************/
-            MyControl.ChangeGraphicOptionsDeviceSpecific(graphicInformation);
+            DeviceProfile.ChangeGraphicOptionsDeviceSpecific(graphicInformation);
             /**********************************************************************************/
 
             maxObjectCountBeforeReducingXML = (int)ImportSettings.Current.importFigureMaxAmount;
@@ -1124,7 +1124,7 @@ namespace GrblPlotter
             }
 
             /* hatch FillToolListElements */
-            if (!cancelByWorker && (graphicInformation.ApplyHatchFillSVG || graphicInformation.OptionHatchFill || MyControl.UseSpecificDevice()))
+            if (!cancelByWorker && (graphicInformation.ApplyHatchFillSVG || graphicInformation.OptionHatchFill || DeviceProfile.UseSpecificDevice()))
             {
                 backgroundWorker?.ReportProgress(0, new MyUserState { Value = (actOpt++ * 100 / maxOpt), Content = "Generate hatch fill..." });
                 HatchFill(completeGraphic);

@@ -103,6 +103,16 @@ namespace GrblPlotter.Tests
             // testler yine eskisiyle aynı başlangıç durumundan başlıyor.
             ToolList.Reset();
 
+            // Cihaz modeli Core'a taşındığında ChangeGraphicOptionsDeviceSpecific
+            // içindeki "if (!ProcessAutomationRunning) LoadProperties.Off();" bir
+            // kancaya dönüştü. Uygulamadakiyle aynı şekilde bağlanmazsa testler o
+            // çağrıyı kaybeder ve davranış sessizce değişir.
+            DeviceProfile.BeforeApplyDeviceOptions = () =>
+            {
+                if (!MyControl.ProcessAutomationRunning)
+                    LoadProperties.Off();
+            };
+
             InstallDeviceProfiles(distinct: false);
         }
 
