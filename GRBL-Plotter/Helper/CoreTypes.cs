@@ -5,7 +5,7 @@
  *  args hepsi ayni dosyada). Ikisinin de GUI'ye hicbir bagi yok ve motor
  *  bunlara 69 yerde basvuruyor, yani Core tarafina aitler.
  *
- *  Ayni dosyadaki XyzPoint TASINMADI: Properties.Settings okuyor (ctrl4thName)
+ *  Not: XyzPoint sonradan GCodeCreation\GcodeGeometry.cs'e tasindi.
  *  ve motor onu zaten kullanmiyor.
  */
 

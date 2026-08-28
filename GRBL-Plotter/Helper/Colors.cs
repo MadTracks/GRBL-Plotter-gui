@@ -1,4 +1,4 @@
-/*  GRBL-Plotter. Another GCode sender for GRBL.
+﻿/*  GRBL-Plotter. Another GCode sender for GRBL.
     This FileName is part of the GRBL-Plotter application.
    
     Copyright (C) 2015-2026 Sven Hasemann contact: svenhb@web.de
@@ -28,7 +28,6 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
-using System.Windows.Forms;
 
 namespace GrblPlotter.Helper
 {
@@ -239,7 +238,7 @@ namespace GrblPlotter.Helper
         internal static bool LoadColorPalette(string file = "")
         {
             if (file == "")
-                file = Datapath.ColorPalette + "\\" + Properties.Settings.Default.colorPaletteLastLoaded;// ToolTable.DefaultFileName;
+                file = ImportHost.ColorPaletteFolder() + "\\" + ImportSettings.Current.colorPaletteLastLoaded;// ToolTable.DefaultFileName;
 
             bool loadOk = false;
             string[] readText = { "000000,Black", "FF0000,Red", "00FF00,Green", "0000FF,Blue" };
@@ -257,7 +256,7 @@ namespace GrblPlotter.Helper
                     // https://stackoverflow.com/questions/9759697/reading-a-file-used-by-another-process
                     EventCollector.StoreException("LoadToolList IOException: " + file + " " + err.Message + " - ");
                     Logger.Error(err, "LoadColorPalette IOException:{0}", file);
-                    MessageBox.Show("Could not read " + file + "\r\n" + err.Message, "Error");
+                    ImportNotifier.Show("Could not read " + file + "\r\n" + err.Message, "Error");
                 }
                 catch
                 {//(Exception err) { 
@@ -275,7 +274,7 @@ namespace GrblPlotter.Helper
                     {
                         string[] part=line.Split(':');
                         if (double.TryParse(part[1], out double d)) 
-                        { Properties.Settings.Default.DevicePlotterToolDiameter=(decimal)d; }
+                        { ImportSettings.Current.DevicePlotterToolDiameter=(decimal)d; }
                     }
                     continue;
                 }

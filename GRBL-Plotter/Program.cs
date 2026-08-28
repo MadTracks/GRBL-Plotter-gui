@@ -54,6 +54,9 @@ namespace GrblPlotter
             ImportHost.DataFolder      = () => Datapath.Data;
             ImportHost.LogFolder       = () => Datapath.LogFiles;
             ImportHost.ResolvePath     = Datapath.MakeAbsolutePath;
+            ImportHost.ToolsFolder        = () => Datapath.Tools;
+            ImportHost.ColorPaletteFolder = () => Datapath.ColorPalette;
+            ImportHost.PersistSettings     = () => { ImportSettingsProvider.WriteBack(); Properties.Settings.Default.Save(); };
             ImportHost.MachinePositionXY = () => new System.Windows.Point(Grbl.posWork.X, Grbl.posWork.Y);
             ImportHost.MachineHasAxisA   = () => Grbl.axisA;
             ImportHost.ConfigureVisualizerLogging = (en, det, coord) =>

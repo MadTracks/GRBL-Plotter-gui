@@ -141,8 +141,8 @@ namespace GrblPlotter
             figurePenColorNoneCount = 0;
             figurePenColorAnyCount = 0;
 
-            logFlags = (uint)Properties.Settings.Default.importLoggerSettings;
-            logEnable = Properties.Settings.Default.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level4) > 0);
+            logFlags = (uint)ImportSettings.Current.importLoggerSettings;
+            logEnable = ImportSettings.Current.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level4) > 0);
         }
 
 
@@ -406,7 +406,7 @@ namespace GrblPlotter
                 Reverse = false
             };
             tmp.Id = tmp.ToolNr = tmp.CodeSize = tmp.CodeArea = -1;
-            tmp.PenWidth = MyControl.GetActualToolDiameter();
+            tmp.PenWidth = DeviceProfile.GetActualToolDiameter();
             tmp.PathLength = tmp.PathArea = -1;
             tmp.Geometry = tmp.Layer = tmp.Type = tmp.PenColor = tmp.ToolName = tmp.PathId = "";
             tmp.FigureNr = figNr;

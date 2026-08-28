@@ -69,6 +69,19 @@ namespace GrblPlotter
         /// assembly olunca ya Dimensions public yapilmali ya da InternalsVisibleTo gerekir.
         internal static Action<Dimensions> ReportDimension { get; set; } = _ => { };
 
+        /// <summary>
+        /// Motorun anlik goruntude degistirdigi ayarlari uygulama ayarlarina yazip
+        /// kalici kilar. ToolChanger.ReadXML bunu cagiriyor - eskiden dogrudan
+        /// Properties.Settings.Default.Save() diyordu.
+        /// </summary>
+        public static Action PersistSettings { get; set; } = () => { };
+
+        /// <summary>data\tools klasoru - arac listesi ve arac degistirici XML'leri.</summary>
+        public static Func<string> ToolsFolder { get; set; } = () => "";
+
+        /// <summary>data\palettes klasoru - renk paletleri.</summary>
+        public static Func<string> ColorPaletteFolder { get; set; } = () => "";
+
         /// <summary>Goreli dosya yolunu mutlak hale getirir (SVG add-on dosyalari).</summary>
         public static Func<string, string> ResolvePath { get; set; } = path => path;
     }

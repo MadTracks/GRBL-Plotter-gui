@@ -37,6 +37,7 @@ namespace GrblPlotter
             Current = Provider() ?? new ImportSettings();
         }
 
+        public string colorPaletteLastLoaded { get; set; }
         public decimal createTextHersheySmoothCurveFittingError { get; set; }
         public string ctrl4thName { get; set; }
         public bool ctrl4thUse { get; set; }
@@ -46,6 +47,9 @@ namespace GrblPlotter
         public bool ctrlToolChange { get; set; }
         public bool ctrlToolChangeEmpty { get; set; }
         public decimal ctrlToolChangeEmptyNr { get; set; }
+        public string ctrlToolCommandGripperClose { get; set; }
+        public string ctrlToolCommandGripperOpen { get; set; }
+        public decimal ctrlToolScriptDelay { get; set; }
         public string ctrlToolScriptGet { get; set; }
         public string ctrlToolScriptProbe { get; set; }
         public string ctrlToolScriptPut { get; set; }
@@ -335,6 +339,10 @@ namespace GrblPlotter
         public bool multipleLoadLimitNo { get; set; }
         public decimal tabletSizePen { get; set; }
         public string toolTableLastLoaded { get; set; }
+        public decimal toolTableOffsetA { get; set; }
+        public decimal toolTableOffsetX { get; set; }
+        public decimal toolTableOffsetY { get; set; }
+        public decimal toolTableOffsetZ { get; set; }
         public string useCaseLastLoaded { get; set; }
     }
 }

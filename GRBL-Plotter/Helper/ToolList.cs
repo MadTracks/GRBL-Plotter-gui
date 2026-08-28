@@ -151,15 +151,15 @@ namespace GrblPlotter
             {
                 if (index == tool.ToolNr)
                 {
-                    if (!MyControl.ApplyToolList)
+                    if (!DeviceProfile.ApplyToolList)
                         return tool.GroupWidth;
                     else
                     {
-                        if (MyControl.SelectedDevice == DeviceSelection.Laser)
+                        if (DeviceProfile.SelectedDevice == DeviceSelection.Laser)
                             return tool.Laser.Diameter;
-                        else if (MyControl.SelectedDevice == DeviceSelection.Plotter)
+                        else if (DeviceProfile.SelectedDevice == DeviceSelection.Plotter)
                             return tool.Plotter.Diameter;
-                        else if (MyControl.SelectedDevice == DeviceSelection.Router)
+                        else if (DeviceProfile.SelectedDevice == DeviceSelection.Router)
                             return tool.Router.Diameter;
                         else
                             return tool.GroupWidth;
@@ -259,7 +259,7 @@ namespace GrblPlotter
                 return 1;
 
             if (string.IsNullOrEmpty(mycolor))
-                return (int)Properties.Settings.Default.importGCToolDefNr;  // return default tool
+                return (int)ImportSettings.Current.importGCToolDefNr;  // return default tool
             else if (OnlyHexInString(mycolor))
             {
                 if (!mycolor.StartsWith("#"))
@@ -464,7 +464,7 @@ namespace GrblPlotter
         public static int ReadXML(string FileName = "")
         {
             bool isCurrent = false;
-            if (FileName == "") { FileName = Datapath.Tools + "\\" + DefaultFileNameXML; isCurrent = true; }
+            if (FileName == "") { FileName = ImportHost.ToolsFolder() + "\\" + DefaultFileNameXML; isCurrent = true; }
             toolListArray.Clear();
             Logger.Info("ToolList ReadXML {0}", FileName);
             int toolCnt = 0;
@@ -475,8 +475,7 @@ namespace GrblPlotter
                 {
                     XmlReader reader = XmlReader.Create(FileName, settings);
                     int device = 0;
-                    var psd = Properties.Settings.Default;
-                    XyzPoint positionOffset = new XyzPoint((double)psd.toolTableOffsetX, (double)psd.toolTableOffsetY, (double)psd.toolTableOffsetZ, (double)psd.toolTableOffsetA);
+                    XyzPoint positionOffset = new XyzPoint((double)ImportSettings.Current.toolTableOffsetX, (double)ImportSettings.Current.toolTableOffsetY, (double)ImportSettings.Current.toolTableOffsetZ, (double)ImportSettings.Current.toolTableOffsetA);
 
                     while (reader.Read())
                     {
@@ -487,7 +486,7 @@ namespace GrblPlotter
                             case "ToolList":
                                 if (log) Logger.Trace("XMLread ToolList: {0}   {1}    isCurrent:{2}", reader["Device"], reader["Amount"], isCurrent);
                                 if (!isCurrent) // switch to device, from which the settings where saved from
-                                    MyControl.SetSelectedDeviceName(XML.GetString(reader, "Device", ""));
+                                    DeviceProfile.SetSelectedDeviceName(XML.GetString(reader, "Device", ""));
                                 break;
                             case "ToolChange":
                                 if (log) Logger.Trace("XMLread ToolChange: {0}   {1}   {2}   {3}  ", reader["Off-X"], reader["Off-Y"], reader["Off-Z"], reader["Off-A"]);
@@ -587,11 +586,10 @@ namespace GrblPlotter
         }
         public static void WriteXML(string FileName = "")
         {
-            if (FileName == "") { FileName = Datapath.Tools + "\\" + DefaultFileNameXML; }
+            if (FileName == "") { FileName = ImportHost.ToolsFolder() + "\\" + DefaultFileNameXML; }
             if (File.Exists(FileName))
                 File.Delete(FileName);
-            var psd = Properties.Settings.Default;
-            XyzPoint positionOffset = new XyzPoint((double)psd.toolTableOffsetX, (double)psd.toolTableOffsetY, (double)psd.toolTableOffsetZ, (double)psd.toolTableOffsetA);
+            XyzPoint positionOffset = new XyzPoint((double)ImportSettings.Current.toolTableOffsetX, (double)ImportSettings.Current.toolTableOffsetY, (double)ImportSettings.Current.toolTableOffsetZ, (double)ImportSettings.Current.toolTableOffsetA);
 
             Logger.Info("ToolList WriteXML  {0}  Tools:{1}", FileName, toolListArray.Count);
             XmlWriterSettings set = new XmlWriterSettings
@@ -599,7 +597,7 @@ namespace GrblPlotter
             XmlWriter w = XmlWriter.Create(FileName, set);
             w.WriteStartDocument();
             w.WriteStartElement("ToolList");
-            w.WriteAttributeString("Device", MyControl.GetSelectedDeviceName());
+            w.WriteAttributeString("Device", DeviceProfile.GetSelectedDeviceName());
             w.WriteAttributeString("Amount", toolListArray.Count.ToString());
 
             if (toolListArray.Count > 0)
@@ -748,15 +746,15 @@ namespace GrblPlotter
             }
             public static void ControlDefaultsSetList(List<ControlDefaults> list)
             {
-                list.Add(new ControlDefaults(Localization.GetString("optionFillEnable"), "Enable"));              //  min, max, inc
-                list.Add(new ControlDefaults(Localization.GetString("optionFillCross"), "Cross"));              //  min, max, inc
-                list.Add(new ControlDefaults(Localization.GetString("optionFillDistance"), "Distance", new decimal[] { 0.01m, 10m, 0.1m, 2m }));
-                list.Add(new ControlDefaults(Localization.GetString("optionFillGradient"), "Gradient", new decimal[] { 0m, 10m, 0.5m, 1m }));
-                list.Add(new ControlDefaults(Localization.GetString("optionFillAngle"), "Angle", new decimal[] { 0m, 180m, 15m, 1m }));
-                list.Add(new ControlDefaults(Localization.GetString("optionFillAngleIncrementEnable"), "AngleIncrementEnable"));              //  min, max, inc
-                list.Add(new ControlDefaults(Localization.GetString("optionFillAngleIncrement"), "AngleIncrement", new decimal[] { 0m, 90m, 5m, 1m }));
-                list.Add(new ControlDefaults(Localization.GetString("optionFillInsetDistance"), "InsetDistance", new decimal[] { 0.0m, 10m, 0.1m, 2m }));
-                list.Add(new ControlDefaults(Localization.GetString("optionFillDeletePath"), "DeletePath"));              //  min, max, inc
+                list.Add(new ControlDefaults(ImportHost.Localize("optionFillEnable"), "Enable"));              //  min, max, inc
+                list.Add(new ControlDefaults(ImportHost.Localize("optionFillCross"), "Cross"));              //  min, max, inc
+                list.Add(new ControlDefaults(ImportHost.Localize("optionFillDistance"), "Distance", new decimal[] { 0.01m, 10m, 0.1m, 2m }));
+                list.Add(new ControlDefaults(ImportHost.Localize("optionFillGradient"), "Gradient", new decimal[] { 0m, 10m, 0.5m, 1m }));
+                list.Add(new ControlDefaults(ImportHost.Localize("optionFillAngle"), "Angle", new decimal[] { 0m, 180m, 15m, 1m }));
+                list.Add(new ControlDefaults(ImportHost.Localize("optionFillAngleIncrementEnable"), "AngleIncrementEnable"));              //  min, max, inc
+                list.Add(new ControlDefaults(ImportHost.Localize("optionFillAngleIncrement"), "AngleIncrement", new decimal[] { 0m, 90m, 5m, 1m }));
+                list.Add(new ControlDefaults(ImportHost.Localize("optionFillInsetDistance"), "InsetDistance", new decimal[] { 0.0m, 10m, 0.1m, 2m }));
+                list.Add(new ControlDefaults(ImportHost.Localize("optionFillDeletePath"), "DeletePath"));              //  min, max, inc
             }
             public void WriteXML(ref XmlWriter w)
             {

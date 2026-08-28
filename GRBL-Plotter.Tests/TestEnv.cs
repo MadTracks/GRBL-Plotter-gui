@@ -81,6 +81,9 @@ namespace GrblPlotter.Tests
             ImportHost.DataFolder = () => Datapath.Data;
             ImportHost.LogFolder = () => Datapath.LogFiles;
             ImportHost.ResolvePath = Datapath.MakeAbsolutePath;
+            ImportHost.ToolsFolder = () => Datapath.Tools;
+            ImportHost.ColorPaletteFolder = () => Datapath.ColorPalette;
+            ImportHost.PersistSettings = () => ImportSettingsProvider.WriteBack();
 
             CultureInfo ci = CultureInfo.GetCultureInfo(culture);
             Thread.CurrentThread.CurrentCulture = ci;

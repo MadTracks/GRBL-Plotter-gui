@@ -316,7 +316,7 @@ namespace GrblPlotter
 
             toolTableArray.Add(new ToolProp(-2, Color.White, "No White"));  // add exception color
 
-            string file = Datapath.Tools + "\\" + DefaultFileName;
+            string file = ImportHost.ToolsFolder() + "\\" + DefaultFileName;
             Logger.Info("🛠🛠 Init tool table{0}: {1}", cmt, DefaultFileName);
             return ReadCSV(file);
         }
@@ -379,7 +379,7 @@ namespace GrblPlotter
                 toolTableArray.Add(new ToolProp(1, Color.Black, "Default 1"));  // add default colors
                 toolTableIndex = toolTableArray.Count - 1;
                 Logger.Error("Tool table not found or empty, use defaults. Count:{0}", toolTableArray.Count);
-                Properties.Settings.Default.importGCToolDefNr = 1;
+                ImportSettings.Current.importGCToolDefNr = 1;
             }
             return toolTableArray.Count;
         }
@@ -442,7 +442,7 @@ namespace GrblPlotter
         public static int GetToolNRByToolColor(String mycolor, int mode)
         {
             if (string.IsNullOrEmpty(mycolor))
-                return (int)Properties.Settings.Default.importGCToolDefNr;  // return default tool
+                return (int)ImportSettings.Current.importGCToolDefNr;  // return default tool
             else if (OnlyHexInString(mycolor))
             {
                 if (!mycolor.StartsWith("#"))

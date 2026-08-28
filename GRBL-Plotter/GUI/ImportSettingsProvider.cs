@@ -30,6 +30,11 @@ namespace GrblPlotter
             var c = ImportSettings.Current;
             s.importGraphicTileX = c.importGraphicTileX;
             s.importGraphicTileY = c.importGraphicTileY;
+            s.ctrlToolScriptDelay = c.ctrlToolScriptDelay;
+            s.toolTableOffsetX = c.toolTableOffsetX;
+            s.toolTableOffsetY = c.toolTableOffsetY;
+            s.toolTableOffsetZ = c.toolTableOffsetZ;
+            s.toolTableOffsetA = c.toolTableOffsetA;
         }
 
         private static ImportSettings Snapshot()
@@ -37,6 +42,7 @@ namespace GrblPlotter
             var s = Properties.Settings.Default;
             return new ImportSettings
             {
+                colorPaletteLastLoaded = s.colorPaletteLastLoaded,
                 createTextHersheySmoothCurveFittingError = s.createTextHersheySmoothCurveFittingError,
                 ctrl4thName = s.ctrl4thName,
                 ctrl4thUse = s.ctrl4thUse,
@@ -46,6 +52,9 @@ namespace GrblPlotter
                 ctrlToolChange = s.ctrlToolChange,
                 ctrlToolChangeEmpty = s.ctrlToolChangeEmpty,
                 ctrlToolChangeEmptyNr = s.ctrlToolChangeEmptyNr,
+                ctrlToolCommandGripperClose = s.ctrlToolCommandGripperClose,
+                ctrlToolCommandGripperOpen = s.ctrlToolCommandGripperOpen,
+                ctrlToolScriptDelay = s.ctrlToolScriptDelay,
                 ctrlToolScriptGet = s.ctrlToolScriptGet,
                 ctrlToolScriptProbe = s.ctrlToolScriptProbe,
                 ctrlToolScriptPut = s.ctrlToolScriptPut,
@@ -335,6 +344,10 @@ namespace GrblPlotter
                 multipleLoadLimitNo = s.multipleLoadLimitNo,
                 tabletSizePen = s.tabletSizePen,
                 toolTableLastLoaded = s.toolTableLastLoaded,
+                toolTableOffsetA = s.toolTableOffsetA,
+                toolTableOffsetX = s.toolTableOffsetX,
+                toolTableOffsetY = s.toolTableOffsetY,
+                toolTableOffsetZ = s.toolTableOffsetZ,
                 useCaseLastLoaded = s.useCaseLastLoaded
             };
         }

@@ -21,21 +21,20 @@
 */
 /*
 ToolChanger settings are tool positions, global tool position offset, tool exchange scripts
-var psd = Properties.Settings.Default;
 
 tool positions, saved to toolList.Position
 
 global tool position offset, saved to
-    psd.toolTableOffsetX = (decimal)positionOffset.X;
-    psd.toolTableOffsetY = (decimal)positionOffset.Y;
-    psd.toolTableOffsetZ = (decimal)positionOffset.Z;
-    psd.toolTableOffsetA = (decimal)positionOffset.A;
+    ImportSettings.Current.toolTableOffsetX = (decimal)positionOffset.X;
+    ImportSettings.Current.toolTableOffsetY = (decimal)positionOffset.Y;
+    ImportSettings.Current.toolTableOffsetZ = (decimal)positionOffset.Z;
+    ImportSettings.Current.toolTableOffsetA = (decimal)positionOffset.A;
 
 tool exchange scripts, saved to
-    psd.ctrlToolScriptPut
-    psd.ctrlToolScriptSeöect
-    psd.ctrlToolScriptGet
-    psd.ctrlToolScriptProbe
+    ImportSettings.Current.ctrlToolScriptPut
+    Properties.Settings.Default.ctrlToolScriptSeöect
+    ImportSettings.Current.ctrlToolScriptGet
+    ImportSettings.Current.ctrlToolScriptProbe
 
  */
 
@@ -128,7 +127,7 @@ namespace GrblPlotter
         public static int ReadXML(string FileName = "")
         {
             bool isCurrent = false;
-            if (FileName == "") { FileName = Datapath.Tools + "\\"+ defaultFileName; isCurrent = true; }
+            if (FileName == "") { FileName = ImportHost.ToolsFolder() + "\\"+ defaultFileName; isCurrent = true; }
             toolPositionArray.Clear();
             Logger.Info("ToolChanger ReadXML {0}", FileName);
             int toolCnt = 0;
@@ -139,8 +138,7 @@ namespace GrblPlotter
                 {
                     XmlReader reader = XmlReader.Create(FileName, settings);
                     int device = 0;
-                    var psd = Properties.Settings.Default;
-                    XyzPoint positionOffset = new XyzPoint((double)psd.toolTableOffsetX, (double)psd.toolTableOffsetY, (double)psd.toolTableOffsetZ, (double)psd.toolTableOffsetA);
+                    XyzPoint positionOffset = new XyzPoint((double)ImportSettings.Current.toolTableOffsetX, (double)ImportSettings.Current.toolTableOffsetY, (double)ImportSettings.Current.toolTableOffsetZ, (double)ImportSettings.Current.toolTableOffsetA);
 
                     while (reader.Read())
                     {
@@ -150,16 +148,16 @@ namespace GrblPlotter
                         {
                             case "ToolChanger":
                                 if (log) Logger.Trace("ReadXML ToolChanger: {0}   {1}   {2}   {3}  ", reader["Off-X"], reader["Off-Y"], reader["Off-Z"], reader["Off-A"]);
-                                psd.ctrlToolScriptDelay = XML.GetInt(reader, "ScriptDelay", 1);
+                                ImportSettings.Current.ctrlToolScriptDelay = XML.GetInt(reader, "ScriptDelay", 1);
                                 positionOffset.X = XML.GetFloat(reader, "Off-X", 0.1f);
                                 positionOffset.Y = XML.GetFloat(reader, "Off-Y", 0.2f);
                                 positionOffset.Z = XML.GetFloat(reader, "Off-Z", 0.3f);
                                 positionOffset.A = XML.GetFloat(reader, "Off-A", 0.4f);
-                                psd.toolTableOffsetX = (decimal)positionOffset.X;
-                                psd.toolTableOffsetY = (decimal)positionOffset.Y;
-                                psd.toolTableOffsetZ = (decimal)positionOffset.Z;
-                                psd.toolTableOffsetA = (decimal)positionOffset.A;
-                                psd.Save();
+                                ImportSettings.Current.toolTableOffsetX = (decimal)positionOffset.X;
+                                ImportSettings.Current.toolTableOffsetY = (decimal)positionOffset.Y;
+                                ImportSettings.Current.toolTableOffsetZ = (decimal)positionOffset.Z;
+                                ImportSettings.Current.toolTableOffsetA = (decimal)positionOffset.A;
+                                ImportHost.PersistSettings();
                                 break;
                             case "Description":
                                 if (reader.NodeType == XmlNodeType.Element)
@@ -171,28 +169,28 @@ namespace GrblPlotter
 
                             case "ToolChangeCmdGripperOpen":
                                 if ((reader["ToolChangeCmdGripperOpen"] != null) && (reader["ToolChangeCmdGripperOpen"].Length > 0))
-                                    psd.ctrlToolCommandGripperOpen = reader["ToolChangeCmdGripperOpen"];
+                                    ImportSettings.Current.ctrlToolCommandGripperOpen = reader["ToolChangeCmdGripperOpen"];
                                 break;
                             case "ToolChangeCmdGripperClose":
                                 if ((reader["ToolChangeCmdGripperClose"] != null) && (reader["ToolChangeCmdGripperClose"].Length > 0))
-                                    psd.ctrlToolCommandGripperClose = reader["ToolChangeCmdGripperClose"];
+                                    ImportSettings.Current.ctrlToolCommandGripperClose = reader["ToolChangeCmdGripperClose"];
                                 break;
 
                             case "ToolChangeScriptPut":
                                 if ((reader["ToolChangeScriptPut"] != null) && (reader["ToolChangeScriptPut"].Length > 0))
-                                    psd.ctrlToolScriptPut = reader["ToolChangeScriptPut"];
+                                    ImportSettings.Current.ctrlToolScriptPut = reader["ToolChangeScriptPut"];
                                 break;
                             case "ToolChangeScriptSelect":
                                 if ((reader["ToolChangeScriptSelect"] != null) && (reader["ToolChangeScriptSelect"].Length > 0))
-                                    psd.ctrlToolScriptSelect = reader["ToolChangeScriptSelect"];
+                                    ImportSettings.Current.ctrlToolScriptSelect = reader["ToolChangeScriptSelect"];
                                 break;
                             case "ToolChangeScriptGet":
                                 if ((reader["ToolChangeScriptGet"] != null) && (reader["ToolChangeScriptGet"].Length > 0))
-                                    psd.ctrlToolScriptGet = reader["ToolChangeScriptGet"];
+                                    ImportSettings.Current.ctrlToolScriptGet = reader["ToolChangeScriptGet"];
                                 break;
                             case "ToolChangeScriptProbe":
                                 if ((reader["ToolChangeScriptProbe"] != null) && (reader["ToolChangeScriptProbe"].Length > 0))
-                                    psd.ctrlToolScriptProbe = reader["ToolChangeScriptProbe"];
+                                    ImportSettings.Current.ctrlToolScriptProbe = reader["ToolChangeScriptProbe"];
                                 break;
 
                             case "Tool":
@@ -233,11 +231,10 @@ namespace GrblPlotter
 
         public static void WriteXML(string FileName = "")
         {
-            if (FileName == "") { FileName = Datapath.Tools + "\\"+ defaultFileName; }
+            if (FileName == "") { FileName = ImportHost.ToolsFolder() + "\\"+ defaultFileName; }
             if (File.Exists(FileName))
                 File.Delete(FileName);
-            var psd = Properties.Settings.Default;
-            XyzPoint positionOffset = new XyzPoint((double)psd.toolTableOffsetX, (double)psd.toolTableOffsetY, (double)psd.toolTableOffsetZ, (double)psd.toolTableOffsetA);
+            XyzPoint positionOffset = new XyzPoint((double)ImportSettings.Current.toolTableOffsetX, (double)ImportSettings.Current.toolTableOffsetY, (double)ImportSettings.Current.toolTableOffsetZ, (double)ImportSettings.Current.toolTableOffsetA);
 
             Logger.Info("ToolChanger WriteXML  {0}  Tools:{1}", FileName, toolPositionArray.Count);
             XmlWriterSettings set = new XmlWriterSettings
@@ -245,11 +242,11 @@ namespace GrblPlotter
             XmlWriter w = XmlWriter.Create(FileName, set);
             w.WriteStartDocument();
             w.WriteStartElement("ToolPositions");
-            w.WriteAttributeString("Device", MyControl.GetSelectedDeviceName());
+            w.WriteAttributeString("Device", DeviceProfile.GetSelectedDeviceName());
             w.WriteAttributeString("Amount", toolPositionArray.Count.ToString());
 
             w.WriteStartElement("ToolChange");
-            w.WriteAttributeString("ScriptDelay", psd.ctrlToolScriptDelay.ToString().Replace(',', '.'));
+            w.WriteAttributeString("ScriptDelay", ImportSettings.Current.ctrlToolScriptDelay.ToString().Replace(',', '.'));
             w.WriteAttributeString("Off-X", positionOffset.X.ToString().Replace(',', '.'));
             w.WriteAttributeString("Off-Y", positionOffset.Y.ToString().Replace(',', '.'));
             w.WriteAttributeString("Off-Z", positionOffset.Z.ToString().Replace(',', '.'));
@@ -260,23 +257,23 @@ namespace GrblPlotter
             w.WriteEndElement();
 
             w.WriteStartElement("ToolChangeCmdGripperOpen");
-            w.WriteString(psd.ctrlToolCommandGripperOpen);
+            w.WriteString(ImportSettings.Current.ctrlToolCommandGripperOpen);
             w.WriteEndElement();
             w.WriteStartElement("ToolChangeCmdGripperClose");
-            w.WriteString(psd.ctrlToolCommandGripperClose);
+            w.WriteString(ImportSettings.Current.ctrlToolCommandGripperClose);
             w.WriteEndElement();
 
             w.WriteStartElement("ToolChangeScriptPut");
-            w.WriteString(psd.ctrlToolScriptPut);
+            w.WriteString(ImportSettings.Current.ctrlToolScriptPut);
             w.WriteEndElement();
             w.WriteStartElement("ToolChangeScriptSelect");
-            w.WriteString(psd.ctrlToolScriptSelect);
+            w.WriteString(ImportSettings.Current.ctrlToolScriptSelect);
             w.WriteEndElement();
             w.WriteStartElement("ToolChangeScriptGet");
-            w.WriteString(psd.ctrlToolScriptGet);
+            w.WriteString(ImportSettings.Current.ctrlToolScriptGet);
             w.WriteEndElement();
             w.WriteStartElement("ToolChangeScriptProbe");
-            w.WriteString(psd.ctrlToolScriptProbe);
+            w.WriteString(ImportSettings.Current.ctrlToolScriptProbe);
             w.WriteEndElement();
 
             w.WriteEndElement();		// "ToolChange"
