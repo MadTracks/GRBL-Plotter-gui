@@ -254,17 +254,17 @@ namespace GrblPlotter
 
             if (isStatusReport)	// generate logger output
             {
-                if (logReceiveStatus) Logger.Trace("s{0} RX '{1}'", connection.PortNumber, connection.RxString);
+                if (connection.LogReceiveStatus) Logger.Trace("s{0} RX '{1}'", connection.PortNumber, connection.RxString);
                 if (!resetProcessed)
                 { Logger.Info("RESET_grbl {0}: s{1} RX '{2}'", connection.CountStateReset, connection.PortNumber, connection.RxString); }
             }
             else
             {
                 if (isOk)   // sendBuffer.GetConfirmedLine = index = sinnlos wg. FeedbackMessage
-                { }//if (logReceive) Logger.Trace("Ser:{0} RX '{1}'  sent:'{2}'  line:{3}   BufferFree:{4}", connection.PortNumber, connection.RxString, sendBuffer.GetConfirmedLine(), streamingBuffer.GetConfirmedLineNr(), grblBufferFree); }
+                { }//if (connection.LogReceive) Logger.Trace("Ser:{0} RX '{1}'  sent:'{2}'  line:{3}   BufferFree:{4}", connection.PortNumber, connection.RxString, sendBuffer.GetConfirmedLine(), streamingBuffer.GetConfirmedLineNr(), grblBufferFree); }
                 else
                 {
-                    if (logReceive) Logger.Trace("s{0} RX '{1}'", connection.PortNumber, connection.RxString);
+                    if (connection.LogReceive) Logger.Trace("s{0} RX '{1}'", connection.PortNumber, connection.RxString);
                     isMarlinEcho = connection.RxString.StartsWith("echo:") || connection.RxString.StartsWith("start") || connection.RxString.StartsWith("Marlin");
                 }
             }
@@ -359,13 +359,13 @@ namespace GrblPlotter
                 if (!grblCharacterCounting)
                     grblBufferFree = Grbl.RX_BUFFER_SIZE;
 
-                if (logReceive || connection.ShowStatusReport1 || connection.ShowStatusReport) Logger.Trace("s{0} RX:{1,-20} length:{2,2}  BufferFree:{3,3}  Index:{4,3}  max:{5,3}  lineNr:{6}", connection.PortNumber, "'" + sendBuffer.GetConfirmedLine() + "'", receivedByteCount, grblBufferFree, sendBuffer.IndexConfirmed, sendBuffer.Count, (sendBuffer.GetConfirmedLineNr() + 1));
+                if (connection.LogReceive || connection.ShowStatusReport1 || connection.ShowStatusReport) Logger.Trace("s{0} RX:{1,-20} length:{2,2}  BufferFree:{3,3}  Index:{4,3}  max:{5,3}  lineNr:{6}", connection.PortNumber, "'" + sendBuffer.GetConfirmedLine() + "'", receivedByteCount, grblBufferFree, sendBuffer.IndexConfirmed, sendBuffer.Count, (sendBuffer.GetConfirmedLineNr() + 1));
                 sendBuffer.LineWasReceived();           // confirmed++
 
                 if (grblBufferFree >= Grbl.RX_BUFFER_SIZE)
                 {
                     waitForOk = false;  // matching ok was received
-                                        //                    if (logReceive) Logger.Trace("waitForOk = false", grblBufferFree);
+                                        //                    if (connection.LogReceive) Logger.Trace("waitForOk = false", grblBufferFree);
                 }
 
                 if (grblBufferFree > Grbl.RX_BUFFER_SIZE)
@@ -395,7 +395,7 @@ namespace GrblPlotter
 
             if (!waitForOk)
             {
-                if (logReceive) Logger.Trace("in RX start processSend");
+                if (connection.LogReceive) Logger.Trace("in RX start processSend");
                 if (isStreaming && !isStreamingRequestPause && !isStreamingPause)
                 {
                     // Akis sirasinda arayuze denetim birakiliyor - bkz. GrblConnection.YieldToHost.
@@ -676,7 +676,7 @@ namespace GrblPlotter
             string tmp = "Rst " + GrblVers + " A" + axisCount.ToString();
             EventCollector.SetStreaming(tmp);       // RstGrbl 1.1f ['$' for help] COM9
 
-            if (logStreamData) connection.Log("* Logging enabled");
+            if (connection.LogStreamData) connection.Log("* Logging enabled");
             connection.Log("* Read grbl settings, hide response from '$$', '$#'");
 
             if (Grbl.isVersion_0)
@@ -791,12 +791,12 @@ namespace GrblPlotter
             }
             else if (dataField[0].IndexOf("echo") >= 0)
             {
-                if (logStreamData)
+                if (connection.LogStreamData)
                 {
                     string echo = dataField[1];
                     if (dataField.Length <= 1)
                     { echo = connection.RxString; }
-                    System.IO.File.AppendAllText(Datapath.LogFiles + "\\" + logFileEcho, echo.Trim() + "\r\n");
+                    System.IO.File.AppendAllText(Datapath.LogFiles + "\\" + connection.LogFileEcho, echo.Trim() + "\r\n");
                 }
             }
         }
@@ -1234,7 +1234,7 @@ namespace GrblPlotter
                                         if (!grblCharacterCounting)
                                             grblBufferFree = 0;
                                         sendBuffer.LineWasSent();       // RX in 189
-                                        if (logTransmit || connection.ShowStatusReport1 || connection.ShowStatusReport) Logger.Trace("s{0} TX:{1,-20} length:{2,2}  BufferFree:{3,3}  Index:{4,3}  max:{5,3}  lineNr:{6}", connection.PortNumber, "'" + line + "'", sendLength, grblBufferFree, sendBuffer.IndexSent, sendBuffer.Count, sendBuffer.GetSentLineNr());
+                                        if (connection.LogTransmit || connection.ShowStatusReport1 || connection.ShowStatusReport) Logger.Trace("s{0} TX:{1,-20} length:{2,2}  BufferFree:{3,3}  Index:{4,3}  max:{5,3}  lineNr:{6}", connection.PortNumber, "'" + line + "'", sendLength, grblBufferFree, sendBuffer.IndexSent, sendBuffer.Count, sendBuffer.GetSentLineNr());
                                     }
                                     else
                                         break;  // SerialPortDataSend was not successful
@@ -1259,7 +1259,7 @@ namespace GrblPlotter
                                 if (line.IndexOf(eeprom1[i]) >= 0)          // is eeprom command?
                                 {  // waitForOk = true;
                                    //  countPreventWaitForOkLock = 5;
-                                    if (logTransmit) Logger.Trace("EEPROM1 wait for ok {0}", grblBufferFree);
+                                    if (connection.LogTransmit) Logger.Trace("EEPROM1 wait for ok {0}", grblBufferFree);
                                     //    return;
                                     break;
                                 }
@@ -1269,7 +1269,7 @@ namespace GrblPlotter
                                 if (line.IndexOf(eeprom2[i]) >= 0)          // is eeprom command?
                                 {   //waitForOk = true;
                                     //countPreventWaitForOkLock = 5;
-                                    if (logTransmit) Logger.Trace("EEPROM2 wait for ok {0}", grblBufferFree);
+                                    if (connection.LogTransmit) Logger.Trace("EEPROM2 wait for ok {0}", grblBufferFree);
                                     //  return;
                                     break;
                                 }
@@ -1311,8 +1311,8 @@ namespace GrblPlotter
                     var cmt = line.Substring(start, end - start + 1);
 
                     string txt = cmt.Substring(3, cmt.Length - 4).Trim();
-                    if (log2ndGrbl) Logger.Trace("processSend 2nd '{0}' ", txt);
-                    if (logTransmit || connection.ShowStatusReport1 || connection.ShowStatusReport) Logger.Trace("s{0} TX '{1,-20}'   lineNr:{2}", connection.PortNumber, line, sendBuffer.GetSentLineNr());
+                    if (connection.Log2ndGrbl) Logger.Trace("processSend 2nd '{0}' ", txt);
+                    if (connection.LogTransmit || connection.ShowStatusReport1 || connection.ShowStatusReport) Logger.Trace("s{0} TX '{1,-20}'   lineNr:{2}", connection.PortNumber, line, sendBuffer.GetSentLineNr());
                     connection.Peer2.Send(txt);
                 }
             }
@@ -1328,8 +1328,8 @@ namespace GrblPlotter
                     var cmt = line.Substring(start, end - start + 1);
 
                     string txt = cmt.Substring(3, cmt.Length - 4).Trim();
-                    if (log3rdCOM) Logger.Trace("processSend 3rd '{0}' ", txt);
-                    if (logTransmit || connection.ShowStatusReport1 || connection.ShowStatusReport) Logger.Trace("s{0} TX '{1,-20}'   lineNr:{2}", connection.PortNumber, line, sendBuffer.GetSentLineNr());
+                    if (connection.Log3rdCOM) Logger.Trace("processSend 3rd '{0}' ", txt);
+                    if (connection.LogTransmit || connection.ShowStatusReport1 || connection.ShowStatusReport) Logger.Trace("s{0} TX '{1,-20}'   lineNr:{2}", connection.PortNumber, line, sendBuffer.GetSentLineNr());
                     connection.Peer3.Send(txt);
                 }
             }
@@ -1361,7 +1361,7 @@ namespace GrblPlotter
                     LogError("! Sending line", err);
                 connection.StateChanged();
             }
-            if (logTransmit) Logger.Trace("Ser:{0} TX '{1}'", connection.PortNumber, data);
+            if (connection.LogTransmit) Logger.Trace("Ser:{0} TX '{1}'", connection.PortNumber, data);
         }
         #endregion
 

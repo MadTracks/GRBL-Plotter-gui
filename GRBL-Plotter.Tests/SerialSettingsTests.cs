@@ -79,5 +79,57 @@ namespace GrblPlotter.Tests
             Assert.Equal(200L, Properties.Settings.Default.grblRunTimeFlood);
             Assert.Equal(300L, Properties.Settings.Default.grblRunTimeMist);
         }
+
+        /// <summary>Testin kendi ayar kaynagi - Properties.Settings'e dokunmadan.</summary>
+        private sealed class FakeSettings : SerialSettings
+        {
+            public uint Flags;
+            public bool Enabled;
+            public bool ComLogging;
+
+            public override uint importLoggerSettings => Flags;
+            public override bool guiExtendedLoggingEnabled => Enabled;
+            public override bool guiExtendedLoggingCOMEnabled => ComLogging;
+        }
+
+        /// <summary>
+        /// Loglama anahtarlari iki kosula bagli: ana anahtar (Level4) acik olmali VE
+        /// ilgili bit set olmali. Eskiden bunu ControlSerialForm.UpdateLogging
+        /// hesapliyordu; GrblConnection'a tasindi ve o zamana kadar test edilmiyordu.
+        /// </summary>
+        [Fact]
+        public void RefreshLogging_needs_both_the_master_switch_and_the_matching_bit()
+        {
+            TestEnv.Reset();
+            FakeSettings fake = new FakeSettings
+            {
+                Enabled = true,
+                Flags = (uint)LogEnables.Level4 | (uint)LogEnables.Coordinates,
+            };
+            SerialSettings.Current = fake;
+
+            try
+            {
+                GrblConnection c = new GrblConnection(null);
+                c.RefreshLogging();
+                Assert.True(c.LogReceive);      // Coordinates biti set
+                Assert.False(c.LogTransmit);    // Properties biti degil
+                Assert.False(c.LogStartStop);
+
+                // Ana anahtar kapaninca hepsi kapanmali, bitler set olsa bile.
+                fake.Enabled = false;
+                c.RefreshLogging();
+                Assert.False(c.LogReceive);
+
+                // COM loglamasi ayri bir ayardan geliyor, ana anahtara bagli degil.
+                fake.ComLogging = true;
+                c.RefreshLogging();
+                Assert.True(c.LogStreamData);
+            }
+            finally
+            {
+                TestEnv.Reset();    // gercek saglayiciyi geri kur
+            }
+        }
     }
 }

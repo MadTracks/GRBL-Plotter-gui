@@ -88,6 +88,53 @@ namespace GrblPlotter
         /// <summary>Ust uste alinan alim hatasi sayisi.</summary>
         public int RxErrorCount { get; set; }
 
+        /* Loglama anahtarlari.
+         *
+         * NEDEN ONBELLEK, NEDEN CANLI OKUMA DEGIL: bu bayraklar sicak yolda - her
+         * alinan satirdaki Logger.Trace cagrilarini koruyorlar. SerialSettings
+         * uzerinden canli okumak her satirda bir ayar aramasi demek olurdu. Bugunku
+         * "bir kez hesapla" modeli kasitli; RefreshLogging ayarin degismis olabilecegi
+         * noktalarda cagriliyor (acilis, log temizleme, reset, akis basi).
+         */
+        public bool LogReceiveStatus { get; private set; }
+        public bool LogReceive { get; private set; }
+        public bool LogTransmit { get; private set; }
+        public bool LogStartStop { get; private set; }
+        public bool LogStreamData { get; private set; }
+
+        /// <summary>Loglama anahtarlarini ayarlardan yeniden hesaplar.</summary>
+        public void RefreshLogging()
+        {
+            uint flags = SerialSettings.Current.importLoggerSettings;
+            bool enabled = SerialSettings.Current.guiExtendedLoggingEnabled
+                           && ((flags & (uint)LogEnables.Level4) > 0);
+
+            LogReceiveStatus = enabled && ((flags & (uint)LogEnables.Detailed) > 0);
+            LogReceive = enabled && ((flags & (uint)LogEnables.Coordinates) > 0);
+            LogTransmit = enabled && ((flags & (uint)LogEnables.Properties) > 0);
+            LogStartStop = enabled && ((flags & (uint)LogEnables.Sort) > 0);
+            LogStreamData = SerialSettings.Current.guiExtendedLoggingCOMEnabled;
+        }
+
+        /* Asagidakiler sabit degerler ama const degil ozellik: hem form hem ayristirma
+         * ayni yoldan, connection uzerinden erisiyor. Sabite instance uzerinden
+         * erisilemedigi icin bu sekilde. */
+
+        /// <summary>Gelistirici anahtari - ikinci GRBL'e giden her satiri loglar.</summary>
+        public bool Log2ndGrbl => false;
+
+        /// <summary>Gelistirici anahtari - ucuncu porta giden her satiri loglar.</summary>
+        public bool Log3rdCOM => false;
+
+        /// <summary>Akisa verilen G-code'un dokuldugu dosya.</summary>
+        public string LogFileGCode => "logStreamGCode.nc";
+
+        /// <summary>Porta gonderilen ham verinin dokuldugu dosya.</summary>
+        public string LogFileSentData => "logSendBuffer.nc";
+
+        /// <summary>Denetleyicinin geri yankiladigi verinin dokuldugu dosya.</summary>
+        public string LogFileEcho => "logGrblEcho.nc";
+
         /* Görüntüleme tercihleri: ayrıştırma ne kadar ayrıntı loglayacağına bunlara
          * bakarak karar veriyor. Eskiden doğrudan onay kutuları okunuyordu. */
         public bool ShowStatusReport { get; set; }

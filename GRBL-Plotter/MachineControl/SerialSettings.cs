@@ -50,6 +50,12 @@ namespace GrblPlotter
         public virtual bool grblStreamingProtocol1 => false;
         public virtual bool guiDisableProgramPause => false;
 
+        /* Loglama girdileri - turetilmis bayraklari GrblConnection.RefreshLogging
+         * hesapliyor. */
+        public virtual uint importLoggerSettings => 0;
+        public virtual bool guiExtendedLoggingEnabled => false;
+        public virtual bool guiExtendedLoggingCOMEnabled => false;
+
         /// <summary>
         /// Aksesuar calisma suresine ekler. Eskiden ayristirma ayarlara METINLE
         /// indeksliyordu (Settings.Default["grblRunTimeSpindle"]); hangi sayac oldugu

@@ -134,29 +134,8 @@ namespace GrblPlotter
         private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
         //        private static readonly NLog.Logger LogPos = NLog.LogManager.GetLogger("LogPos");
 
-        private static bool logEnable = false;
-        private static bool logReceiveStatus = false;	// send '?' get '< Idle | MPos:0.000,0.000,0.000 | FS:0,0 | WCO:0.000,0.000,0.000 >'
-        private static bool logReceive = false;			// any other RX data
-        private static bool logTransmit = false;            // TX data
-        private static bool logStartStop = false;
-        private static readonly bool log2ndGrbl = false;
-        private static readonly bool log3rdCOM = false;
-        private static bool logStreamData = false;
 
-        private const string logFileGCode = "logStreamGCode.nc";
-        private const string logFileSentData = "logSendBuffer.nc";
-        private const string logFileEcho = "logGrblEcho.nc";
 
-        private static void UpdateLogging()
-        {	// LogEnable { Level1=1, Level2=2, Level3=4, Level4=8, Detailed=16, Coordinates=32, Properties=64, Sort = 128, GroupAllGraphics = 256, ClipCode = 512, PathModification = 1024 }
-            uint logFlags = (uint)Properties.Settings.Default.importLoggerSettings;
-            logEnable = Properties.Settings.Default.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level4) > 0);
-            logReceiveStatus = logEnable && ((logFlags & (uint)LogEnables.Detailed) > 0);
-            logReceive = logEnable && ((logFlags & (uint)LogEnables.Coordinates) > 0);
-            logTransmit = logEnable && ((logFlags & (uint)LogEnables.Properties) > 0);
-            logStartStop = logEnable && ((logFlags & (uint)LogEnables.Sort) > 0);
-            logStreamData = Properties.Settings.Default.guiExtendedLoggingCOMEnabled;
-        }
 
         public ControlSerialForm(string txt, int nr, ControlSerialForm handle2 = null, SimpleSerialForm handle3 = null)
         {
@@ -180,7 +159,7 @@ namespace GrblPlotter
             connection.StateChanged = UpdateControls;
             connection.MachineStateChanged = RenderMachineState;
             connection.PortNumber = nr;
-            UpdateLogging();
+            connection.RefreshLogging();
             Logger.Info("====== SerialForm {0} {1} START ======", connection.PortNumber, txt);
             formTitle = txt;
             Set2ndSerial(handle2);
@@ -205,7 +184,7 @@ namespace GrblPlotter
             connection.Peer2.Send = txt => handle.RequestSend(txt);
             if (handle != null)
             {
-                if (log2ndGrbl) Logger.Trace("set2ndSerial {0}", handle);
+                if (connection.Log2ndGrbl) Logger.Trace("set2ndSerial {0}", handle);
             }
         }
         public void Set3rdSerial(SimpleSerialForm handle)
@@ -217,7 +196,7 @@ namespace GrblPlotter
             connection.Peer3.Send = txt => handle.SerialPortDataSend(txt);
             if (handle != null)
             {
-                if (log3rdCOM) Logger.Trace("set3rdSerial {0}", handle);
+                if (connection.Log3rdCOM) Logger.Trace("set3rdSerial {0}", handle);
             }
         }
 
@@ -420,7 +399,7 @@ namespace GrblPlotter
             SerialPortOpen = IsConnectedToGrbl();
             if (connection.PortNumber == 1) { Grbl.isConnected = SerialPortOpen; }
 
-            if (logTransmit) Logger.Trace("TimerSerial_Tick SerialPortOpen:{0} IsConnectedToGrbl():{1} serialPortError:{2}", SerialPortOpen, IsConnectedToGrbl(), serialPortError);
+            if (connection.LogTransmit) Logger.Trace("TimerSerial_Tick SerialPortOpen:{0} IsConnectedToGrbl():{1} serialPortError:{2}", SerialPortOpen, IsConnectedToGrbl(), serialPortError);
 
             /* Connection lost ??? */
             if (!SerialPortOpen && SerialPortOpenLast && (connection.State != GrblState.unknown) && (connection.State != GrblState.notConnected))
@@ -1075,7 +1054,7 @@ namespace GrblPlotter
 
         private void SerialPortDataSend(byte[] tmp, int a, int b)
         {
-            if (logTransmit) Logger.Trace("SerialPortDataSend data:{0} IsConnectedToGrbl:{1} Connected:{2} useEthernet:{3}  serOpen:{4}", tmp.ToString(), IsConnectedToGrbl(), Connected, useEthernet, serialPort.IsOpen);
+            if (connection.LogTransmit) Logger.Trace("SerialPortDataSend data:{0} IsConnectedToGrbl:{1} Connected:{2} useEthernet:{3}  serOpen:{4}", tmp.ToString(), IsConnectedToGrbl(), Connected, useEthernet, serialPort.IsOpen);
             if (IsConnectedToGrbl())
             {
                 //   useEthernet = CbEthernetUse.Checked;
@@ -1084,7 +1063,7 @@ namespace GrblPlotter
                     try
                     {
                         serialPort.Write(tmp, a, b);
-                        if (logStreamData) WriteLog(logFileSentData, tmp.ToString(), "1");
+                        if (connection.LogStreamData) WriteLog(connection.LogFileSentData, tmp.ToString(), "1");
                         return;
                     }
                     catch (Exception err)
@@ -1100,7 +1079,7 @@ namespace GrblPlotter
                     {
                         if (Connection.CanWrite)
                             Connection.Write(tmp, a, b);       //tmp[0]);
-                        if (logStreamData) WriteLog(logFileSentData, tmp.ToString(), "2");
+                        if (connection.LogStreamData) WriteLog(connection.LogFileSentData, tmp.ToString(), "2");
                     }
                     catch (System.IO.IOException err)
                     {
@@ -1126,7 +1105,7 @@ namespace GrblPlotter
         }
         private bool SerialPortDataSend(string tmp)
         {
-            if (logTransmit) Logger.Trace("SerialPortDataSend data:{0} IsConnectedToGrbl:{1} Connected:{2} useEthernet:{3}  serOpen:{4}", tmp, IsConnectedToGrbl(), Connected, useEthernet, serialPort.IsOpen);
+            if (connection.LogTransmit) Logger.Trace("SerialPortDataSend data:{0} IsConnectedToGrbl:{1} Connected:{2} useEthernet:{3}  serOpen:{4}", tmp, IsConnectedToGrbl(), Connected, useEthernet, serialPort.IsOpen);
             //   if (IsConnectedToGrbl() && (!string.IsNullOrEmpty(tmp)))
             if (!string.IsNullOrEmpty(tmp))
             {
@@ -1138,7 +1117,7 @@ namespace GrblPlotter
                         try
                         {
                             serialPort.Write(tmp);
-                            if (logStreamData && (tmp != "?")) WriteLog(logFileSentData, tmp, "3");
+                            if (connection.LogStreamData && (tmp != "?")) WriteLog(connection.LogFileSentData, tmp, "3");
                             return true;
                         }
                         catch (System.IO.IOException err)
@@ -1173,7 +1152,7 @@ namespace GrblPlotter
                         byte[] myWriteBuffer = Encoding.ASCII.GetBytes(tmp);
                         if (Connection.CanWrite)
                             Connection.Write(myWriteBuffer, 0, myWriteBuffer.Length); //(tmp);
-                        if (logStreamData && (tmp != "?")) WriteLog(logFileSentData, tmp, "4");
+                        if (connection.LogStreamData && (tmp != "?")) WriteLog(connection.LogFileSentData, tmp, "4");
                         return true;
                     }
                     catch (Exception err)
@@ -1386,7 +1365,7 @@ namespace GrblPlotter
         }
 
         private void BtnClear_Click(object sender, EventArgs e)
-        { UpdateLogging(); rtbLog.Clear(); }
+        { connection.RefreshLogging(); rtbLog.Clear(); }
         private void TbCommand_KeyPress(object sender, KeyPressEventArgs e)
         {
             if (e.KeyChar != (char)13) return;
@@ -1521,9 +1500,9 @@ namespace GrblPlotter
         private void BtnGRBLCommand4_Click(object sender, EventArgs e)      // $X - Kill alarm lock
         { RequestSend("$X"); }
         private void BtnGRBLReset_Click(object sender, EventArgs e)
-        { UpdateLogging(); GrblReset(true); }    // savePos
+        { connection.RefreshLogging(); GrblReset(true); }    // savePos
         private void BtnGRBLHardReset_Click(object sender, EventArgs e)
-        { UpdateLogging(); GrblHardReset(); }
+        { connection.RefreshLogging(); GrblHardReset(); }
 
         #endregion
 

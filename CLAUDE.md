@@ -144,9 +144,9 @@ Hâlâ formda duran altı metodu çağırıyor: `ExternalCOMReady`, `GetTimeStam
 dokunmuyor; son ikisi hâlâ `Properties.Settings`'i doğrudan okuyor ama formda
 oldukları için taşındıklarında çözülecek.
 
-Formda tanımlı alanların 11 protokol geri sayımı `GrblConnection`a taşındı; geriye 23
-kaldı: log bayrakları, `timerSerial`, feed/spindle değiştirme, eksen sayısı ve Marlin
-bayrakları. Neredeyse hepsi form ile ayrıştırma arasında PAYLAŞIK, yani taşınmadan
+Formda tanımlı alanlardan 11 protokol geri sayımı ve 10 loglama anahtarı
+`GrblConnection`a taşındı; geriye 13 kaldı: `timerSerial`, feed/spindle değiştirme,
+eksen sayısı, Marlin bayrakları ve satır sonları. Neredeyse hepsi form ile ayrıştırma arasında PAYLAŞIK, yani taşınmadan
 önce sahibine ayrılmaları gerekiyor - ölçüldü.
 
 `GrblConnection.Peer2` / `Peer3` komşu bağlantıyı üç soruya indirgiyor: açık mısın,
@@ -173,3 +173,10 @@ kancasına alındı; yuvarlama da oraya geçti, çünkü değerin nasıl sakland
 Aksesuar çalışma süreleri (`grblRunTime*`) ayarlara **metinle** indeksleniyordu
 (`Settings.Default["grblRunTimeSpindle"]`). Ad eşlemesi sağlayıcıya taşındı, motor
 tarafında `AccessoryTimer` enum'u kaldı — ayarın adı uygulamanın bilgisi.
+
+Loglama anahtarları (`LogReceive`, `LogTransmit` …) `RefreshLogging()` ile ayarlardan
+hesaplanıp **önbelleğe alınıyor**, canlı okunmuyor: sıcak yolda her alınan satırın
+`Logger.Trace` çağrısını koruyorlar, canlı okuma satır başına bir ayar araması demek
+olurdu. Eskiden `static`'lerdi, artık bağlantı başına — yani bir portta "logu temizle"ye
+basmak diğer portun bayraklarını da tazelemiyor. Fark yalnızca tanılama ayrıntı düzeyinde
+ve statik durum iki portu karıştırdığı için zaten istenmiyordu.
