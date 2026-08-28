@@ -1,4 +1,4 @@
-/*  Golden-file testleri: import motorunun çıktısını dondurur.
+﻿/*  Golden-file testleri: import motorunun çıktısını dondurur.
  *
  *  Kapsam sınırı: MainForm.StartConvert() test edilemiyor (Application.DoEvents,
  *  StatusStripSet, UseCaseDialog gibi UI çağrıları içeriyor). Seam bir kat aşağıda:
@@ -25,18 +25,22 @@ namespace GrblPlotter.Tests
             Assert.Equal(ReadOrCreateGolden(fixture, actual), actual);
         }
 
-        internal static string GoldenPathFor(string fixture)
+        /// <summary>
+        /// Golden dosya yolu. Uzantı parametrik: import golden'ları G-code olduğu için
+        /// .nc, seri protokol golden'ları durum görüntüsü olduğu için .txt kullanıyor.
+        /// </summary>
+        internal static string GoldenPathFor(string fixture, string ext = ".nc")
         {
-            return Path.Combine(TestEnv.GoldenDir, fixture + ".nc");
+            return Path.Combine(TestEnv.GoldenDir, fixture + ext);
         }
 
         /// <summary>
         /// Golden dosyayı okur. Yoksa (ya da GRBLPLOTTER_UPDATE_GOLDEN=1 ise)
         /// üretip testi düşürür - üretilen çıktı gözden geçirilmeden yeşil sayılmasın.
         /// </summary>
-        internal static string ReadOrCreateGolden(string fixture, string actual)
+        internal static string ReadOrCreateGolden(string fixture, string actual, string ext = ".nc")
         {
-            string goldenPath = GoldenPathFor(fixture);
+            string goldenPath = GoldenPathFor(fixture, ext);
 
             if (TestEnv.UpdateGolden || !File.Exists(goldenPath))
             {

@@ -1,0 +1,10 @@
+grblStateNow: unknown
+machineState: A= Bf= FS= Ln= Ov= Pn=
+Grbl.Status : unknown
+posMachine  : 0.000 0.000 0.000 0.000
+posWork     : 0.000 0.000 0.000 0.000
+posWCO      : 0.000 0.000 0.000 0.000
+isConnected : False
+axisABC     : False False False
+bufferSize  : -1
+lastMessage : 
