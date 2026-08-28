@@ -197,7 +197,7 @@ namespace GrblPlotter
                 BtnOpenPortEthernet.Text = Localization.GetString("serialOpen");
             }
             if (iamSerial == 1) { Grbl.isConnected = SerialPortOpen = IsConnectedToGrbl(); }
-            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.unknown, machineState, mParserState, ""));// lastCmd));
+            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.unknown, connection.Machine, mParserState, ""));// lastCmd));
             UpdateControls();
         }
 
@@ -230,7 +230,7 @@ namespace GrblPlotter
             }
             GrblReset(false);           // reset controller, don't savePos, wait for reset response
 
-            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.unknown, machineState, mParserState, ""));// lastCmd));					
+            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.unknown, connection.Machine, mParserState, ""));// lastCmd));					
         }
     }
 }

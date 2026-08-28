@@ -75,7 +75,7 @@
 */
 
 // OnRaiseStreamEvent(new StreamEventArgs((int)lineNr, codeFinish, buffFinish, status));
-// OnRaisePosEvent(new PosEventArgs(posWork, posMachine, grblStateNow, machineState, mParserState, rxString));// lastCmd));
+// OnRaisePosEvent(new PosEventArgs(posWork, posMachine, connection.State, connection.Machine, mParserState, rxString));// lastCmd));
 
 using System;
 using System.Collections.Generic;
@@ -179,6 +179,7 @@ namespace GrblPlotter
 
         public ControlSerialForm(string txt, int nr, ControlSerialForm handle2 = null, SimpleSerialForm handle3 = null)
         {
+            connection = new GrblConnection(AddToLog);
             iamSerial = nr;
             UpdateLogging();
             Logger.Info("====== SerialForm {0} {1} START ======", iamSerial, txt);
@@ -224,7 +225,7 @@ namespace GrblPlotter
             if (!isStreaming || (!useSerial2 && !useSerial3))
                 return true;
             bool c2 = true, c3 = true;
-            if (useSerial2) c2 = !serial2Busy && (_serial_form2.grblStateNow == GrblState.idle);
+            if (useSerial2) c2 = !serial2Busy && (_serial_form2.connection.State == GrblState.idle);
             if (useSerial3) c3 = !serial3Busy && !_serial_form3.Busy;
             return c2 && c3;
         }
@@ -233,7 +234,7 @@ namespace GrblPlotter
         {
             Size desktopSize = System.Windows.Forms.SystemInformation.PrimaryMonitorSize;
             SerialForm_Resize(sender, e);
-            machineState.Clear();
+            connection.Machine.Clear();
             UpdateControls();       // disable controls
             LoadSettings();         // set last COM and Baud
             RefreshPorts();         // scan for COMs
@@ -421,9 +422,9 @@ namespace GrblPlotter
             if (logTransmit) Logger.Trace("TimerSerial_Tick SerialPortOpen:{0} IsConnectedToGrbl():{1} serialPortError:{2}", SerialPortOpen, IsConnectedToGrbl(), serialPortError);
 
             /* Connection lost ??? */
-            if (!SerialPortOpen && SerialPortOpenLast && (grblStateNow != GrblState.unknown) && (grblStateNow != GrblState.notConnected))
+            if (!SerialPortOpen && SerialPortOpenLast && (connection.State != GrblState.unknown) && (connection.State != GrblState.notConnected))
             {
-                grblStateNow = GrblState.notConnected;
+                connection.State = GrblState.notConnected;
                 AddToLog("\r* Lost connection, close port at " + GetTimeStampString());
                 AddToLog("* Last line-nr. sent: " + streamingBuffer.GetSentLineNr() + "   confirmed: " + streamingBuffer.GetConfirmedLineNr());
                 Logger.Error("⚠⚠⚠ Lost connection, close port. Last sent:{0}  confirmed:{1}", streamingBuffer.GetSentLineNr(), streamingBuffer.GetConfirmedLineNr());
@@ -431,10 +432,10 @@ namespace GrblPlotter
                 Grbl.lastMessage = lastError = "Lost connection, close port";
 
                 SendStreamEvent(GrblStreaming.error);		// SaveStreamingStatus
-                OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.notConnected, machineState, mParserState, Grbl.lastMessage));
+                OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.notConnected, connection.Machine, mParserState, Grbl.lastMessage));
                 this.BeginInvoke(new EventHandler(DisconnectFromGrbl));
-                lblSrState.BackColor = Grbl.GrblStateColor(grblStateNow);
-                lblSrState.Text = Grbl.StatusToText(grblStateNow);  // status;
+                lblSrState.BackColor = Grbl.GrblStateColor(connection.State);
+                lblSrState.Text = Grbl.StatusToText(connection.State);  // status;
                 this.WindowState = FormWindowState.Minimized;
                 this.Show();
                 this.WindowState = FormWindowState.Normal;
@@ -885,11 +886,11 @@ namespace GrblPlotter
             rtsrResponse = 0;     // real time status report sent / receive differnence                    
             lblSrState.BackColor = Color.LightGray;
             lblSrState.Text = "reset";  // status;
-            grblStateNow = GrblState.unknown;
-            machineState.Clear();
+            connection.State = GrblState.unknown;
+            connection.Machine.Clear();
             mParserState.Reset();
             //		if (iamSerial == 1)
-            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, grblStateNow, machineState, mParserState, rxString));// lastCmd));
+            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, connection.State, connection.Machine, mParserState, rxString));// lastCmd));
         }
 
         public void GrblReset(bool savePos)      //Stop/reset button
@@ -985,11 +986,11 @@ namespace GrblPlotter
                     {
                         EventCollector.SetCommunication(string.Format("CRSa{0}-{1}", iamSerial, err1.Message));
                         this.BeginInvoke(new EventHandler(ClosePortSerial));    //closePort();
-                        grblStateNow = GrblState.notConnected;
+                        connection.State = GrblState.notConnected;
                         Grbl.lastMessage = "Serial timeout exception - correct baud rate?";
                     }
 
-                    OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.notConnected, machineState, mParserState, Grbl.lastMessage));
+                    OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.notConnected, connection.Machine, mParserState, Grbl.lastMessage));
                 }
                 catch (Exception err)
                 {
@@ -1002,10 +1003,10 @@ namespace GrblPlotter
                     else
                         Logger.Error(err, "Ser:{0} -DataReceived- ", iamSerial);
 
-                    grblStateNow = GrblState.notConnected;
+                    connection.State = GrblState.notConnected;
                     Grbl.lastMessage = "Serial receive exception - correct baud rate?";
                     EventCollector.SetCommunication(string.Format("CRSb{0}-{1}", iamSerial, err.Message));
-                    OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.notConnected, machineState, mParserState, Grbl.lastMessage));
+                    OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.notConnected, connection.Machine, mParserState, Grbl.lastMessage));
                 }
             }
         }
@@ -1045,8 +1046,8 @@ namespace GrblPlotter
                     AddToLog("Error ethernet receive - disconnect: " + err.Message);
                     Logger.Error(err, "EthernetDataReceive - disconnect:{0} ", rxErrorCount);
                     EventCollector.SetCommunication(string.Format("CRE-{0}", err.Message));
-                    grblStateNow = GrblState.notConnected;
-                    OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.notConnected, machineState, mParserState, Grbl.lastMessage));
+                    connection.State = GrblState.notConnected;
+                    OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.notConnected, connection.Machine, mParserState, Grbl.lastMessage));
                     //   DisconnectFromGrbl(null, null);
                     this.BeginInvoke(new EventHandler(DisconnectFromGrbl));
                     if (this.WindowState == FormWindowState.Minimized)
@@ -1159,7 +1160,7 @@ namespace GrblPlotter
                             EventCollector.SetCommunication(string.Format("CSSb{0}-{1}", iamSerial, err.Message));
                             this.BeginInvoke(new EventHandler(ClosePortSerial));    //closePort();
                             Grbl.lastMessage = "Serial send exception";
-                            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.notConnected, machineState, mParserState, Grbl.lastMessage));
+                            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.notConnected, connection.Machine, mParserState, Grbl.lastMessage));
                             return false;
                         }
                     }
@@ -1206,7 +1207,7 @@ namespace GrblPlotter
         {
             if (lastError.Length > 2)
             { AddToLog("* last error: " + lastError); }
-            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.reset, machineState, mParserState, rxString));// lastCmd));
+            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.reset, connection.Machine, mParserState, rxString));// lastCmd));
         }
 
         #endregion
@@ -1337,20 +1338,20 @@ namespace GrblPlotter
 
         /* Ayristiricinin okudugu goruntuleme tercihleri.
          *
-         * Eskiden ProcessGrblMessages ve arkadaslari dogrudan showStatusReport /
-         * showStatusReport1 okuyordu - 31 yerde. Protokol katmani bir onay kutusuna
+         * Eskiden ProcessGrblMessages ve arkadaslari dogrudan connection.ShowStatusReport /
+         * connection.ShowStatusReport1 okuyordu - 31 yerde. Protokol katmani bir onay kutusuna
          * bakmamali; GrblConnection cikarildiginda bunlar ona GIRDI olarak verilecek.
          * Simdilik kutularla senkron tutulan alanlar. */
-        internal bool showStatusReport;      // cBStatus
-        internal bool showStatusReport1;     // cBStatus1
+        /// <summary>Bu portun bagli oldugu GRBL - durum ve log kanali.</summary>
+        private readonly GrblConnection connection;
 
         private void CbStatus_CheckedChanged(object sender, EventArgs e)
-        { showStatusReport = cBStatus.Checked; }
+        { connection.ShowStatusReport = cBStatus.Checked; }
 
         private void CbStatus1_CheckedChanged(object sender, EventArgs e)
         {
-            showStatusReport1 = cBStatus1.Checked;
-            if (showStatusReport1)
+            connection.ShowStatusReport1 = cBStatus1.Checked;
+            if (connection.ShowStatusReport1)
             {
                 Logger.Info("Status1 Enable");
                 AddToLog(string.Format("TX> {0,-28} {1,2} {2,3}  line-Nr", "Code line", " len", "free "));
@@ -1467,7 +1468,7 @@ namespace GrblPlotter
             }
             else
             {
-                if (grblStateNow == GrblState.idle)
+                if (connection.State == GrblState.idle)
                 {
                     RequestSend("$$"); //GRBLSettings.Clear();
                     countCallCheckGRBL = 4;                         // timer1 will recall this function after 2 seconds

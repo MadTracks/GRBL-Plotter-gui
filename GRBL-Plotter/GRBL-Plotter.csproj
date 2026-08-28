@@ -399,6 +399,7 @@
     <Compile Include="MachineControl\ControlHeightMap.Designer.cs">
       <DependentUpon>ControlHeightMap.cs</DependentUpon>
     </Compile>
+    <Compile Include="MachineControl\GrblConnection.cs" />
     <Compile Include="MachineControl\GrblRelated.cs" />
     <Compile Include="MachineControl\IniFile.cs" />
     <Compile Include="MachineControl\GCodeVisuAndTransform.cs" />

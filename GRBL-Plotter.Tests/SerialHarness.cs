@@ -87,11 +87,34 @@ namespace GrblPlotter.Tests
         /// </summary>
         private string FormField(string name)
         {
-            FieldInfo f = typeof(ControlSerialForm).GetField(name,
-                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-            if (f == null) return "<alan yok: " + name + ">";
-            object v = f.GetValue(form);
+            object v = Resolve(name);
             return v == null ? "<null>" : v.ToString();
+        }
+
+        /// <summary>
+        /// Formun bir üyesini ya da "connection.X" biçiminde bağlantı nesnesinin bir
+        /// özelliğini okur. Durum GrblConnection'a taşındıkça yol buradan değişiyor.
+        /// </summary>
+        private object Resolve(string path)
+        {
+            object current = form;
+            Type type = typeof(ControlSerialForm);
+
+            foreach (string part in path.Split('.'))
+            {
+                if (current == null) return null;
+                type = current.GetType();
+
+                const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+                FieldInfo f = type.GetField(part, any);
+                if (f != null) { current = f.GetValue(current); continue; }
+
+                PropertyInfo p = type.GetProperty(part, any);
+                if (p != null) { current = p.GetValue(current); continue; }
+
+                return "<üye yok: " + part + ">";
+            }
+            return current;
         }
 
         /// <summary>
@@ -101,11 +124,9 @@ namespace GrblPlotter.Tests
         /// </summary>
         private string ExpandFields(string name)
         {
-            FieldInfo f = typeof(ControlSerialForm).GetField(name,
-                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-            if (f == null) return "<alan yok: " + name + ">";
-            object v = f.GetValue(form);
+            object v = Resolve(name);
             if (v == null) return "<null>";
+            if (v is string s) return s;
 
             List<string> parts = new List<string>();
             foreach (FieldInfo inner in v.GetType()
@@ -123,8 +144,8 @@ namespace GrblPlotter.Tests
         {
             CultureInfo inv = CultureInfo.InvariantCulture;
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("grblStateNow: " + FormField("grblStateNow"));
-            sb.AppendLine("machineState: " + ExpandFields("machineState"));
+            sb.AppendLine("state       : " + FormField("connection.State"));
+            sb.AppendLine("machine     : " + ExpandFields("connection.Machine"));
             sb.AppendLine("Grbl.Status : " + Grbl.Status);
             sb.AppendLine("posMachine  : " + Fmt(Grbl.posMachine, inv));
             sb.AppendLine("posWork     : " + Fmt(Grbl.posWork, inv));

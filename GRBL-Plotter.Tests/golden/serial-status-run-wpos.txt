@@ -1,5 +1,5 @@
-grblStateNow: run
-machineState: A= Bf= FS=500,0 Ln= Ov= Pn=
+state       : run
+machine     : A= Bf= FS=500,0 Ln= Ov= Pn=
 Grbl.Status : unknown
 posMachine  : 10.000 20.000 0.000 0.000
 posWork     : 9.000 18.000 0.000 0.000

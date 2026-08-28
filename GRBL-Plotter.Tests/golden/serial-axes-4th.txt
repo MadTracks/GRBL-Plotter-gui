@@ -1,5 +1,5 @@
-grblStateNow: idle
-machineState: A= Bf= FS=0,0 Ln= Ov= Pn=
+state       : idle
+machine     : A= Bf= FS=0,0 Ln= Ov= Pn=
 Grbl.Status : unknown
 posMachine  : 1.000 2.000 3.000 4.000
 posWork     : 1.000 2.000 3.000 4.000

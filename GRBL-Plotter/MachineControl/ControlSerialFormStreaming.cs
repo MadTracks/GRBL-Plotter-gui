@@ -47,7 +47,7 @@
 */
 
 // OnRaiseStreamEvent(new StreamEventArgs((int)lineNr, codeFinish, buffFinish, status));
-// OnRaisePosEvent(new PosEventArgs(posWork, posMachine, grblStateNow, machineState, mParserState, rxString));// lastCmd));
+// OnRaisePosEvent(new PosEventArgs(posWork, posMachine, connection.State, connection.Machine, mParserState, rxString));// lastCmd));
 
 using System;
 using System.Collections.Generic;
@@ -91,7 +91,7 @@ namespace GrblPlotter
         { RaiseStreamEvent?.Invoke(this, e); }
 
         private string ListInfoStream()
-        { return string.Format("{0}strmBuffer snt:{1,3}  cnfrmnd:{2,3}  cnt:{3,5}  BFree:{4,3}  lineNr:{5}  code:'{6}' state:{7}", "", streamingBuffer.IndexSent, streamingBuffer.IndexConfirmed, streamingBuffer.Count, grblBufferFree, streamingBuffer.GetConfirmedLineNr(), streamingBuffer.GetConfirmedLine(), grblStateNow.ToString()); }
+        { return string.Format("{0}strmBuffer snt:{1,3}  cnfrmnd:{2,3}  cnt:{3,5}  BFree:{4,3}  lineNr:{5}  code:'{6}' state:{7}", "", streamingBuffer.IndexSent, streamingBuffer.IndexConfirmed, streamingBuffer.Count, grblBufferFree, streamingBuffer.GetConfirmedLineNr(), streamingBuffer.GetConfirmedLine(), connection.State.ToString()); }
 
         /****************************************************************************
         *  startStreaming called by main-Prog
@@ -716,7 +716,7 @@ namespace GrblPlotter
                 {
                     progressUpdateMarker = false;
                     AddToLog(string.Format("Progress:{0,3}%  line:{1,6}   time:{2}", codeFinish, lineNrConfirmed, DateTime.Now.ToString("HH:mm:ss")));
-                    Logger.Info("🗲🗲 SendStreamEvent    Progress:{0,3}%  Bfree:{1,3}/{2,3}  snt:{3,3}  cnfrmnd:{4,3}  cnt:{5,5}   lineNr:{6}  code:'{7}'  state:{8}", codeFinish, grblBufferFree, grblBufferSize, sendBuffer.IndexSent, sendBuffer.IndexConfirmed, sendBuffer.Count, sendBuffer.GetConfirmedLineNr(), sendBuffer.GetConfirmedLine(), grblStateNow.ToString());
+                    Logger.Info("🗲🗲 SendStreamEvent    Progress:{0,3}%  Bfree:{1,3}/{2,3}  snt:{3,3}  cnfrmnd:{4,3}  cnt:{5,5}   lineNr:{6}  code:'{7}'  state:{8}", codeFinish, grblBufferFree, grblBufferSize, sendBuffer.IndexSent, sendBuffer.IndexConfirmed, sendBuffer.Count, sendBuffer.GetConfirmedLineNr(), sendBuffer.GetConfirmedLine(), connection.State.ToString());
                 }
             }
             else { progressUpdateMarker = true; }
@@ -789,10 +789,10 @@ namespace GrblPlotter
                             AddToLog("[Pause streaming - skip M0 line:" + streamingBuffer.GetSentLineNr() + "]");
                             //      lineStreamingPause = streamingBuffer.GetSentLineNr();
 
-                            if (grblStateNow == GrblState.idle)
+                            if (connection.State == GrblState.idle)
                             {
                                 RequestSend("G4 P1");   // changed from 2 to 1 2021-01-26
-                                grblStateNow = grblStateLast = GrblState.unknown;
+                                connection.State = grblStateLast = GrblState.unknown;
                                 countPreventInterlock = 10;
                             }
 
@@ -915,7 +915,7 @@ namespace GrblPlotter
             if (toolInfo.ToolNr != cmdTNr)
             {
                 gcodeVariable["TOAX"] = gcodeVariable["TOAY"] = gcodeVariable["TOAZ"] = gcodeVariable["TOAA"] = 0;
-                if (showStatusReport1 || showStatusReport) AddToLog("\r[Tool change: " + cmdTNr.ToString() + " no Information found! (" + line + ")]");
+                if (connection.ShowStatusReport1 || connection.ShowStatusReport) AddToLog("\r[Tool change: " + cmdTNr.ToString() + " no Information found! (" + line + ")]");
             }
             else
             {   // get new values
@@ -925,7 +925,7 @@ namespace GrblPlotter
                 gcodeVariable["TOAZ"] = tz = toolInfo.Position.Z + (double)Properties.Settings.Default.toolTableOffsetZ;
                 gcodeVariable["TOAA"] = ta = toolInfo.Position.A + (double)Properties.Settings.Default.toolTableOffsetA;
                 string coord = string.Format("X:{0:0.0} Y:{1:0.0} Z:{2:0.0} A:{3:0.0}", tx, ty, tz, ta);
-                if (showStatusReport1 || showStatusReport) AddToLog("\r[set tool coordinates " + cmdTNr.ToString() + " " + coord + "]");
+                if (connection.ShowStatusReport1 || connection.ShowStatusReport) AddToLog("\r[set tool coordinates " + cmdTNr.ToString() + " " + coord + "]");
             }
         }*/
 
@@ -958,10 +958,10 @@ namespace GrblPlotter
                 bool ready = ExternalCOMReady();
                 if (!ready)
                 {
-                    Logger.Warn("    StreamingMonitor  serial2Busy:{0} form2.grblStateNow:{1}  (false && idle)", serial2Busy, _serial_form2.grblStateNow);
+                    Logger.Warn("    StreamingMonitor  serial2Busy:{0} form2.connection.State:{1}  (false && idle)", serial2Busy, _serial_form2.connection.State);
                     Logger.Warn("    StreamingMonitor  serial3Busy:{0} form3.Busy:{1}  (false && false)", serial3Busy, _serial_form3.Busy);
                 }
-                Logger.Info("    StreamingMonitor  ExternalCOMReady:{0}  waitForOk:{1} grblStateNow:{2}  (true, false || alarm)", ExternalCOMReady(), waitForOk, grblStateNow);
+                Logger.Info("    StreamingMonitor  ExternalCOMReady:{0}  waitForOk:{1} connection.State:{2}  (true, false || alarm)", ExternalCOMReady(), waitForOk, connection.State);
                 Logger.Info("    StreamingMonitor  call PreProcessStreaming");
                 Logger.Info("    capacity:{0,6} {1}", sendBuffer.Capacity, ListInfoSend());
                 Logger.Info("    capacity:{0,6} {1}", streamingBuffer.Capacity, ListInfoStream());
