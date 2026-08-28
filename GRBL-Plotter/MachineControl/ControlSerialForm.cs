@@ -186,6 +186,11 @@ namespace GrblPlotter
             connection.ClearLog = () => rtbLog.Clear();
             connection.SettingsReadStarted = () =>
             { btnCheckGRBLResult.Enabled = false; btnCheckGRBLResult.BackColor = SystemColors.Control; };
+            // Tasima: ayristirma 'gonder' diyor, nasil gonderildigi buranin isi.
+            connection.SendText = SerialPortDataSend;
+            connection.SendBytes = SerialPortDataSend;
+            // Akis sirasinda pencerenin yanit vermeye devam etmesi icin (bkz. YieldToHost).
+            connection.YieldToHost = Application.DoEvents;
             connection.PortNumber = nr;
             UpdateLogging();
             Logger.Info("====== SerialForm {0} {1} START ======", connection.PortNumber, txt);

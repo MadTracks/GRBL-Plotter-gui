@@ -69,6 +69,37 @@ namespace GrblPlotter
         /// <summary>Log penceresini bosaltir (yeni akis baslarken).</summary>
         public Action ClearLog { get; set; } = () => { };
 
+        /* Tasima (transport) kancalari.
+         *
+         * NEDEN FORMDA KALDI: gonderme yolu yalnizca porta yazmiyor - seri ile ethernet
+         * arasinda secim yapiyor, IO hatasinda baglantiyi kesiyor ve pencereyi geri
+         * getiriyor. Bunlar bir protokol katmaninin isi degil, uygulamanin isi.
+         * Ayristirma neyin uzerinden gonderildigini bilmemeli; sadece 'sunu gonder'
+         * diyebilmeli.
+         *
+         * Varsayilanlar bagli degilken bugunku test davranisini birebir tutuyor:
+         * port kapaliyken SerialPortDataSend zaten false donuyor / hicbir sey yapmiyordu.
+         */
+
+        /// <summary>Metin gonderir. Basarisizsa false - cagiran akisi durduruyor.</summary>
+        public Func<string, bool> SendText { get; set; } = _ => false;
+
+        /// <summary>Ham bayt gonderir; gercek zamanli komutlar icin (?, ~, !, 0x18).</summary>
+        public Action<byte[], int, int> SendBytes { get; set; } = (buffer, offset, count) => { };
+
+        /// <summary>
+        /// Uzun bir akis sirasinda uygulamanin yanit verebilir kalmasi icin denetimi
+        /// birakir. Uygulamada Application.DoEvents(), testlerde hicbir sey.
+        ///
+        /// DIKKAT - bu bilinen bir problem, cozumu degil. DoEvents ayristirmanin
+        /// ortasinda mesaj dongusunu pompaliyor, yani ProcessMessages kendi icine
+        /// yeniden girebiliyor. Kaldirmak dogru olabilir ama akis zamanlamasini
+        /// degistirir ve golden'lar zamanlamayi kapsamiyor; donanimla dogrulanmasi
+        /// gereken ayri bir karar. Kancaya alinma sebebi, davranisi korurken
+        /// ayristirmanin tasinabilmesi.
+        /// </summary>
+        public Action YieldToHost { get; set; } = () => { };
+
         public void Log(string text)
         {
             logSink?.Invoke(text);

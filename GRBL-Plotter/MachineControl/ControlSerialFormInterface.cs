@@ -227,7 +227,7 @@ namespace GrblPlotter
             if (connection.PortNumber == 1) { Grbl.isMarlin = true; }
             connection.Log("Set Marlin mode");
             ProcessWelcomeMessage();
-            SerialPortDataSend("M114" + lineEndTXmarlin);       // marlin
+            connection.SendText("M114" + lineEndTXmarlin);       // marlin
             getMarlinPositionWasSent = true;
             EventCollector.SetStreaming("Marlin");
             SendResetEvent();
@@ -398,10 +398,8 @@ namespace GrblPlotter
                 if (logReceive) Logger.Trace("in RX start processSend");
                 if (isStreaming && !isStreamingRequestPause && !isStreamingPause)
                 {
-                    // TODO: ayristirmanin ortasinda mesaj dongusu pompalaniyor. Kaldirmak
-                    // zamanlamayi degistirir, o yuzden dokunulmadi - GrblConnection'a
-                    // tasinmadan once ayri bir karar gerektiriyor.
-                    Application.DoEvents();
+                    // Akis sirasinda arayuze denetim birakiliyor - bkz. GrblConnection.YieldToHost.
+                    connection.YieldToHost();
                     PreProcessStreaming();              // ProcessGrblOkMessage
                 }
             }
@@ -942,7 +940,7 @@ namespace GrblPlotter
         {
             var dataArray = new byte[] { Convert.ToByte(cmd) };
             if (dataArray.Length > 0)// && !blockSend)
-                SerialPortDataSend(dataArray, 0, 1);
+                connection.SendBytes(dataArray, 0, 1);
             connection.Log("> '0x" + cmd.ToString("X") + "' " + Grbl.GetRealtimeDescription(cmd));
             if ((cmd == 0x85) && !(isStreaming && !isStreamingPause))                   //  Jog Cancel
             {
@@ -990,7 +988,7 @@ namespace GrblPlotter
 
                         if (tmp == "$X")
                         {
-                            SerialPortDataSend(tmp + lineEndTXgrbl);
+                            connection.SendText(tmp + lineEndTXgrbl);
                             return IsConnectedToGrbl();
                         }
                         lock (sendDataLock)
@@ -1234,7 +1232,7 @@ namespace GrblPlotter
                                 if (isConnected && (grblBufferFree >= sendLength) && (line != "OV") && (!waitForOk))// && !blockSend)
                                 {
                                     /***** Send data to 1st grbl *****************************/
-                                    if (SerialPortDataSend(line + lineEndTXgrbl))         // grbl accepts '\n' or '\r'			
+                                    if (connection.SendText(line + lineEndTXgrbl))         // grbl accepts '\n' or '\r'			
                                     {
                                         grblBufferFree -= sendLength;
                                         if (!grblCharacterCounting)
@@ -1350,9 +1348,9 @@ namespace GrblPlotter
             try
             {
                 if (connection.IsMarlin)
-                    SerialPortDataSend(data + lineEndTXmarlin);         // sendLine single command
+                    connection.SendText(data + lineEndTXmarlin);         // sendLine single command
                 else
-                    SerialPortDataSend(data + lineEndTXgrbl);         // sendLine single command
+                    connection.SendText(data + lineEndTXgrbl);         // sendLine single command
 
                 if (!IsHeightProbing && (!(isStreaming && !isStreamingPause)))// || (connection.ShowStatusReport1 || connection.ShowStatusReport))
                 {

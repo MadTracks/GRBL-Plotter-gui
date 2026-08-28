@@ -61,6 +61,13 @@ golden'ın yenilenmesi oldu: `graphic_Hershey_Fonts.svg` ve
 geliyordu — yani eski golden'lar kirli durumu dondurmuştu ve o iki test ara sıra
 kırılıyordu. Artık deterministik.
 
+**Akış sırasında `DoEvents` yeniden girişi.** `ProcessMessages` ayrıştırmanın ortasında
+mesaj döngüsünü pompalıyor (`ControlSerialFormInterface.cs`, artık
+`connection.YieldToHost()`), yani kendi içine yeniden girebiliyor ve `sendBuffer`
+durumunu uçuş sırasında değiştirebiliyor. Silmek doğru olabilir ama akış zamanlamasını
+değiştirir; golden'lar zamanlamayı **kapsamıyor** ve makine metal kesiyor. Donanımla
+doğrulanması gereken ayrı bir karar, o yüzden kancaya alınıp korundu.
+
 ## Feed / speed değerleri nereden geliyor
 
 Üç katman, sonuncusu öncekini eziyor. `MyControl`'ü veriye çevirirken bu **sıra**
@@ -106,3 +113,24 @@ Kancalar `Program.cs`'te açılışta kurulur, `TestEnv.Reset()` testler için k
 `ImportSettings.Refresh()` her importer'ın giriş noktasında çağrılır — `Graphic.Init`'te
 **değil**: `ConvertSVG` `Init`'ten önce ayar okuyor ve bayat görüntü SVG'yi 25.4 kat
 küçültüyor.
+
+### Seri bağlantı kancaları
+
+`GrblConnection` protokol durumunun ve dış dünyaya kanalın yeni evi. Statik **değil**:
+`ControlSerialForm` iki kez yükleniyor (COM1/COM2) ve statik durum iki portu karıştırırdı.
+
+| Kanca | Ne yapar |
+|---|---|
+| `Log` | Kullanıcıya gösterilen satır |
+| `SendText` / `SendBytes` | Gönderir. Seri/ethernet seçimi, IO hatasında bağlantı kesme ve pencere kurtarma formda kalır |
+| `YieldToHost` | Akış sırasında arayüze denetim bırakır — uygulamada `Application.DoEvents()` |
+| `RequestAttention` | Pencereyi öne getirir |
+| `ClearLog` | Log kutusunu boşaltır |
+| `SettingsReadStarted` | "Ayarları kontrol et" düğmesini kilitler |
+
+Kancalar `ControlSerialForm` yapıcısında bağlanır. Bağlanmamış varsayılanlar bugünkü
+test davranışını korur — port kapalıyken gönderme zaten başarısız dönüyordu.
+
+`ControlSerialFormInterface/Streaming/ToolChange.cs` (~2.800 satır) artık hiçbir UI
+çağrısı içermiyor. Taşınmadan önce kalan tek bağ `_serial_form2` / `_serial_form3`:
+ayrıştırma komşu bağlantı formlarına doğrudan uzanıyor.
