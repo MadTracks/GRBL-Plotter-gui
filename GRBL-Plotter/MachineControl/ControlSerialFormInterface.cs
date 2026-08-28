@@ -167,7 +167,7 @@ namespace GrblPlotter
                 {
                     if (!isStreaming || isStreamingPause)
                     {
-                        if (!(IsHeightProbing || (cBStatus1.Checked || cBStatus.Checked || (countPreventOutput > 0))))
+                        if (!(IsHeightProbing || (showStatusReport1 || showStatusReport || (countPreventOutput > 0))))
                             AddToLog("< ok");   // string.Format("< {0}", rxString)); // < ok
                     }
                 }
@@ -209,7 +209,7 @@ namespace GrblPlotter
                     ProcessGrblPositionUpdate();        // 1st status would be reset
                     grblStateNow = GrblState.Marlin;
                     rtsrResponse--;
-                    if (cBStatus.Checked) AddToLog(rxString);
+                    if (showStatusReport) AddToLog(rxString);
                     //                    timerSerial.Interval = 250;
                 }
                 else
@@ -278,7 +278,7 @@ namespace GrblPlotter
                 rxString = "";                              // clear if simulation is on
                 if (!isStreaming || isStreamingPause)
                 {
-                    if (!(IsHeightProbing || (cBStatus1.Checked || cBStatus.Checked || (countPreventOutput > 0))))
+                    if (!(IsHeightProbing || (showStatusReport1 || showStatusReport || (countPreventOutput > 0))))
                         AddToLog("< ok");   // string.Format("< {0}", rxString)); // < ok
                 }
             }
@@ -297,7 +297,7 @@ namespace GrblPlotter
                 ProcessGrblPositionUpdate();
                 ProcessGrblStateChange();
                 rtsrResponse--;                             			// real time status report received                    			
-                if (cBStatus.Checked) AddToLog(rxString);
+                if (showStatusReport) AddToLog(rxString);
             }
 
             /***** reset message *****/
@@ -319,12 +319,12 @@ namespace GrblPlotter
                 else
                 {
                     ProcessGrblFeedbackMessage(rxString.Trim(charsToTrim).Split(':'));  // https://github.com/gnea/grbl/wiki/Grbl-v1.1-Interface#feedback-messages
-                    if (cBStatus1.Checked || cBStatus.Checked)
+                    if (showStatusReport1 || showStatusReport)
                     {
                         AddToLog(string.Format("RX> {0} ", rxString));
                         Logger.Info("RX> {0} ", rxString);
                     }
-                    else if (!IsHeightProbing || cBStatus.Checked)
+                    else if (!IsHeightProbing || showStatusReport)
                     {
                         if (countPreventOutput == 0)
                             AddToLog(rxString);         // output [MSG:Pgm End]
@@ -359,7 +359,7 @@ namespace GrblPlotter
                 if (!grblCharacterCounting)
                     grblBufferFree = Grbl.RX_BUFFER_SIZE;
 
-                if (logReceive || cBStatus1.Checked || cBStatus.Checked) Logger.Trace("s{0} RX:{1,-20} length:{2,2}  BufferFree:{3,3}  Index:{4,3}  max:{5,3}  lineNr:{6}", iamSerial, "'" + sendBuffer.GetConfirmedLine() + "'", receivedByteCount, grblBufferFree, sendBuffer.IndexConfirmed, sendBuffer.Count, (sendBuffer.GetConfirmedLineNr() + 1));
+                if (logReceive || showStatusReport1 || showStatusReport) Logger.Trace("s{0} RX:{1,-20} length:{2,2}  BufferFree:{3,3}  Index:{4,3}  max:{5,3}  lineNr:{6}", iamSerial, "'" + sendBuffer.GetConfirmedLine() + "'", receivedByteCount, grblBufferFree, sendBuffer.IndexConfirmed, sendBuffer.Count, (sendBuffer.GetConfirmedLineNr() + 1));
                 sendBuffer.LineWasReceived();           // confirmed++
 
                 if (grblBufferFree >= Grbl.RX_BUFFER_SIZE)
@@ -382,7 +382,7 @@ namespace GrblPlotter
             }   // lock
             string rxLine = sendBuffer.GetConfirmedLine();
 
-            if ((cBStatus1.Checked || cBStatus.Checked) && (!isMarlin || isStreaming))  // TX in line 737
+            if ((showStatusReport1 || showStatusReport) && (!isMarlin || isStreaming))  // TX in line 737
             { AddToLog(string.Format("RX< {0,-30} {1,2} {2,3}  line-Nr:{3}", sendBuffer.GetConfirmedLine(-1), (receivedByteCount - 1), grblBufferFree, sendBuffer.GetConfirmedLineNr())); }   // edit 20230328
 
             if ((mParserState.changed) && (grblStateNow != GrblState.probe))    // probe will be send later
@@ -1238,7 +1238,7 @@ namespace GrblPlotter
                                         if (!grblCharacterCounting)
                                             grblBufferFree = 0;
                                         sendBuffer.LineWasSent();       // RX in 189
-                                        if (logTransmit || cBStatus1.Checked || cBStatus.Checked) Logger.Trace("s{0} TX:{1,-20} length:{2,2}  BufferFree:{3,3}  Index:{4,3}  max:{5,3}  lineNr:{6}", iamSerial, "'" + line + "'", sendLength, grblBufferFree, sendBuffer.IndexSent, sendBuffer.Count, sendBuffer.GetSentLineNr());
+                                        if (logTransmit || showStatusReport1 || showStatusReport) Logger.Trace("s{0} TX:{1,-20} length:{2,2}  BufferFree:{3,3}  Index:{4,3}  max:{5,3}  lineNr:{6}", iamSerial, "'" + line + "'", sendLength, grblBufferFree, sendBuffer.IndexSent, sendBuffer.Count, sendBuffer.GetSentLineNr());
                                     }
                                     else
                                         break;  // SerialPortDataSend was not successful
@@ -1248,12 +1248,12 @@ namespace GrblPlotter
                                     break;
                             }
 
-                            if (!IsHeightProbing && (!(isStreaming && !isStreamingPause)))// || (cBStatus1.Checked || cBStatus.Checked))
+                            if (!IsHeightProbing && (!(isStreaming && !isStreamingPause)))// || (showStatusReport1 || showStatusReport))
                             {
-                                if (!(cBStatus1.Checked || cBStatus.Checked || (countPreventOutput > 0)))
+                                if (!(showStatusReport1 || showStatusReport || (countPreventOutput > 0)))
                                     AddToLog(string.Format("> {0}", line));     //if not in transfer log the txLine
                             }
-                            if (cBStatus1.Checked || cBStatus.Checked)
+                            if (showStatusReport1 || showStatusReport)
                             { AddToLog(string.Format("TX> {0,-30} {1,2} {2,3}  line-Nr:{3}", line, line.Length, grblBufferFree, (sendBuffer.GetSentLineNr() + 1))); }
 
 
@@ -1316,7 +1316,7 @@ namespace GrblPlotter
 
                     string txt = cmt.Substring(start + 3, cmt.Length - 4).Trim();
                     if (log2ndGrbl) Logger.Trace("processSend 2nd '{0}' ", txt);
-                    if (logTransmit || cBStatus1.Checked || cBStatus.Checked) Logger.Trace("s{0} TX '{1,-20}'   lineNr:{2}", iamSerial, line, sendBuffer.GetSentLineNr());
+                    if (logTransmit || showStatusReport1 || showStatusReport) Logger.Trace("s{0} TX '{1,-20}'   lineNr:{2}", iamSerial, line, sendBuffer.GetSentLineNr());
                     _serial_form2.RequestSend(txt);
                 }
             }
@@ -1333,7 +1333,7 @@ namespace GrblPlotter
 
                     string txt = cmt.Substring(start + 3, cmt.Length - 4).Trim();
                     if (log3rdCOM) Logger.Trace("processSend 3rd '{0}' ", txt);
-                    if (logTransmit || cBStatus1.Checked || cBStatus.Checked) Logger.Trace("s{0} TX '{1,-20}'   lineNr:{2}", iamSerial, line, sendBuffer.GetSentLineNr());
+                    if (logTransmit || showStatusReport1 || showStatusReport) Logger.Trace("s{0} TX '{1,-20}'   lineNr:{2}", iamSerial, line, sendBuffer.GetSentLineNr());
                     _serial_form3.SerialPortDataSend(txt);
                 }
             }
@@ -1352,9 +1352,9 @@ namespace GrblPlotter
                 else
                     SerialPortDataSend(data + lineEndTXgrbl);         // sendLine single command
 
-                if (!IsHeightProbing && (!(isStreaming && !isStreamingPause)))// || (cBStatus1.Checked || cBStatus.Checked))
+                if (!IsHeightProbing && (!(isStreaming && !isStreamingPause)))// || (showStatusReport1 || showStatusReport))
                 {
-                    if (!(cBStatus1.Checked || cBStatus.Checked || (countPreventOutput > 0)))
+                    if (!(showStatusReport1 || showStatusReport || (countPreventOutput > 0)))
                         AddToLog(string.Format("> {0}", data));     // if not in transfer log the txLine
                 }
             }
@@ -1409,7 +1409,7 @@ namespace GrblPlotter
                                 Logger.Error("InsertVariable '{0}' not found in '{1}'", mykey, line);
                             }
 
-                            if (cBStatus1.Checked || cBStatus.Checked)
+                            if (showStatusReport1 || showStatusReport)
                             { AddToLog("< replace " + mykey + " = " + myvalueString); }
 
                             line = line.Replace(myvar, myvalueString);// string.Format("{0:0.000}", myvalueDouble));

@@ -133,7 +133,26 @@ namespace GrblPlotter.Tests
             sb.AppendLine("axisABC     : " + Grbl.axisA + " " + Grbl.axisB + " " + Grbl.axisC);
             sb.AppendLine("bufferSize  : " + Grbl.bufferSize.ToString(inv));
             sb.AppendLine("lastMessage : " + Grbl.lastMessage);
+
+            // Log çıktısı da donduruluyor: AddToLog'u kancaya çevirdiğimizde
+            // kullanıcının gördüğü satırların değişmediğini bu kanıtlayacak.
+            sb.AppendLine("--- log ---");
+            foreach (string line in LogLines()) sb.AppendLine(line);
             return sb.ToString();
+        }
+
+        /// <summary>Formun log kutusuna yazılanlar (AddToLog buraya yazıyor).</summary>
+        private IEnumerable<string> LogLines()
+        {
+            FieldInfo f = typeof(ControlSerialForm).GetField("rtbLog",
+                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            if (f == null) return new[] { "<rtbLog yok>" };
+
+            // rtbLog adına rağmen TextBox; rtbLog2 ise RichTextBox. TextBoxBase ikisini de kapsar.
+            var box = f.GetValue(form) as System.Windows.Forms.TextBoxBase;
+            if (box == null) return new[] { "<rtbLog null>" };
+
+            return box.Lines.Where(l => !string.IsNullOrWhiteSpace(l));
         }
 
         private static string Fmt(XyzPoint p, CultureInfo c)

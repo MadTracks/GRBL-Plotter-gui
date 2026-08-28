@@ -915,7 +915,7 @@ namespace GrblPlotter
             if (toolInfo.ToolNr != cmdTNr)
             {
                 gcodeVariable["TOAX"] = gcodeVariable["TOAY"] = gcodeVariable["TOAZ"] = gcodeVariable["TOAA"] = 0;
-                if (cBStatus1.Checked || cBStatus.Checked) AddToLog("\r[Tool change: " + cmdTNr.ToString() + " no Information found! (" + line + ")]");
+                if (showStatusReport1 || showStatusReport) AddToLog("\r[Tool change: " + cmdTNr.ToString() + " no Information found! (" + line + ")]");
             }
             else
             {   // get new values
@@ -925,7 +925,7 @@ namespace GrblPlotter
                 gcodeVariable["TOAZ"] = tz = toolInfo.Position.Z + (double)Properties.Settings.Default.toolTableOffsetZ;
                 gcodeVariable["TOAA"] = ta = toolInfo.Position.A + (double)Properties.Settings.Default.toolTableOffsetA;
                 string coord = string.Format("X:{0:0.0} Y:{1:0.0} Z:{2:0.0} A:{3:0.0}", tx, ty, tz, ta);
-                if (cBStatus1.Checked || cBStatus.Checked) AddToLog("\r[set tool coordinates " + cmdTNr.ToString() + " " + coord + "]");
+                if (showStatusReport1 || showStatusReport) AddToLog("\r[set tool coordinates " + cmdTNr.ToString() + " " + coord + "]");
             }
         }*/
 

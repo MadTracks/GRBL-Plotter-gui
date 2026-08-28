@@ -8,3 +8,7 @@ isConnected : False
 axisABC     : False False False
 bufferSize  : -1
 lastMessage : grbl ALARM 'ALARM:1' Hard limit has been triggered. Machine position is likely lost due to sudden halt. Re-homing is highly recommended.
+--- log ---
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+< ALARM:1 	Hard limit has been triggered. Machine position is likely lost due to sudden halt. Re-homing is highly recommended.
+Form will be reduced after connecting

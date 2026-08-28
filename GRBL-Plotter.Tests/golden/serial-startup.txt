@@ -8,3 +8,12 @@ isConnected : False
 axisABC     : False False False
 bufferSize  : -1
 lastMessage : 
+--- log ---
+* RESET
+< Grbl 1.1f ['$' for help]
+* Version 1.x
+* Read grbl settings, hide response from '$$', '$#'
+$10=2 !!! Port is closed !!! 
+$$ !!! Port is closed !!! 
+$# !!! Port is closed !!! 
+$I !!! Port is closed !!! 

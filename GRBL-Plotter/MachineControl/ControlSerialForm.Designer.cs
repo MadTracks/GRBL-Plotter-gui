@@ -374,6 +374,7 @@ namespace GrblPlotter
             // 
             resources.ApplyResources(this.cBStatus, "cBStatus");
             this.cBStatus.Name = "cBStatus";
+            this.cBStatus.CheckedChanged += new System.EventHandler(this.CbStatus_CheckedChanged);
             this.toolTipSerial.SetToolTip(this.cBStatus, resources.GetString("cBStatus.ToolTip"));
             this.cBStatus.UseVisualStyleBackColor = true;
             // 

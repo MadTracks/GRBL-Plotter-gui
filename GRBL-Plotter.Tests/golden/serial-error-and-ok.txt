@@ -8,3 +8,9 @@ isConnected : False
 axisABC     : False False False
 bufferSize  : -1
 lastMessage : error:20 Unsupported or invalid g-code command found in block.
+--- log ---
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+< error:20 	Unsupported or invalid g-code command found in block.
+Form will be reduced after connecting
+< ok
+< ok

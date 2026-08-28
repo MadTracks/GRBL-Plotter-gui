@@ -1335,9 +1335,22 @@ namespace GrblPlotter
             ShowConnectionControls(CbEthernetUse.Checked);
         }
 
+        /* Ayristiricinin okudugu goruntuleme tercihleri.
+         *
+         * Eskiden ProcessGrblMessages ve arkadaslari dogrudan showStatusReport /
+         * showStatusReport1 okuyordu - 31 yerde. Protokol katmani bir onay kutusuna
+         * bakmamali; GrblConnection cikarildiginda bunlar ona GIRDI olarak verilecek.
+         * Simdilik kutularla senkron tutulan alanlar. */
+        internal bool showStatusReport;      // cBStatus
+        internal bool showStatusReport1;     // cBStatus1
+
+        private void CbStatus_CheckedChanged(object sender, EventArgs e)
+        { showStatusReport = cBStatus.Checked; }
+
         private void CbStatus1_CheckedChanged(object sender, EventArgs e)
         {
-            if (cBStatus1.Checked)
+            showStatusReport1 = cBStatus1.Checked;
+            if (showStatusReport1)
             {
                 Logger.Info("Status1 Enable");
                 AddToLog(string.Format("TX> {0,-28} {1,2} {2,3}  line-Nr", "Code line", " len", "free "));

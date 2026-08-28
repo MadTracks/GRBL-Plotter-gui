@@ -8,3 +8,4 @@ isConnected : False
 axisABC     : True False False
 bufferSize  : -1
 lastMessage : 
+--- log ---
