@@ -101,8 +101,8 @@ namespace GrblPlotter
         ****************************************************************************/
         public void StartStreaming(IList<string> gCodeList, int startAtLine, int stopAtLine, bool check)
         {
-            lowLevelPerformance = Properties.Settings.Default.grblPollIntervalReduce;
-            grblCharacterCounting = Properties.Settings.Default.grblStreamingProtocol1 && !connection.IsMarlin;
+            lowLevelPerformance = SerialSettings.Current.grblPollIntervalReduce;
+            grblCharacterCounting = SerialSettings.Current.grblStreamingProtocol1 && !connection.IsMarlin;
             Logger.Info("▼▼▼▼▼ Ser:{0} startStreaming at line:{1} to line:{2} ▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼", connection.PortNumber, startAtLine, stopAtLine);
             SetToolChangeCommand();
 
@@ -310,10 +310,10 @@ namespace GrblPlotter
                             }
                             if (cmdMNr == 6)                                        // M06 is not allowed - remove
                             {
-                                if (!Properties.Settings.Default.ctrlToolChangeM6PassThrough)
+                                if (!SerialSettings.Current.ctrlToolChangeM6PassThrough)
                                 {
                                     tmp = "(" + tmp + ")";
-                                    if (Properties.Settings.Default.ctrlToolChange)
+                                    if (SerialSettings.Current.ctrlToolChange)
                                     {
                                         InsertToolChangeCode(i, ref tmpToolInSpindle);// insert external script-code and insert variables 
                                         ToolInSpindle = tmpToolInSpindle;
@@ -401,7 +401,7 @@ namespace GrblPlotter
             streamingBuffer.Add("($TS)", line);         // keyword for receiving-buffer (sendBuffer.GetConfirmedLine();) "Tool change start"
             if (inSpindle)
             {
-                AddCodeFromFile(Properties.Settings.Default.ctrlToolScriptPut, line);
+                AddCodeFromFile(SerialSettings.Current.ctrlToolScriptPut, line);
                 inSpindle = false;
                 if (gcodeVariable.ContainsKey("TOLN"))
                 { streamingBuffer.Add("($TO T" + gcodeVariable["TOLN"] + ")", line); }   // keyword for receiving-buffer "Tool removed"
@@ -411,19 +411,19 @@ namespace GrblPlotter
                     Logger.Error("InsertToolChangeCode var 'TOLN' not set!");
                 }
             }
-            if (!Properties.Settings.Default.ctrlToolChangeEmpty || (gcodeVariable["TOAN"] != (int)Properties.Settings.Default.ctrlToolChangeEmptyNr))
+            if (!SerialSettings.Current.ctrlToolChangeEmpty || (gcodeVariable["TOAN"] != (int)SerialSettings.Current.ctrlToolChangeEmptyNr))
             {
-                AddCodeFromFile(Properties.Settings.Default.ctrlToolScriptSelect, line);
-                AddCodeFromFile(Properties.Settings.Default.ctrlToolScriptGet, line);
+                AddCodeFromFile(SerialSettings.Current.ctrlToolScriptSelect, line);
+                AddCodeFromFile(SerialSettings.Current.ctrlToolScriptGet, line);
                 inSpindle = true;
                 streamingBuffer.Add("($TI T" + gcodeVariable["TOAN"] + ")", line);  // keyword for receiving-buffer "Tool inserted"
-                AddCodeFromFile(Properties.Settings.Default.ctrlToolScriptProbe, line);
+                AddCodeFromFile(SerialSettings.Current.ctrlToolScriptProbe, line);
             }
 
             streamingBuffer.Add("($TE)", line);         // keyword for receiving-buffer "Tool change finished"
 
-            if (Properties.Settings.Default.ctrlToolScriptDelay > 0)
-                streamingBuffer.Add(string.Format("G4 P{0:0.00}", Properties.Settings.Default.ctrlToolScriptDelay), line);
+            if (SerialSettings.Current.ctrlToolScriptDelay > 0)
+                streamingBuffer.Add(string.Format("G4 P{0:0.00}", SerialSettings.Current.ctrlToolScriptDelay), line);
 
             // save actual tool info as last tool info
             gcodeVariable["TOLN"] = gcodeVariable["TOAN"];	// TOol Last Number = TOol Actual Number
@@ -783,7 +783,7 @@ namespace GrblPlotter
                     #region M0  // Program pause
                     if ((cmdMNr == 0) && !isStreamingCheck) // M0 request pause
                     {
-                        if (!Properties.Settings.Default.guiDisableProgramPause)
+                        if (!SerialSettings.Current.guiDisableProgramPause)
                         {
                             if (logStartStop || logReceive) Logger.Trace("[Pause streaming - skip M0 - wait for IDLE]  indx-sent:{0}  line:{1} lineNr:{2} grblBufferFree:{3}", streamingBuffer.IndexSent, streamingBuffer.GetSentLine(), streamingBuffer.GetSentLineNr(), grblBufferFree);
                             connection.Log("[Pause streaming - skip M0 line:" + streamingBuffer.GetSentLineNr() + "]");
@@ -920,10 +920,10 @@ namespace GrblPlotter
             else
             {   // get new values
                 double tx, ty, tz, ta;
-                gcodeVariable["TOAX"] = tx = toolInfo.Position.X + (double)Properties.Settings.Default.toolTableOffsetX;
-                gcodeVariable["TOAY"] = ty = toolInfo.Position.Y + (double)Properties.Settings.Default.toolTableOffsetY;
-                gcodeVariable["TOAZ"] = tz = toolInfo.Position.Z + (double)Properties.Settings.Default.toolTableOffsetZ;
-                gcodeVariable["TOAA"] = ta = toolInfo.Position.A + (double)Properties.Settings.Default.toolTableOffsetA;
+                gcodeVariable["TOAX"] = tx = toolInfo.Position.X + (double)SerialSettings.Current.toolTableOffsetX;
+                gcodeVariable["TOAY"] = ty = toolInfo.Position.Y + (double)SerialSettings.Current.toolTableOffsetY;
+                gcodeVariable["TOAZ"] = tz = toolInfo.Position.Z + (double)SerialSettings.Current.toolTableOffsetZ;
+                gcodeVariable["TOAA"] = ta = toolInfo.Position.A + (double)SerialSettings.Current.toolTableOffsetA;
                 string coord = string.Format("X:{0:0.0} Y:{1:0.0} Z:{2:0.0} A:{3:0.0}", tx, ty, tz, ta);
                 if (connection.ShowStatusReport1 || connection.ShowStatusReport) connection.Log("\r[set tool coordinates " + cmdTNr.ToString() + " " + coord + "]");
             }

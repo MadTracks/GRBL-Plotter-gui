@@ -20,7 +20,7 @@
     How does it work:
     During code streaming (in ControlSerialFormStreaming - StartStreaming), 
     if "Tx" command appears (line 306), SetToolChangeCoordinates will be called to get actual tool coordinates loaded into gcodeVariable["TOAX"] and further.
-    if "M6" comand appears, InsertToolChangeCode will be called to run the neede scripts from Properties.Settings.Default.ctrlToolScriptPut and so on.
+    if "M6" comand appears, InsertToolChangeCode will be called to run the neede scripts from SerialSettings.Current.ctrlToolScriptPut and so on.
     Loaded script contains variables like '#TOAX', which will be replaced by gcodeVariable["TOAX"] - value (ControlSerialFormInterface - InsertVariable).
     This code will placed in the streamingBuffer including keywords like #TS #TO #TI #TE
     The keywords will be interpreted in ControlSerialFormInterface - ProcessGrblOkMessage line 416 to add log information
@@ -44,8 +44,8 @@ namespace GrblPlotter
         private void SetToolChangeCommand()
         {
             gcodeVariableString.Clear();
-            gcodeVariableString.Add("TOGO", Properties.Settings.Default.ctrlToolCommandGripperOpen.Replace(",", ".")); // Gripper open
-            gcodeVariableString.Add("TOGC", Properties.Settings.Default.ctrlToolCommandGripperClose.Replace(",", ".")); // Gripper close
+            gcodeVariableString.Add("TOGO", SerialSettings.Current.ctrlToolCommandGripperOpen.Replace(",", ".")); // Gripper open
+            gcodeVariableString.Add("TOGC", SerialSettings.Current.ctrlToolCommandGripperClose.Replace(",", ".")); // Gripper close
         }
 
         private void SetToolChangeCoordinates(int cmdTNr, string line = "")
@@ -61,10 +61,10 @@ namespace GrblPlotter
             else
             {   // get new values
                 double tx, ty, tz, ta;
-                gcodeVariable["TOAX"] = tx = toolPos.Position.X + (double)Properties.Settings.Default.toolTableOffsetX;
-                gcodeVariable["TOAY"] = ty = toolPos.Position.Y + (double)Properties.Settings.Default.toolTableOffsetY;
-                gcodeVariable["TOAZ"] = tz = toolPos.Position.Z + (double)Properties.Settings.Default.toolTableOffsetZ;
-                gcodeVariable["TOAA"] = ta = toolPos.Position.A + (double)Properties.Settings.Default.toolTableOffsetA;
+                gcodeVariable["TOAX"] = tx = toolPos.Position.X + (double)SerialSettings.Current.toolTableOffsetX;
+                gcodeVariable["TOAY"] = ty = toolPos.Position.Y + (double)SerialSettings.Current.toolTableOffsetY;
+                gcodeVariable["TOAZ"] = tz = toolPos.Position.Z + (double)SerialSettings.Current.toolTableOffsetZ;
+                gcodeVariable["TOAA"] = ta = toolPos.Position.A + (double)SerialSettings.Current.toolTableOffsetA;
                 string coord = string.Format("X:{0:0.0} Y:{1:0.0} Z:{2:0.0} A:{3:0.0}", tx, ty, tz, ta);
                 if (connection.ShowStatusReport1 || connection.ShowStatusReport) connection.Log("\r[set tool coordinates " + cmdTNr.ToString() + " " + coord + "]");
             }
@@ -76,7 +76,7 @@ namespace GrblPlotter
             streamingBuffer.Add("($TS)", line);         // keyword for receiving-buffer (sendBuffer.GetConfirmedLine();) "Tool change start"
             if (inSpindle)
             {
-                AddCodeFromFile(Properties.Settings.Default.ctrlToolScriptPut, line);
+                AddCodeFromFile(SerialSettings.Current.ctrlToolScriptPut, line);
                 inSpindle = false;
                 if (gcodeVariable.ContainsKey("TOLN"))
                 { streamingBuffer.Add("($TO T" + gcodeVariable["TOLN"] + ")", line); }   // keyword for receiving-buffer "Tool removed"
@@ -87,19 +87,19 @@ namespace GrblPlotter
                 }
             }
             /* Don't load new tool if keep empty */
-            if (!Properties.Settings.Default.ctrlToolChangeEmpty || (gcodeVariable["TOAN"] != (int)Properties.Settings.Default.ctrlToolChangeEmptyNr))
+            if (!SerialSettings.Current.ctrlToolChangeEmpty || (gcodeVariable["TOAN"] != (int)SerialSettings.Current.ctrlToolChangeEmptyNr))
             {
-                AddCodeFromFile(Properties.Settings.Default.ctrlToolScriptSelect, line);
-                AddCodeFromFile(Properties.Settings.Default.ctrlToolScriptGet, line);
+                AddCodeFromFile(SerialSettings.Current.ctrlToolScriptSelect, line);
+                AddCodeFromFile(SerialSettings.Current.ctrlToolScriptGet, line);
                 inSpindle = true;
                 streamingBuffer.Add("($TI T" + gcodeVariable["TOAN"] + ")", line);  // keyword for receiving-buffer "Tool inserted"
-                AddCodeFromFile(Properties.Settings.Default.ctrlToolScriptProbe, line);
+                AddCodeFromFile(SerialSettings.Current.ctrlToolScriptProbe, line);
             }
 
             streamingBuffer.Add("($TE)", line);         // keyword for receiving-buffer "Tool change finished"
 
-            if (Properties.Settings.Default.ctrlToolScriptDelay > 0)
-                streamingBuffer.Add(string.Format("G04 P{0:0.00}", Properties.Settings.Default.ctrlToolScriptDelay), line);
+            if (SerialSettings.Current.ctrlToolScriptDelay > 0)
+                streamingBuffer.Add(string.Format("G04 P{0:0.00}", SerialSettings.Current.ctrlToolScriptDelay), line);
 
             // save actual tool info as last tool info
             gcodeVariable["TOLN"] = gcodeVariable["TOAN"];	// TOol Last Number = TOol Actual Number

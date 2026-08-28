@@ -169,6 +169,7 @@
   <ItemGroup>
     <Compile Include="GUI\GcodeSummary.cs" />
     <Compile Include="GUI\ImportSettingsProvider.cs" />
+    <Compile Include="GUI\SerialSettingsProvider.cs" />
     <Compile Include="GCodeCreation\CreateFromForm\BarcodeLib.cs" />
     <Compile Include="GCodeCreation\CreateFromForm\BarcodeLibSymbologies.cs" />
     <Compile Include="GCodeCreation\CreateFromForm\GCodeForWireCutter.cs">
@@ -400,6 +401,7 @@
       <DependentUpon>ControlHeightMap.cs</DependentUpon>
     </Compile>
     <Compile Include="MachineControl\GrblConnection.cs" />
+    <Compile Include="MachineControl\SerialSettings.cs" />
     <Compile Include="MachineControl\GrblRelated.cs" />
     <Compile Include="MachineControl\IniFile.cs" />
     <Compile Include="MachineControl\GCodeVisuAndTransform.cs" />

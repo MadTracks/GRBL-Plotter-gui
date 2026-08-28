@@ -72,6 +72,7 @@ namespace GrblPlotter.Tests
             // Motor artık Properties.Settings'i doğrudan okumuyor; sınır katmanını
             // kurmazsak tüm ayarlar tip varsayılanında kalır ve golden'lar anlamsızlaşır.
             ImportSettingsProvider.Install();
+            SerialSettingsProvider.Install();
 
             // Motorun uygulamadan aldığı servisler. Uygulamadakiyle aynı kaynaklara
             // bağlanıyor ki golden'lar gerçek davranışı dondurmuş olsun.

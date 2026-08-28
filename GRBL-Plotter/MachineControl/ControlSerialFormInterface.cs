@@ -520,9 +520,9 @@ namespace GrblPlotter
                                 this.connection.Machine.Ov = data[1];
                                 if (!text.Contains("|A:"))
                                 {
-                                    AddToRunTimer(stopwatchSpindle, "grblRunTimeSpindle");
-                                    AddToRunTimer(stopwatchFlood, "grblRunTimeFlood");
-                                    AddToRunTimer(stopwatchMist, "grblRunTimeMist");
+                                    AddToRunTimer(stopwatchSpindle, AccessoryTimer.Spindle);
+                                    AddToRunTimer(stopwatchFlood, AccessoryTimer.Flood);
+                                    AddToRunTimer(stopwatchMist, AccessoryTimer.Mist);
                                 }
                                 continue;
                             }
@@ -536,17 +536,17 @@ namespace GrblPlotter
                                     if (this.connection.Machine.A.Contains("S") || this.connection.Machine.A.Contains("C"))
                                     { stopwatchSpindle.Start(); }
                                     else
-                                    { AddToRunTimer(stopwatchSpindle, "grblRunTimeSpindle"); }
+                                    { AddToRunTimer(stopwatchSpindle, AccessoryTimer.Spindle); }
 
                                     if (this.connection.Machine.A.Contains("F"))
                                     { stopwatchFlood.Start(); }
                                     else
-                                    { AddToRunTimer(stopwatchFlood, "grblRunTimeFlood"); }
+                                    { AddToRunTimer(stopwatchFlood, AccessoryTimer.Flood); }
 
                                     if (this.connection.Machine.A.Contains("M"))
                                     { stopwatchMist.Start(); }
                                     else
-                                    { AddToRunTimer(stopwatchMist, "grblRunTimeMist"); }
+                                    { AddToRunTimer(stopwatchMist, AccessoryTimer.Mist); }
                                 }
                                 continue;
                             }
@@ -555,9 +555,9 @@ namespace GrblPlotter
                     if (machineStateAOccured-- < 0)
                     {
                         this.connection.Machine.A = "";
-                        AddToRunTimer(stopwatchSpindle, "grblRunTimeSpindle");
-                        AddToRunTimer(stopwatchFlood, "grblRunTimeFlood");
-                        AddToRunTimer(stopwatchMist, "grblRunTimeMist");
+                        AddToRunTimer(stopwatchSpindle, AccessoryTimer.Spindle);
+                        AddToRunTimer(stopwatchFlood, AccessoryTimer.Flood);
+                        AddToRunTimer(stopwatchMist, AccessoryTimer.Mist);
                     }
                 }
             }   // if (isGrblVers0)
@@ -565,7 +565,7 @@ namespace GrblPlotter
 
         }
 
-        private void AddToRunTimer(Stopwatch sw, string timerVar)
+        private void AddToRunTimer(Stopwatch sw, AccessoryTimer timer)
         {
             if (sw.IsRunning)
             {
@@ -573,14 +573,10 @@ namespace GrblPlotter
                 try
                 {
                     if (connection.PortNumber == 1)
-                    {
-                        long tmp = (long)Properties.Settings.Default[timerVar];
-                        tmp += (long)sw.ElapsedMilliseconds;        // Elapsed.TotalMilliseconds;
-                        Properties.Settings.Default[timerVar] = tmp;
-                    }
+                        SerialSettings.Current.AddRunTime(timer, sw.ElapsedMilliseconds);
                 }
                 catch (Exception err)
-                { Logger.Error(err, "AddToRunTimer failed {0} ", timerVar); }
+                { Logger.Error(err, "AddToRunTimer failed {0} ", timer); }
                 sw.Reset();
             }
         }
@@ -1429,8 +1425,8 @@ namespace GrblPlotter
 
         public void UpdateGrblBufferSettings()
         {
-            if (!Properties.Settings.Default.grblBufferAutomatic)
-                Grbl.RX_BUFFER_SIZE = (int)Properties.Settings.Default.grblBufferSize;
+            if (!SerialSettings.Current.grblBufferAutomatic)
+                Grbl.RX_BUFFER_SIZE = (int)SerialSettings.Current.grblBufferSize;
             grblBufferSize = Grbl.RX_BUFFER_SIZE;  //rx bufer size of grbl on arduino 127
             grblBufferFree = Grbl.RX_BUFFER_SIZE;
             timerSerial.Interval = Grbl.pollInterval;
@@ -1490,16 +1486,9 @@ namespace GrblPlotter
             if (connection.PortNumber == 1)
             {
                 connection.Log("\r[Save last pos.: " + posWork.Print(false, (Grbl.axisCount > 3)) + "]");    // print in single lines
-                Properties.Settings.Default.grblLastOffsetX = Math.Round(posWork.X, 3);
-                Properties.Settings.Default.grblLastOffsetY = Math.Round(posWork.Y, 3);
-                Properties.Settings.Default.grblLastOffsetZ = Math.Round(posWork.Z, 3);
-                Properties.Settings.Default.grblLastOffsetA = Math.Round(posWork.A, 3);
-                Properties.Settings.Default.grblLastOffsetB = Math.Round(posWork.B, 3);
-                Properties.Settings.Default.grblLastOffsetC = Math.Round(posWork.C, 3);
                 int gNr = mParserState.coord_select;
                 gNr = ((gNr >= 54) && (gNr <= 59)) ? gNr : 54;
-                Properties.Settings.Default.grblLastOffsetCoord = gNr;    //global.grblParserState.coord_select;
-                Properties.Settings.Default.Save();
+                SerialSettings.Current.SaveLastOffset(posWork, gNr);
             }
         }
 

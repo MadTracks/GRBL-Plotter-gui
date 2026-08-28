@@ -37,6 +37,10 @@ namespace GrblPlotter
             // sinir katmani. Motor artik Properties.Settings'i dogrudan tanimiyor.
             ImportSettingsProvider.Install();
 
+            // Seri katman icin ayni sinir - farki, burada anlik goruntu degil canli
+            // okuma var: bir baglanti saatlerce acik kaliyor.
+            SerialSettingsProvider.Install();
+
             // Cihaz modeli Core'a tasindi; bu iki kanca modelin uygulamaya
             // uzanmasi gereken tek iki noktayi karsiliyor.
             DeviceProfile.SelectionChangedByName = tab =>

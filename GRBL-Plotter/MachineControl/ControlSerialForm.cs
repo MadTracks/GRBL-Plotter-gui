@@ -1547,9 +1547,9 @@ namespace GrblPlotter
         { ListAccessoryStateRunTime(true); }
         private void ListAccessoryStateRunTime(bool showAll)
         {
-            AddToRunTimer(stopwatchSpindle, "grblRunTimeSpindle");	// update timer if needed
-            AddToRunTimer(stopwatchFlood, "grblRunTimeFlood");
-            AddToRunTimer(stopwatchMist, "grblRunTimeMist");
+            AddToRunTimer(stopwatchSpindle, AccessoryTimer.Spindle);	// update timer if needed
+            AddToRunTimer(stopwatchFlood, AccessoryTimer.Flood);
+            AddToRunTimer(stopwatchMist, AccessoryTimer.Mist);
             long tSpindle = Properties.Settings.Default.grblRunTimeSpindle;
             long tFlood = Properties.Settings.Default.grblRunTimeFlood;
             long tMist = Properties.Settings.Default.grblRunTimeMist;

@@ -141,8 +141,8 @@ alındı.
 
 Hâlâ formda duran altı metodu çağırıyor: `ExternalCOMReady`, `GetTimeStampString`,
 `LogError`, `SendResetEvent`, `ListAccessoryStateRunTime`, `UpdateLogging`. Hiçbiri UI'a
-dokunmuyor; son ikisi `Properties.Settings`'i doğrudan okuyor — import tarafındaki
-`ImportSettings` ile aynı kategori. Ayrıca formda tanımlı 36 alan kullanılıyor (sayaçlar,
+dokunmuyor; son ikisi hâlâ `Properties.Settings`'i doğrudan okuyor ama formda
+oldukları için taşındıklarında çözülecek. Ayrıca formda tanımlı 36 alan kullanılıyor (sayaçlar,
 log bayrakları, `timerSerial`, feed/spindle değiştirme). Sonraki dilimin işi bunlar.
 
 `GrblConnection.Peer2` / `Peer3` komşu bağlantıyı üç soruya indirgiyor: açık mısın,
@@ -151,3 +151,21 @@ iş alabilir misin, şunu gönder. İkinci GRBL bir
 `useSerial2/3` ve `serial2/3Busy` bayrakları da komşu durumu olduğu için oraya taşındı.
 Tutamaçlar formda kalıyor; kanca `Set2ndSerial` / `Set3rdSerial` içinde bağlanıyor —
 çalışma anında `null` ile çıkış da oradan geçiyor.
+
+### Seri ayar erişimi
+
+`SerialSettings.Current` seri katmanın okuduğu 20 ayarı taşıyor; `SerialSettingsProvider`
+uygulama tarafında `Properties.Settings`'e bağlıyor — `ImportSettingsProvider` ile aynı rol.
+
+**`ImportSettings`'ten farkı: anlık görüntü yok, okuma canlı.** Bir import sınırlı bir
+işlem, ortasında ayarın donması gerekiyor. Bir bağlantı ise saatlerce açık kalıyor ve
+kullanıcı araç değiştirme betiğini ya da tampon boyutunu çalışma sırasında
+değiştirebiliyor; bayat görüntü burada hatanın ta kendisi olurdu. `SerialSettingsTests`
+iki iddiayı da sınıyor — sağlayıcı gerçekten bağlı mı, okuma canlı mı.
+
+Son iş sıfır noktasının yazılması (`grblLastOffset*` + `Save()`) `SaveLastOffset`
+kancasına alındı; yuvarlama da oraya geçti, çünkü değerin nasıl saklandığı saklayanın işi.
+
+Aksesuar çalışma süreleri (`grblRunTime*`) ayarlara **metinle** indeksleniyordu
+(`Settings.Default["grblRunTimeSpindle"]`). Ad eşlemesi sağlayıcıya taşındı, motor
+tarafında `AccessoryTimer` enum'u kaldı — ayarın adı uygulamanın bilgisi.
