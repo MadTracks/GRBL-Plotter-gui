@@ -128,13 +128,25 @@ küçültüyor.
 | `ClearLog` | Log kutusunu boşaltır |
 | `SettingsReadStarted` | "Ayarları kontrol et" düğmesini kilitler |
 | `Peer2` / `Peer3` | Komşu bağlantı: açık mı, iş alabilir mi, şunu gönder |
+| `StateChanged` | Bağlandı/koptu, akış başladı/durdu — kullanıcının neye dokunabileceğini tazeler |
+| `MachineStateChanged` | Konum ve durum raporu göstergesini tazeler |
 
 Kancalar `ControlSerialForm` yapıcısında bağlanır. Bağlanmamış varsayılanlar bugünkü
 test davranışını korur — port kapalıyken gönderme zaten başarısız dönüyordu.
 
-`ControlSerialFormInterface/Streaming/ToolChange.cs` (~2.800 satır) artık ne UI çağrısı
-ne de komşu forma referans içeriyor. `GrblConnection.Peer2` / `Peer3` komşu bağlantıyı
-üç soruya indirgiyor: açık mısın, iş alabilir misin, şunu gönder. İkinci GRBL bir
+`ControlSerialFormInterface/Streaming/ToolChange.cs` (~2.800 satır) artık hiçbir Designer
+kontrolüne ve hiçbir WinForms API'sine dokunmuyor — bu ölçüldü, tahmin değil. Dolaylı UI
+de kalmadı: `UpdateControls` (~15 kontrol) ve `RenderMachineState` (9 etiket) kancaya
+alındı.
+
+Hâlâ formda duran altı metodu çağırıyor: `ExternalCOMReady`, `GetTimeStampString`,
+`LogError`, `SendResetEvent`, `ListAccessoryStateRunTime`, `UpdateLogging`. Hiçbiri UI'a
+dokunmuyor; son ikisi `Properties.Settings`'i doğrudan okuyor — import tarafındaki
+`ImportSettings` ile aynı kategori. Ayrıca formda tanımlı 36 alan kullanılıyor (sayaçlar,
+log bayrakları, `timerSerial`, feed/spindle değiştirme). Sonraki dilimin işi bunlar.
+
+`GrblConnection.Peer2` / `Peer3` komşu bağlantıyı üç soruya indirgiyor: açık mısın,
+iş alabilir misin, şunu gönder. İkinci GRBL bir
 `ControlSerialForm`, üçüncü port bir `SimpleSerialForm` — iki ayrı API, tek kavram.
 `useSerial2/3` ve `serial2/3Busy` bayrakları da komşu durumu olduğu için oraya taşındı.
 Tutamaçlar formda kalıyor; kanca `Set2ndSerial` / `Set3rdSerial` içinde bağlanıyor —

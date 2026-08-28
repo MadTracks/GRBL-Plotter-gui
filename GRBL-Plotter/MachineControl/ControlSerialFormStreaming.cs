@@ -382,7 +382,7 @@ namespace GrblPlotter
                 }
             }
             isStreaming = true;
-            UpdateControls();
+            connection.StateChanged();
             if (startAtLine > 0)
             {
                 PauseStreaming();
@@ -575,7 +575,7 @@ namespace GrblPlotter
 
                 PreProcessStreaming();              // pauseStreaming start streaming
             }
-            UpdateControls();
+            connection.StateChanged();
         }   // pauseStreaming
 
         /******************************************************************
@@ -624,7 +624,7 @@ namespace GrblPlotter
                 SendLine("$C");         // stopStreamingFinal check
                 isStreamingCheck = false;
             }
-            UpdateControls();
+            connection.StateChanged();
             if (lowLevelPerformance)
             {
                 timerSerial.Interval = Grbl.pollInterval;   // set back original value
@@ -869,7 +869,7 @@ namespace GrblPlotter
                         StopStreamingFinal();
                         isStreaming = false;
                     }
-                    UpdateControls();
+                    connection.StateChanged();
                 }
 
                 if (streamingStateOld != streamingStateNow)
@@ -901,7 +901,7 @@ namespace GrblPlotter
                 countMissingStatusReport = (int)(10000 / timerSerial.Interval);
             }
             ResetStreaming();       // sendBuffer.Clear(); streamingBuffer.Clear();
-            UpdateControls();
+            connection.StateChanged();
             if (isStreamingCheck)
             { RequestSend("$C"); isStreamingCheck = false; }
 

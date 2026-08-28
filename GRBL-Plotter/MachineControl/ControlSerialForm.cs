@@ -187,6 +187,9 @@ namespace GrblPlotter
             connection.SendBytes = SerialPortDataSend;
             // Akis sirasinda pencerenin yanit vermeye devam etmesi icin (bkz. YieldToHost).
             connection.YieldToHost = Application.DoEvents;
+            // Durum degisince kullanicinin neye dokunabilecegi ve gosterge tazelenir.
+            connection.StateChanged = UpdateControls;
+            connection.MachineStateChanged = RenderMachineState;
             connection.PortNumber = nr;
             UpdateLogging();
             Logger.Info("====== SerialForm {0} {1} START ======", connection.PortNumber, txt);

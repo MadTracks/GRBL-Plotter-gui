@@ -69,6 +69,19 @@ namespace GrblPlotter
         /// <summary>Log penceresini bosaltir (yeni akis baslarken).</summary>
         public Action ClearLog { get; set; } = () => { };
 
+        /// <summary>
+        /// Baglantinin durumu degisti: baglandi/koptu, akis basladi/durdu/duraklatildi.
+        /// Uygulama kullanicinin neye dokunabilecegini buna gore tazeliyor - port
+        /// secimi, gonder dugmesi, GRBL komut dugmeleri.
+        /// </summary>
+        public Action StateChanged { get; set; } = () => { };
+
+        /// <summary>
+        /// Durum raporundaki alanlar degisti: konum, Bf, Ln, FS, Ov, Pn ve durum adi.
+        /// Uygulama gostergeyi tazeliyor.
+        /// </summary>
+        public Action MachineStateChanged { get; set; } = () => { };
+
         /* Tasima (transport) kancalari.
          *
          * NEDEN FORMDA KALDI: gonderme yolu yalnizca porta yazmiyor - seri ile ethernet

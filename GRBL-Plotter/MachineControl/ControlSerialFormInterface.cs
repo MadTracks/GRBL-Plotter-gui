@@ -561,7 +561,7 @@ namespace GrblPlotter
                     }
                 }
             }   // if (isGrblVers0)
-            RenderMachineState();
+            connection.MachineStateChanged();
 
         }
 
@@ -715,7 +715,7 @@ namespace GrblPlotter
             connection.Machine.Ln = "";
             connection.Machine.Ov = "";
             connection.Machine.A = "";
-            RenderMachineState();
+            connection.MachineStateChanged();
             connection.LastError = "";
             timerSerial.Enabled = true;
         }
@@ -1363,7 +1363,7 @@ namespace GrblPlotter
                 Logger.Error(err, "Ser:{0} -sendLine-", connection.PortNumber);
                 if (!Grbl.grblSimulate)
                     LogError("! Sending line", err);
-                UpdateControls();
+                connection.StateChanged();
             }
             if (logTransmit) Logger.Trace("Ser:{0} TX '{1}'", connection.PortNumber, data);
         }
