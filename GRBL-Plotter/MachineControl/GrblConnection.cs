@@ -100,9 +100,57 @@ namespace GrblPlotter
         /// </summary>
         public Action YieldToHost { get; set; } = () => { };
 
+        /* Komsu baglantilar. 1. port bir G-code satirinda (^2 ...) / (^3 ...) yorumu
+         * gorunce icindekini komsuya iletiyor. */
+
+        /// <summary>Ikinci GRBL.</summary>
+        public PeerConnection Peer2 { get; } = new PeerConnection();
+
+        /// <summary>Ucuncu port - duz bir seri cihaz, GRBL degil.</summary>
+        public PeerConnection Peer3 { get; } = new PeerConnection();
+
         public void Log(string text)
         {
             logSink?.Invoke(text);
         }
+    }
+
+    /// <summary>
+    /// Bir komsu baglanti: ikinci GRBL ya da ucuncu porttaki duz seri cihaz.
+    ///
+    /// NEDEN VAR: ayristirma bir G-code satirindaki (^2 ...) / (^3 ...) yorumunu
+    /// ayiklayip komsuya iletiyor. Yorumu ayiklamak protokolun isi; hedefin ne oldugu
+    /// uygulamanin isi. Eskiden ayristirma _serial_form2 / _serial_form3 alanlarina
+    /// dogrudan uzaniyordu - iki farkli forma, iki farkli API ile (RequestSend'e karsi
+    /// SerialPortDataSend, connection.State == idle'a karsi Busy).
+    ///
+    /// Oysa ikisinden de ayni uc sey soruluyor: acik misin, is alabilir misin, sunu
+    /// gonder. Tek kavram o yuzden yeterli.
+    /// </summary>
+    internal sealed class PeerConnection
+    {
+        /// <summary>
+        /// Bu komsu kullanimda mi. Bir tutamac verilince acilir; akis baslarken portu
+        /// kapali cikarsa ayristirma tekrar kapatiyor.
+        /// </summary>
+        public bool InUse { get; set; }
+
+        /// <summary>
+        /// Ona bir satir gonderildi, isini bitirmesi bekleniyor. Bu sirada akis
+        /// tamponundan yeni satir kopyalanmiyor.
+        /// </summary>
+        public bool Busy { get; set; }
+
+        /// <summary>Portu acik mi.</summary>
+        public Func<bool> IsOpen { get; set; } = () => false;
+
+        /// <summary>
+        /// Yeni is alabilir durumda mi. Ikinci GRBL icin 'idle', ucuncu cihaz icin
+        /// 'mesgul degil' anlamina geliyor - fark uygulamada kaliyor.
+        /// </summary>
+        public Func<bool> IsReady { get; set; } = () => true;
+
+        /// <summary>Bir satir iletir.</summary>
+        public Action<string> Send { get; set; } = _ => { };
     }
 }

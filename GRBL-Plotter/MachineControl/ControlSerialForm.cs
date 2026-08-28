@@ -113,10 +113,6 @@ namespace GrblPlotter
         private bool tryDoSerialConnection = false;	// during connection setup show dots
 
 
-        private bool useSerial2 = false;
-        private bool serial2Busy = false;
-        private bool useSerial3 = false;
-        private bool serial3Busy = false;
         private bool useEthernet = false;
 
         // Note: receive-event waits for line-end char, if missing -> timeout exception
@@ -211,33 +207,35 @@ namespace GrblPlotter
         public void Set2ndSerial(ControlSerialForm handle)
         {
             _serial_form2 = handle;
+            connection.Peer2.InUse = handle != null;
+            connection.Peer2.IsOpen = () => (handle != null) && handle.SerialPortOpen;
+            connection.Peer2.IsReady = () => handle.connection.State == GrblState.idle;
+            connection.Peer2.Send = txt => handle.RequestSend(txt);
             if (handle != null)
             {
-                useSerial2 = true;
                 if (log2ndGrbl) Logger.Trace("set2ndSerial {0}", handle);
             }
-            else
-                useSerial2 = false;
         }
         public void Set3rdSerial(SimpleSerialForm handle)
         {
             _serial_form3 = handle;
+            connection.Peer3.InUse = handle != null;
+            connection.Peer3.IsOpen = () => (handle != null) && handle.SerialPortOpen;
+            connection.Peer3.IsReady = () => !handle.Busy;
+            connection.Peer3.Send = txt => handle.SerialPortDataSend(txt);
             if (handle != null)
             {
-                useSerial3 = true;
                 if (log3rdCOM) Logger.Trace("set3rdSerial {0}", handle);
             }
-            else
-                useSerial3 = false;
         }
 
         private bool ExternalCOMReady()
         {   // !isStreaming added 2021-04-07 
-            if (!isStreaming || (!useSerial2 && !useSerial3))
+            if (!isStreaming || (!connection.Peer2.InUse && !connection.Peer3.InUse))
                 return true;
             bool c2 = true, c3 = true;
-            if (useSerial2) c2 = !serial2Busy && (_serial_form2.connection.State == GrblState.idle);
-            if (useSerial3) c3 = !serial3Busy && !_serial_form3.Busy;
+            if (connection.Peer2.InUse) c2 = !connection.Peer2.Busy && connection.Peer2.IsReady();
+            if (connection.Peer3.InUse) c3 = !connection.Peer3.Busy && connection.Peer3.IsReady();
             return c2 && c3;
         }
 
@@ -564,7 +562,7 @@ namespace GrblPlotter
                 }
                 if (countPreventOutput > 0) { countPreventOutput--; }
                 if (countPreventEvent > 0) { countPreventEvent--; }
-                if (countPreventIdle > 0) { if (--countPreventIdle == 0) serial2Busy = serial3Busy = false; }
+                if (countPreventIdle > 0) { if (--countPreventIdle == 0) connection.Peer2.Busy = connection.Peer3.Busy = false; }
                 if (countPreventIdle2nd > 0) { countPreventIdle2nd--; }
                 if (countPreventInterlock > 0)
                 {

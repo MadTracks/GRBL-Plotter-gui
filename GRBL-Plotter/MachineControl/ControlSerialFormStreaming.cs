@@ -135,28 +135,28 @@ namespace GrblPlotter
             connection.ClearLog();
 
             // check if other serial are still alive
-            if (useSerial2)
+            if (connection.Peer2.InUse)
             {
                 try
                 {
-                    if (!_serial_form2.SerialPortOpen)
-                    { connection.Log("[2nd serial port is not open]"); useSerial2 = false; }
+                    if (!connection.Peer2.IsOpen())
+                    { connection.Log("[2nd serial port is not open]"); connection.Peer2.InUse = false; }
                 }
                 catch
                 {
-                    useSerial2 = false;
+                    connection.Peer2.InUse = false;
                 }
             }
-            if (useSerial3)
+            if (connection.Peer3.InUse)
             {
                 try
                 {
-                    if (!_serial_form3.SerialPortOpen)
-                    { connection.Log("[3rd serial port is not open]"); useSerial3 = false; }
+                    if (!connection.Peer3.IsOpen())
+                    { connection.Log("[3rd serial port is not open]"); connection.Peer3.InUse = false; }
                 }
                 catch
                 {
-                    useSerial3 = false;
+                    connection.Peer3.InUse = false;
                 }
             }
 
@@ -165,8 +165,8 @@ namespace GrblPlotter
                 if (logStreamData) connection.Log("* Logging enabled");
                 connection.Log("[Start streaming - no echo at " + GetTimeStampString() + " ]");
                 connection.Log("[" + infoProtocol + " | " + infoLowPerformance + "]");
-                if (useSerial2) connection.Log("[Use serial 2]");
-                if (useSerial3) connection.Log("[Use serial 3]");
+                if (connection.Peer2.InUse) connection.Log("[Use serial 2]");
+                if (connection.Peer3.InUse) connection.Log("[Use serial 3]");
             }
             else
                 connection.Log("[Start code check]");
@@ -958,8 +958,8 @@ namespace GrblPlotter
                 bool ready = ExternalCOMReady();
                 if (!ready)
                 {
-                    Logger.Warn("    StreamingMonitor  serial2Busy:{0} form2.connection.State:{1}  (false && idle)", serial2Busy, _serial_form2.connection.State);
-                    Logger.Warn("    StreamingMonitor  serial3Busy:{0} form3.Busy:{1}  (false && false)", serial3Busy, _serial_form3.Busy);
+                    Logger.Warn("    StreamingMonitor  peer2 busy:{0} ready:{1}  (false && true)", connection.Peer2.Busy, connection.Peer2.IsReady());
+                    Logger.Warn("    StreamingMonitor  peer3 busy:{0} ready:{1}  (false && true)", connection.Peer3.Busy, connection.Peer3.IsReady());
                 }
                 Logger.Info("    StreamingMonitor  ExternalCOMReady:{0}  waitForOk:{1} connection.State:{2}  (true, false || alarm)", ExternalCOMReady(), waitForOk, connection.State);
                 Logger.Info("    StreamingMonitor  call PreProcessStreaming");

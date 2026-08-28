@@ -68,6 +68,18 @@ durumunu uçuş sırasında değiştirebiliyor. Silmek doğru olabilir ama akı�
 değiştirir; golden'lar zamanlamayı **kapsamıyor** ve makine metal kesiyor. Donanımla
 doğrulanması gereken ayrı bir karar, o yüzden kancaya alınıp korundu.
 
+**Komşuya iletme satır başı dışında çöküyor.** `SendTo2ndGrbl` / `SendTo3rdCOM`
+`cmt.Substring(start + 3, ...)` yapıyor; `start` satırdaki indis ama `cmt` zaten
+oradan başlıyor, yani ofset iki kez sayılıyor. `(^2 ...)` satırın başındaysa doğru
+sonuç veriyor — bugüne dek fark edilmemesinin sebebi bu. `G1 X10 (^2 M3)` gibi bir
+satırda `ArgumentOutOfRangeException` atıyor. İstisna `TimerSerial_Tick`'ten dışarı
+çıkıyor ve `System.Timers.Timer` onu yutuyor: kullanıcı hata görmüyor, satır
+gönderilmiş sayılmadığı için **akış sessizce duruyor**.
+
+`PeerConnectionTests.Comment_not_at_line_start_throws` bu davranışı donduruyor.
+Düzeltmesi tek satır (`cmt.Substring(3, cmt.Length - 4)`) ve şu an çalışan girdilerin
+hiçbirini değiştirmiyor, ama davranış değişikliği olduğu için ayrı bir karar.
+
 ## Feed / speed değerleri nereden geliyor
 
 Üç katman, sonuncusu öncekini eziyor. `MyControl`'ü veriye çevirirken bu **sıra**
@@ -127,10 +139,15 @@ küçültüyor.
 | `RequestAttention` | Pencereyi öne getirir |
 | `ClearLog` | Log kutusunu boşaltır |
 | `SettingsReadStarted` | "Ayarları kontrol et" düğmesini kilitler |
+| `Peer2` / `Peer3` | Komşu bağlantı: açık mı, iş alabilir mi, şunu gönder |
 
 Kancalar `ControlSerialForm` yapıcısında bağlanır. Bağlanmamış varsayılanlar bugünkü
 test davranışını korur — port kapalıyken gönderme zaten başarısız dönüyordu.
 
-`ControlSerialFormInterface/Streaming/ToolChange.cs` (~2.800 satır) artık hiçbir UI
-çağrısı içermiyor. Taşınmadan önce kalan tek bağ `_serial_form2` / `_serial_form3`:
-ayrıştırma komşu bağlantı formlarına doğrudan uzanıyor.
+`ControlSerialFormInterface/Streaming/ToolChange.cs` (~2.800 satır) artık ne UI çağrısı
+ne de komşu forma referans içeriyor. `GrblConnection.Peer2` / `Peer3` komşu bağlantıyı
+üç soruya indirgiyor: açık mısın, iş alabilir misin, şunu gönder. İkinci GRBL bir
+`ControlSerialForm`, üçüncü port bir `SimpleSerialForm` — iki ayrı API, tek kavram.
+`useSerial2/3` ve `serial2/3Busy` bayrakları da komşu durumu olduğu için oraya taşındı.
+Tutamaçlar formda kalıyor; kanca `Set2ndSerial` / `Set3rdSerial` içinde bağlanıyor —
+çalışma anında `null` ile çıkış da oradan geçiyor.

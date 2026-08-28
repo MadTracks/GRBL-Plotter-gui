@@ -1163,9 +1163,9 @@ namespace GrblPlotter
                         if ((countPreventIdle > 0) || (countPreventIdle2nd > 0))
                         { break; }
                         // If connected and command is for 2nd grbl						
-                        if (useSerial2 && (connection.PortNumber == 1) && line.Contains("(^2"))// && (connection.State == grblState.idle))
+                        if (connection.Peer2.InUse && (connection.PortNumber == 1) && line.Contains("(^2"))// && (connection.State == grblState.idle))
                         {
-                            serial2Busy = true;                 // avoid further copy from streamingBuffer to sendBuffer
+                            connection.Peer2.Busy = true;                 // avoid further copy from streamingBuffer to sendBuffer
                             if (connection.State != GrblState.idle)	// only send if 1st grbl is IDLE
                                 break;
                             if (grblBufferFree < (Grbl.RX_BUFFER_SIZE - 1))	//  added 2021-04-07 
@@ -1178,12 +1178,12 @@ namespace GrblPlotter
                                 sendBuffer.LineWasReceived();   // mark as received, because will not get 'ok'
                             }
                             countPreventIdle = (int)(1000 / timerSerial.Interval); // wait 1 sec, give 2nd grbl a chance to change from IDLE to run
-                            serial2Busy = false;
+                            connection.Peer2.Busy = false;
                         }
                         // If connected and command is for 3rd serial com 					
-                        if (useSerial3 && (connection.PortNumber == 1) && line.Contains("(^3"))// && (connection.State == grblState.idle))
+                        if (connection.Peer3.InUse && (connection.PortNumber == 1) && line.Contains("(^3"))// && (connection.State == grblState.idle))
                         {
-                            serial3Busy = true;                 // avoid further copy from streamingBuffer to sendBuffer
+                            connection.Peer3.Busy = true;                 // avoid further copy from streamingBuffer to sendBuffer
                             if (connection.State != GrblState.idle)	// only send if 1st grbl is IDLE
                                 break;
                             Logger.Trace("process 3rd BufferFree:{0}  BufferSize:{1}  BufferState:{2}  lineNr:{3}  line:{4}", grblBufferFree, Grbl.RX_BUFFER_SIZE, connection.Machine.Bf, sendBuffer.LineNr, line);
@@ -1213,7 +1213,7 @@ namespace GrblPlotter
                                 sendBuffer.LineWasReceived();   // mark as received, because will not get 'ok'
                             }
                             countPreventIdle = (int)(1000 / timerSerial.Interval); // wait 1 sec, give 3rd com a chance to change from IDLE to busy
-                            serial3Busy = false;
+                            connection.Peer3.Busy = false;
                         }
                         // If one grbl, or 2 grbl and command is for 1st						
                         else if (ExternalCOMReady() && (countPreventIdle <= 0))
@@ -1284,11 +1284,11 @@ namespace GrblPlotter
                                 lastSentToCOM.Dequeue();            // store last sent commands via COM for error analysis
 
                             // wait 1 sec, give 1st grbl a chance to change from IDLE
-                            //                   if (useSerial2 || useSerial3)
+                            //                   if (connection.Peer2.InUse || connection.Peer3.InUse)
                             //                      countPreventIdle2nd = (int)(1000/timerSerial.Interval); // wait 1 sec
                         }
-                        if ((useSerial2 && (_serial_form2.connection.State != GrblState.idle))
-                            || (useSerial3 && _serial_form3.Busy))
+                        if ((connection.Peer2.InUse && !connection.Peer2.IsReady())
+                            || (connection.Peer3.InUse && !connection.Peer3.IsReady()))
                         { break; }
                     }
                     else
@@ -1306,7 +1306,7 @@ namespace GrblPlotter
 
         private void SendTo2ndGrbl(string line)
         {
-            if ((_serial_form2 != null) && (_serial_form2.SerialPortOpen))
+            if (connection.Peer2.IsOpen())
             {
                 int start = line.IndexOf('(');
                 int end = line.IndexOf(')');		// find 1st index to avoid sending real comment - old: line.LastIndexOf(')');
@@ -1317,13 +1317,13 @@ namespace GrblPlotter
                     string txt = cmt.Substring(start + 3, cmt.Length - 4).Trim();
                     if (log2ndGrbl) Logger.Trace("processSend 2nd '{0}' ", txt);
                     if (logTransmit || connection.ShowStatusReport1 || connection.ShowStatusReport) Logger.Trace("s{0} TX '{1,-20}'   lineNr:{2}", connection.PortNumber, line, sendBuffer.GetSentLineNr());
-                    _serial_form2.RequestSend(txt);
+                    connection.Peer2.Send(txt);
                 }
             }
         }
         private void SendTo3rdCOM(string line)
         {
-            if ((_serial_form3 != null) && (_serial_form3.SerialPortOpen))
+            if (connection.Peer3.IsOpen())
             {
                 int start = line.IndexOf('(');
                 int end = line.IndexOf(')');		// find 1st index to avoid sending real comment - old: line.LastIndexOf(')');
@@ -1334,7 +1334,7 @@ namespace GrblPlotter
                     string txt = cmt.Substring(start + 3, cmt.Length - 4).Trim();
                     if (log3rdCOM) Logger.Trace("processSend 3rd '{0}' ", txt);
                     if (logTransmit || connection.ShowStatusReport1 || connection.ShowStatusReport) Logger.Trace("s{0} TX '{1,-20}'   lineNr:{2}", connection.PortNumber, line, sendBuffer.GetSentLineNr());
-                    _serial_form3.SerialPortDataSend(txt);
+                    connection.Peer3.Send(txt);
                 }
             }
         }

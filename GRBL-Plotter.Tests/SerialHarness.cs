@@ -185,6 +185,45 @@ namespace GrblPlotter.Tests
                    p.Z.ToString("0.000", c) + " " + p.A.ToString("0.000", c);
         }
 
+        /// <summary>
+        /// Bir komsu baglantiyi baglar ve ona gonderilen satirlari toplayan listeyi
+        /// dondurur. Gercek bir ikinci form gerekmiyor - PeerConnection zaten uc
+        /// delegeden ibaret, testin saglamasi gereken de bu.
+        /// </summary>
+        public List<string> ConnectPeer(int number, bool open = true)
+        {
+            List<string> sent = new List<string>();
+
+            object conn = connectionField.GetValue(form);
+            object peer = conn.GetType().GetProperty("Peer" + number).GetValue(conn);
+            Type pt = peer.GetType();
+
+            pt.GetProperty("InUse").SetValue(peer, true);
+            pt.GetProperty("IsOpen").SetValue(peer, new Func<bool>(() => open));
+            pt.GetProperty("IsReady").SetValue(peer, new Func<bool>(() => true));
+            pt.GetProperty("Send").SetValue(peer, new Action<string>(s => sent.Add(s)));
+
+            return sent;
+        }
+
+        /// <summary>
+        /// Formun private bir metodunu cagirir. Yansimanin sardigi istisnayi acar,
+        /// yoksa test TargetInvocationException goruyor ve asil hata kayboluyor.
+        /// </summary>
+        public void Call(string method, params object[] args)
+        {
+            MethodInfo m = typeof(ControlSerialForm).GetMethod(method,
+                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            if (m == null)
+                throw new InvalidOperationException("ControlSerialForm." + method + " bulunamadi.");
+
+            try { m.Invoke(form, args); }
+            catch (TargetInvocationException e)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+            }
+        }
+
         public void Dispose()
         {
             form?.Dispose();
