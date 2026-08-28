@@ -74,7 +74,7 @@ namespace GrblPlotter
         internal static GraphicsPath pathHeightMap = new GraphicsPath();
         internal static GraphicsPath pathMachineLimit = new GraphicsPath();
         internal static GraphicsPath pathToolTable = new GraphicsPath();
-        internal static GraphicsPath pathBackground = new GraphicsPath();
+        // ImportVisuals.PathBackground GCodeCreation\ImportVisuals.cs'e tasindi - icerigi motor uretiyor.
         internal static GraphicsPath pathMarkSelection = new GraphicsPath();
         internal static GraphicsPath pathRotaryInfo = new GraphicsPath();
         internal static GraphicsPath pathDimension = new GraphicsPath();
@@ -98,7 +98,7 @@ namespace GrblPlotter
             pathTool.Reset();
             pathMarker.Reset();
             pathHeightMap.Reset();
-            //       pathBackground.Reset();
+            //       ImportVisuals.PathBackground.Reset();
             pathMarkSelection.Reset();
             pathRotaryInfo.Reset();
             pathDimension.Reset();
@@ -477,7 +477,7 @@ namespace GrblPlotter
             //	double dimX = Map.ZMax.X - Map.ZMin.X;
             float emSize = 2;
             float emOffset = emSize / 2;
-            GraphicsPath pathToDraw = pathBackground;
+            GraphicsPath pathToDraw = ImportVisuals.PathBackground;
             pathToDraw.Reset();
             pathToDraw.StartFigure();
             tmpOld = Map.GetCoordinates(0, 0);
@@ -534,11 +534,11 @@ namespace GrblPlotter
         {
             if (clear)
             {
-                pathBackground.Reset();
+                ImportVisuals.PathBackground.Reset();
                 coordListLandMark.Clear();
                 return;
             }
-            pathBackground = (GraphicsPath)pathPenDown.Clone();
+            ImportVisuals.PathBackground = (GraphicsPath)pathPenDown.Clone();
             coordListLandMark = new List<CoordByLine>();
             bool isArc;
             if ((coordList != null) && (coordList.Count > 0))
@@ -558,7 +558,7 @@ namespace GrblPlotter
         {
             Matrix matrix = new Matrix();
             matrix.Translate((float)(origWCOLandMark.X - Grbl.posWCO.X), (float)(origWCOLandMark.Y - Grbl.posWCO.Y));
-            pathBackground.Transform(matrix);
+            ImportVisuals.PathBackground.Transform(matrix);
             origWCOLandMark = (XyPoint)Grbl.posWCO;
 
             matrix.Reset();

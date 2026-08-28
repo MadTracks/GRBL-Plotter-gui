@@ -14,6 +14,7 @@
  *  TestEnv.Reset() icinde kendi kancalarini kuruyor.
  */
 
+using GrblPlotter.Helper;   // Dimensions
 using System;
 
 namespace GrblPlotter
@@ -53,6 +54,20 @@ namespace GrblPlotter
         /// icin kanca yapildi; kaldirilmasi ayri bir karar.
         /// </summary>
         public static Action<byte[]> PublishSvgToClipboard { get; set; } = _ => { };
+
+        /// <summary>
+        /// Cizicinin ayiklama gunlugunu yapilandirir. Motor ayni ayarlardan turetip
+        /// aktariyordu (VisuGCode.logEnable/logDetailed/logCoordinates); artik kanca.
+        /// </summary>
+        public static Action<bool, bool, bool> ConfigureVisualizerLogging { get; set; } = (a, b, c) => { };
+
+        /// <summary>
+        /// Import edilen grafigin olculerini ciziciye bildirir (eskiden motor
+        /// dogrudan VisuGCode.xyzSize'a yaziyordu).
+        /// </summary>
+        /// Dimensions su an internal oldugu icin bu kanca da internal. Core ayri bir
+        /// assembly olunca ya Dimensions public yapilmali ya da InternalsVisibleTo gerekir.
+        internal static Action<Dimensions> ReportDimension { get; set; } = _ => { };
 
         /// <summary>Goreli dosya yolunu mutlak hale getirir (SVG add-on dosyalari).</summary>
         public static Func<string, string> ResolvePath { get; set; } = path => path;

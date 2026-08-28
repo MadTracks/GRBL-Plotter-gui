@@ -385,7 +385,7 @@ namespace GrblPlotter
         {	// called by refresh btn, triggers main form to pick-up Gcode via GetCode()
             Logger.Trace("Update2DView");
             SendCodeEvent(new CmdEventArgs("update"));
-            //   VisuGCode.pathBackground;
+            //   ImportVisuals.PathBackground;
         }
 
         /* Read complete inkCanvas and generate GCode */
@@ -399,7 +399,7 @@ namespace GrblPlotter
             Logger.Trace("###### Import strokes {0}", strokeCount);
             if (strokeCount > 0)
             {
-                VisuGCode.pathBackground.Reset();
+                ImportVisuals.PathBackground.Reset();
                 Graphic.CleanUp();
                 Graphic.Init(Graphic.SourceType.Ink, "", null, null);
                 /*    Graphic.graphicInformation.ImportDxfConsiderZ = false;
@@ -458,7 +458,7 @@ namespace GrblPlotter
                 }
 
                 Graphic.CreateGCode();          // result is saved as stringbuilder in Graphic.GCode;
-                                                //	VisuGCode.pathBackground
+                                                //	ImportVisuals.PathBackground
 
                 /* restore settings */
                 /*     Properties.Settings.Default.importDepthFromWidthMax = origWidthMax;

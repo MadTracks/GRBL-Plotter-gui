@@ -1,4 +1,4 @@
-/*  GRBL-Plotter. Another GCode sender for GRBL.
+﻿/*  GRBL-Plotter. Another GCode sender for GRBL.
     This file is part of the GRBL-Plotter application.
    
     Copyright (C) 2019-2026 Sven Hasemann contact: svenhb@web.de
@@ -107,7 +107,7 @@ namespace GrblPlotter
                 rotation_matrix.RotateAt(angle, originR);
                 myPath.Transform(rotation_matrix);
             }
-            //    VisuGCode.pathBackground = (GraphicsPath)myPath.Clone();
+            //    ImportVisuals.PathBackground = (GraphicsPath)myPath.Clone();
 
             Matrix flip_matrix = new Matrix();
             flip_matrix.Scale(1, -1);

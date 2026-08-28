@@ -35,7 +35,7 @@
  * 2019-11-30 new line 913 offset via mouse move 
  * 2020-01-10 init path = pathPenUp in line 259
  * 2020-01-13 convert GCodeVisuAndTransform to a static class
- * 2020-07-24 pathBackground.Reset() after code-rotation, -scaling, -offset
+ * 2020-07-24 ImportVisuals.PathBackground.Reset() after code-rotation, -scaling, -offset
  * 2020-07-27 clean line - replace ' by "  313, 327
  * 2020-08-13 bug fix transformGCodeRotate, transformGCodeScale with G91 
  * 2020-12-16 add markSelectedTile 

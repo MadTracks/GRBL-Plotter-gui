@@ -528,16 +528,16 @@ namespace GrblPlotter
                 double thickness = Math.Max(Math.Abs(zCut), Math.Abs(zNotch));
                 double posY = -1.6 * emSize - thickness;// notchWidth + 2;
                 double posYTop = posY + thickness;
-                VisuGCode.pathBackground.StartFigure();
-                VisuGCode.pathBackground.AddLine(0, (float)posY, (float)actualXY.X, (float)posY);
-                VisuGCode.pathBackground.StartFigure();
+                ImportVisuals.PathBackground.StartFigure();
+                ImportVisuals.PathBackground.AddLine(0, (float)posY, (float)actualXY.X, (float)posY);
+                ImportVisuals.PathBackground.StartFigure();
 
                 double lastEnd = toolDistance / 2;
                 foreach (Point tmp in backgroundNotchStartEnd)
                 {
-                    VisuGCode.pathBackground.StartFigure();
+                    ImportVisuals.PathBackground.StartFigure();
                     if ((tmp.X > 0) && (lastEnd < tmp.X) && (lastEnd < actualXY.X))
-                    { VisuGCode.pathBackground.AddLine((float)lastEnd, (float)posYTop, (float)tmp.X, (float)posYTop); }
+                    { ImportVisuals.PathBackground.AddLine((float)lastEnd, (float)posYTop, (float)tmp.X, (float)posYTop); }
                     lastEnd = tmp.Y;
                 }
             }
@@ -570,9 +570,9 @@ namespace GrblPlotter
                 if ((backgroundNotchProperties & (uint)1) > 0)	// go full depth
                     y = (float)posY;
 
-                VisuGCode.pathBackground.StartFigure();
-                VisuGCode.pathBackground.AddLine(x1, y1, (float)actualXY.X, y);
-                VisuGCode.pathBackground.AddLine((float)actualXY.X, y, x2, y2);
+                ImportVisuals.PathBackground.StartFigure();
+                ImportVisuals.PathBackground.AddLine(x1, y1, (float)actualXY.X, y);
+                ImportVisuals.PathBackground.AddLine((float)actualXY.X, y, x2, y2);
             }
             void AddBackgroundNeededNotchX(double width)
             {
@@ -586,10 +586,10 @@ namespace GrblPlotter
                 double x1 = actualXY.X - dX;
                 double x2 = actualXY.X + dX;
                 double y = posYTop - Math.Abs(zNotch);
-                VisuGCode.pathBackground.StartFigure();
-                VisuGCode.pathBackground.AddLine((float)x1, (float)posYTop + 5, (float)x1, (float)posYTop + 1);
-                VisuGCode.pathBackground.StartFigure();
-                VisuGCode.pathBackground.AddLine((float)x2, (float)posYTop + 1, (float)x2, (float)posYTop + 5);
+                ImportVisuals.PathBackground.StartFigure();
+                ImportVisuals.PathBackground.AddLine((float)x1, (float)posYTop + 5, (float)x1, (float)posYTop + 1);
+                ImportVisuals.PathBackground.StartFigure();
+                ImportVisuals.PathBackground.AddLine((float)x2, (float)posYTop + 1, (float)x2, (float)posYTop + 5);
             }
         }
 
@@ -619,8 +619,8 @@ namespace GrblPlotter
             Logger.Info("AddBackgroundText x:{0} y:{1}  emSize:{2}  text:{3}", pos.X, pos.Y, emSize, txt);
             System.Drawing.Drawing2D.Matrix matrix = new System.Drawing.Drawing2D.Matrix();
             matrix.Scale(1, -1);
-            VisuGCode.pathBackground.StartFigure();
-            VisuGCode.pathBackground.Transform(matrix);
+            ImportVisuals.PathBackground.StartFigure();
+            ImportVisuals.PathBackground.Transform(matrix);
             float centerX = (float)pos.X;// (float)((clipMax.X + clipMin.X) / 2);
             float centerY = (float)pos.Y;// (float)((clipMax.Y + clipMin.Y) / 2);
 
@@ -632,8 +632,8 @@ namespace GrblPlotter
                     LineAlignment = System.Drawing.StringAlignment.Center
                 };
                 System.Drawing.FontFamily myFont = new System.Drawing.FontFamily("Arial");
-                VisuGCode.pathBackground.AddString(txt, myFont, (int)System.Drawing.FontStyle.Regular, emSize, new System.Drawing.PointF(centerX, -centerY), sFormat);
-                VisuGCode.pathBackground.Transform(matrix);
+                ImportVisuals.PathBackground.AddString(txt, myFont, (int)System.Drawing.FontStyle.Regular, emSize, new System.Drawing.PointF(centerX, -centerY), sFormat);
+                ImportVisuals.PathBackground.Transform(matrix);
                 myFont.Dispose();
                 sFormat.Dispose();
             }

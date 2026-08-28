@@ -349,11 +349,11 @@ namespace GrblPlotter
             SetEditMode(false);
 
             VisuGCode.MarkSelectedFigure(-1);           // hide highlight
-                                                        //        VisuGCode.pathBackground.Reset();
+                                                        //        ImportVisuals.PathBackground.Reset();
             Grbl.PosMarker = new XyzPoint(0, 0, 0);
             if (cleanupGraphic)
             {
-                VisuGCode.pathBackground.Reset();
+                ImportVisuals.PathBackground.Reset();
                 Graphic.CleanUp();  // clear old data
             }
             StatusStripSet(0, "Start import", Color.LightYellow);

@@ -349,7 +349,7 @@ namespace GrblPlotter
                     e.DrawPath(penTool, VisuGCode.pathToolTable);
                 if (Properties.Settings.Default.guiBackgroundShow && !VisuGCode.ShiftTilePaths)
                 {
-                    e.DrawPath(penBackgroundPath, VisuGCode.pathBackground);
+                    e.DrawPath(penBackgroundPath, ImportVisuals.PathBackground);
 
                     e.DrawPath(penBackgroundPath, Graphic.pathBackground);
                     e.FillPath(brushBackgroundPath, Graphic.pathBackground);
@@ -1395,7 +1395,7 @@ namespace GrblPlotter
             NewCodeEnd();
             //    TransformEnd();
             FoldBlocksByLevel(foldLevelSelected);
-            VisuGCode.pathBackground.Reset();
+            ImportVisuals.PathBackground.Reset();
         }
 
         private void CmsPicBoxMoveSelectedPathInCode_Click(object sender, EventArgs e)
@@ -1422,7 +1422,7 @@ namespace GrblPlotter
                     resetView = true;
                     SetEditMode(false);
                     VisuGCode.MarkSelectedFigure(-1);           // hide highlight
-                    VisuGCode.pathBackground.Reset();
+                    ImportVisuals.PathBackground.Reset();
 
                     Logger.Info("▌ Reverse path figureNr:{0}  figureOrder:{1}  GroupIdOrder:{2}", XmlMarker.lastFigure.FigureNr, string.Join(",", XmlMarker.GetFigureIdOrder()), string.Join(",", XmlMarker.GetGroupIdOrder()));
                     if (Graphic.ReDoReversePath(XmlMarker.lastFigure.FigureNr, posMoveStart, XmlMarker.GetFigureIdOrder(), XmlMarker.GetGroupIdOrder(), true))
@@ -1447,7 +1447,7 @@ namespace GrblPlotter
                     resetView = true;
                     SetEditMode(false);
                     VisuGCode.MarkSelectedFigure(-1);           // hide highlight
-                    VisuGCode.pathBackground.Reset();
+                    ImportVisuals.PathBackground.Reset();
 
                     Logger.Info("▌ Rotate path figureNr:{0}  figureOrder:{1}  GroupIdOrder:{2}", XmlMarker.lastFigure.FigureNr, string.Join(",", XmlMarker.GetFigureIdOrder()), string.Join(",", XmlMarker.GetGroupIdOrder()));
                     if (Graphic.ReDoReversePath(XmlMarker.lastFigure.FigureNr, posMoveStart, XmlMarker.GetFigureIdOrder(), XmlMarker.GetGroupIdOrder(), false))

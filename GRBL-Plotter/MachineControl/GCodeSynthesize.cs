@@ -1,4 +1,4 @@
-/*  GRBL-Plotter. Another GCode sender for GRBL.
+﻿/*  GRBL-Plotter. Another GCode sender for GRBL.
     This file is part of the GRBL-Plotter application.
    
     Copyright (C) 2015-2025 Sven Hasemann contact: svenhb@web.de
@@ -70,7 +70,7 @@ namespace GrblPlotter
         public static void ClearHeightMap()
         {
             pathHeightMap.Reset();
-            pathBackground.Reset();
+            ImportVisuals.PathBackground.Reset();
         }
 
         /// <summary>

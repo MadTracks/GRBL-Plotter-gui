@@ -56,6 +56,9 @@ namespace GrblPlotter
             ImportHost.ResolvePath     = Datapath.MakeAbsolutePath;
             ImportHost.MachinePositionXY = () => new System.Windows.Point(Grbl.posWork.X, Grbl.posWork.Y);
             ImportHost.MachineHasAxisA   = () => Grbl.axisA;
+            ImportHost.ConfigureVisualizerLogging = (en, det, coord) =>
+            { VisuGCode.logEnable = en; VisuGCode.logDetailed = det; VisuGCode.logCoordinates = coord; };
+            ImportHost.ReportDimension = dim => VisuGCode.xyzSize.AddDimensionXY(dim);
             ImportHost.PublishSvgToClipboard = bytes =>
             {
                 using (var ms = new System.IO.MemoryStream(bytes))

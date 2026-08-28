@@ -312,7 +312,7 @@ namespace GrblPlotter
                     }
                 }
             }
-            pathBackground.Reset();
+            ImportVisuals.PathBackground.Reset();
             return CreateGCodeProg();
         }
 
@@ -416,7 +416,7 @@ namespace GrblPlotter
                     oldLine = new GcodeByLine(gcline);   // get copy of newLine
                 }
             }
-            pathBackground.Reset();
+            ImportVisuals.PathBackground.Reset();
             return CreateGCodeProg();
         }
 
@@ -508,7 +508,7 @@ namespace GrblPlotter
                     oldLine = new GcodeByLine(gcline);   // get copy of newLine
                 }
             }
-            pathBackground.Reset();
+            ImportVisuals.PathBackground.Reset();
             return CreateGCodeProg();
         }
 
@@ -534,12 +534,12 @@ namespace GrblPlotter
 
             if (lastFigureNumber > 0)
             {
-                pathBackground = (GraphicsPath)pathMarkSelection.Clone();
+                ImportVisuals.PathBackground = (GraphicsPath)pathMarkSelection.Clone();
                 origWCOLandMark = (XyPoint)Grbl.posWCO;
             }
             else
             {
-                pathBackground = (GraphicsPath)pathPenDown.Clone();
+                ImportVisuals.PathBackground = (GraphicsPath)pathPenDown.Clone();
                 origWCOLandMark = (XyPoint)Grbl.posWCO;
             }
 

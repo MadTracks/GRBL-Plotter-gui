@@ -686,7 +686,7 @@ namespace GrblPlotter
 
         /*     private static void CreateGraphicsPathAddCorner()
              {
-                 GraphicsPath path = VisuGCode.pathBackground;
+                 GraphicsPath path = ImportVisuals.PathBackground;
                  path.StartFigure();
              }*/
 

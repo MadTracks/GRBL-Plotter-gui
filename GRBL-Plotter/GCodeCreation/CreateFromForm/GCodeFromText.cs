@@ -274,7 +274,7 @@ namespace GrblPlotter
         /********************************************************************/
         public void CreateText()
         {
-            VisuGCode.pathBackground.Reset();
+            ImportVisuals.PathBackground.Reset();
             Graphic.CleanUp();
             Graphic.Init(Graphic.SourceType.Text, "", null, null);
             if (!isDevice)

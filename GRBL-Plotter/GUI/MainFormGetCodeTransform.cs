@@ -238,7 +238,7 @@ namespace GrblPlotter
 
                 SetLastLoadedFile(sourceForm, "");
                 if (backgroundPath != null)
-                    VisuGCode.pathBackground = (GraphicsPath)backgroundPath.Clone();
+                    ImportVisuals.PathBackground = (GraphicsPath)backgroundPath.Clone();
                 NewCodeEnd();       // InsertCodeFromForm with insertCode
 
                 FoldBlocksByLevel(foldLevelSelected);
@@ -256,7 +256,7 @@ namespace GrblPlotter
                 SetFctbCodeText(sourceGCode);   // InsertCodeFromForm
                 SetLastLoadedFile(sourceForm, "");
                 if (backgroundPath != null)
-                    VisuGCode.pathBackground = (GraphicsPath)backgroundPath.Clone();
+                    ImportVisuals.PathBackground = (GraphicsPath)backgroundPath.Clone();
                 NewCodeEnd();       // InsertCodeFromForm without insertCode
 
                 FoldBlocksByLevel(foldLevelSelected);
@@ -366,7 +366,7 @@ namespace GrblPlotter
                     else if (!String.IsNullOrEmpty(_image_form.ImageGCode))
                     {
 
-                        VisuGCode.pathBackground.Reset();
+                        ImportVisuals.PathBackground.Reset();
                         NewCodeStart(false);             // GetGCodeFromImage
                         SetFctbCodeText(_image_form.ImageGCode);
                         if (Properties.Settings.Default.importImageResoApply)

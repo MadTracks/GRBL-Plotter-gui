@@ -360,7 +360,7 @@ namespace GrblPlotter
             bool useResoAsPenWidth = cBResolutionPenWidth.Checked;
             double startX, startY;
 
-            VisuGCode.pathBackground.Reset();
+            ImportVisuals.PathBackground.Reset();
             Graphic.CleanUp();
             Graphic.Init(Graphic.SourceType.ImageForm, "", null, null);
             Graphic.SetType("Image");

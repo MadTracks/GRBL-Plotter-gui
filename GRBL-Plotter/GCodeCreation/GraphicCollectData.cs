@@ -26,7 +26,7 @@
  * 2020-11-25 add RemoveIntermediateSteps
  * 2020-12-02 bug fix missing tile-commands, because of no grouping in line 476
  * 2020-12-08 add BackgroundWorker updates
- * 2020-12-16 line 440 lock (lockObject) to protect VisuGCode.pathBackground from other access
+ * 2020-12-16 line 440 lock (lockObject) to protect ImportVisuals.PathBackground from other access
  * 2021-01-21 addFrame, MultiplyGraphics
  * 2021-03-25 line 375 in SetPenWidth remove leading '#'
  * 2021-04-16 add offset for tiling in function ClipCode line 924 addOnX
@@ -235,9 +235,11 @@ namespace GrblPlotter
             logProperties = logEnable && ((logFlags & (uint)LogEnables.Properties) > 0);
             logModification = logEnable && ((logFlags & (uint)LogEnables.PathModification) > 0);
 
-            VisuGCode.logEnable = ImportSettings.Current.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level4) > 0);
-            VisuGCode.logDetailed = VisuGCode.logEnable && ((logFlags & (uint)LogEnables.Detailed) > 0);
-            VisuGCode.logCoordinates = VisuGCode.logEnable && ((logFlags & (uint)LogEnables.Coordinates) > 0);
+            bool visuLog = ImportSettings.Current.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level4) > 0);
+            ImportHost.ConfigureVisualizerLogging(visuLog,
+                visuLog && ((logFlags & (uint)LogEnables.Detailed) > 0),
+                visuLog && ((logFlags & (uint)LogEnables.Coordinates) > 0));
+
 
             backgroundWorker = worker;
             backgroundEvent = e;
@@ -1107,9 +1109,9 @@ namespace GrblPlotter
             object lockObject = new object();
             Logger.Info("●●● Show original graphics in 2D-view");
             lock (lockObject)
-            { CreateGraphicsPath(completeGraphic, VisuGCode.pathBackground); }
+            { CreateGraphicsPath(completeGraphic, ImportVisuals.PathBackground); }
 
-            VisuGCode.xyzSize.AddDimensionXY(Graphic.actualDimension);
+            ImportHost.ReportDimension(Graphic.actualDimension);
             //    VisuGCode.CalcDrawingArea();                                // calc ruler dimension
             backgroundWorker?.ReportProgress(0, new MyUserState { Value = (actOpt * 100 / maxOpt), Content = "show" });
 
@@ -1261,7 +1263,7 @@ namespace GrblPlotter
             }
 
 
-            VisuGCode.xyzSize.AddDimensionXY(Graphic.actualDimension);
+            ImportHost.ReportDimension(Graphic.actualDimension);
             SetHeaderInfo(string.Format(" Dimension XY: {0:0.0} {1:0.0} ", Graphic.actualDimension.dimx, Graphic.actualDimension.dimy));
 
 			
