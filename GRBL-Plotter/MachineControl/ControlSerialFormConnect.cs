@@ -54,8 +54,8 @@ namespace GrblPlotter
             rxErrorCount = 0;
             tryDoSerialConnection = true;
             rtbLog.Clear();
-            Grbl.isMarlin = isMarlin = Properties.Settings.Default.ctrlConnectMarlin;
-            if (isMarlin)
+            Grbl.isMarlin = connection.IsMarlin = Properties.Settings.Default.ctrlConnectMarlin;
+            if (connection.IsMarlin)
                 AddToLog("Force connection to Marlin");
 
             useEthernet = CbEthernetUse.Checked;
@@ -196,7 +196,7 @@ namespace GrblPlotter
                 BtnOpenPortEthernet.Enabled = true;
                 BtnOpenPortEthernet.Text = Localization.GetString("serialOpen");
             }
-            if (iamSerial == 1) { Grbl.isConnected = SerialPortOpen = IsConnectedToGrbl(); }
+            if (connection.PortNumber == 1) { Grbl.isConnected = SerialPortOpen = IsConnectedToGrbl(); }
             OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.unknown, connection.Machine, mParserState, ""));// lastCmd));
             UpdateControls();
         }
@@ -205,7 +205,7 @@ namespace GrblPlotter
         {
             BtnOpenPortSerial.Text = Localization.GetString("serialClose");  // "Close";
             isDataProcessing = true;
-            if (iamSerial == 1)
+            if (connection.PortNumber == 1)
             {
                 Grbl.isConnected = IsConnectedToGrbl();
                 Grbl.lastMessage = msg;

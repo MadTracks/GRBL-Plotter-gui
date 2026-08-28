@@ -47,7 +47,7 @@
 */
 
 // OnRaiseStreamEvent(new StreamEventArgs((int)lineNr, codeFinish, buffFinish, status));
-// OnRaisePosEvent(new PosEventArgs(posWork, posMachine, connection.State, connection.Machine, mParserState, rxString));// lastCmd));
+// OnRaisePosEvent(new PosEventArgs(posWork, posMachine, connection.State, connection.Machine, mParserState, connection.RxString));// lastCmd));
 
 using System;
 using System.Collections.Generic;
@@ -102,8 +102,8 @@ namespace GrblPlotter
         public void StartStreaming(IList<string> gCodeList, int startAtLine, int stopAtLine, bool check)
         {
             lowLevelPerformance = Properties.Settings.Default.grblPollIntervalReduce;
-            grblCharacterCounting = Properties.Settings.Default.grblStreamingProtocol1 && !isMarlin;
-            Logger.Info("▼▼▼▼▼ Ser:{0} startStreaming at line:{1} to line:{2} ▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼", iamSerial, startAtLine, stopAtLine);
+            grblCharacterCounting = Properties.Settings.Default.grblStreamingProtocol1 && !connection.IsMarlin;
+            Logger.Info("▼▼▼▼▼ Ser:{0} startStreaming at line:{1} to line:{2} ▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼", connection.PortNumber, startAtLine, stopAtLine);
             SetToolChangeCommand();
 
             string infoProtocol = "Streaming Protocol: ";
@@ -128,7 +128,7 @@ namespace GrblPlotter
             Logger.Info("Poll frequency:{0}  max. missing reports:{1}", 1000 / timerSerial.Interval, countMissingStatusReport);
 
             skipM30 = false;
-            lastError = "";
+            connection.LastError = "";
             countGrblError = 0;
             lastSentToCOM.Clear();
             ToolList.Init(" (StartStreaming)");       // FillToolListElements structure
@@ -523,7 +523,7 @@ namespace GrblPlotter
         public void PauseStreaming()
         {
             UpdateLogging();
-            //    if (logStartStop) Logger.Trace("Ser:{0} pauseStreaming()  isStreamingPause {1}   isStreamingRequestPause {2}   {3}", iamSerial, isStreamingPause, isStreamingRequestPause, ListInfoStream());
+            //    if (logStartStop) Logger.Trace("Ser:{0} pauseStreaming()  isStreamingPause {1}   isStreamingRequestPause {2}   {3}", connection.PortNumber, isStreamingPause, isStreamingRequestPause, ListInfoStream());
             // start pause			
             if (!isStreamingPause)
             {
@@ -806,7 +806,7 @@ namespace GrblPlotter
                     }
                     #endregion
 
-                    if (isMarlin)
+                    if (connection.IsMarlin)
                     {	// frequently insert M114 command into sendBuffer
                         if (updateMarlinPosition)// || (--insertMarlinCounter <= 0))
                         {

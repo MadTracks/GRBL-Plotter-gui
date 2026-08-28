@@ -75,7 +75,7 @@
 */
 
 // OnRaiseStreamEvent(new StreamEventArgs((int)lineNr, codeFinish, buffFinish, status));
-// OnRaisePosEvent(new PosEventArgs(posWork, posMachine, connection.State, connection.Machine, mParserState, rxString));// lastCmd));
+// OnRaisePosEvent(new PosEventArgs(posWork, posMachine, connection.State, connection.Machine, mParserState, connection.RxString));// lastCmd));
 
 using System;
 using System.Collections.Generic;
@@ -100,17 +100,14 @@ namespace GrblPlotter
 
         private readonly System.Timers.Timer timerSerial = new System.Timers.Timer();
 
-        private readonly int iamSerial = 1;
         private int axisCount = 0;
         private int rxErrorCount = 0;
         //		private int idleInterval = 500;		// timer intervall in IDLE state
 
-        private string rxString;
         private string actualPort = "";
         private readonly string formTitle = "";
         private string strCheckResult = "";		// result from grbl-setup check
 
-        internal string lastError = "";
         private int countGrblError = 0;
         private bool flag_closeForm = false;
         private bool tryDoSerialConnection = false;	// during connection setup show dots
@@ -141,7 +138,6 @@ namespace GrblPlotter
         private uint countPreventWaitForOkLock = 5;
         private int countLoggerUpdate = 0;
 
-        private bool isMarlin = false;
         private bool updateMarlinPosition = false;
         private bool getMarlinPositionWasSent = false;
     //    private readonly int insertMarlinCounterReload = 5;
@@ -190,9 +186,9 @@ namespace GrblPlotter
             connection.ClearLog = () => rtbLog.Clear();
             connection.SettingsReadStarted = () =>
             { btnCheckGRBLResult.Enabled = false; btnCheckGRBLResult.BackColor = SystemColors.Control; };
-            iamSerial = nr;
+            connection.PortNumber = nr;
             UpdateLogging();
-            Logger.Info("====== SerialForm {0} {1} START ======", iamSerial, txt);
+            Logger.Info("====== SerialForm {0} {1} START ======", connection.PortNumber, txt);
             formTitle = txt;
             Set2ndSerial(handle2);
             Set3rdSerial(handle3);
@@ -254,7 +250,7 @@ namespace GrblPlotter
             else
                 AddToLog("No auto-connect for ethernet");
 
-            if (iamSerial == 1)
+            if (connection.PortNumber == 1)
             {
                 Location = Properties.Settings.Default.locationSerForm1;
                 Size = Properties.Settings.Default.sizeSerForm1;
@@ -276,7 +272,7 @@ namespace GrblPlotter
 
         private void SerialForm_FormClosing(object sender, FormClosingEventArgs e)
         {
-            Logger.Trace("====== Try closing SerialForm {0} {1}", iamSerial, e.CloseReason);
+            Logger.Trace("====== Try closing SerialForm {0} {1}", connection.PortNumber, e.CloseReason);
             if ((e.CloseReason.ToString() == "ApplicationExitCall") || (e.CloseReason.ToString() == "FormOwnerClosing"))
             {
             //    isDataProcessing = false;
@@ -300,7 +296,7 @@ namespace GrblPlotter
                 e.Cancel = false;
                 flag_closeForm = true;
                 isDataProcessing = false;
-                Logger.Info("====== SerialForm {0} STOP ======", iamSerial);
+                Logger.Info("====== SerialForm {0} STOP ======", connection.PortNumber);
                 AddToLog("SerialForm STOP 1");
             }
             else 
@@ -310,7 +306,7 @@ namespace GrblPlotter
                     MessageBox.Show(Localization.GetString("serialCloseError"), Localization.GetString("mainAttention"));    //"Serial Connection is needed.\r\nClose main window instead","Attention");
                 }
                 e.Cancel = true;
-                Logger.Trace("------ Closing SerialForm {0} canceled", iamSerial);
+                Logger.Trace("------ Closing SerialForm {0} canceled", connection.PortNumber);
             }
         }
         private void SerialForm_Resize(object sender, EventArgs e)
@@ -427,7 +423,7 @@ namespace GrblPlotter
             }
 
             SerialPortOpen = IsConnectedToGrbl();
-            if (iamSerial == 1) { Grbl.isConnected = SerialPortOpen; }
+            if (connection.PortNumber == 1) { Grbl.isConnected = SerialPortOpen; }
 
             if (logTransmit) Logger.Trace("TimerSerial_Tick SerialPortOpen:{0} IsConnectedToGrbl():{1} serialPortError:{2}", SerialPortOpen, IsConnectedToGrbl(), serialPortError);
 
@@ -438,8 +434,8 @@ namespace GrblPlotter
                 AddToLog("\r* Lost connection, close port at " + GetTimeStampString());
                 AddToLog("* Last line-nr. sent: " + streamingBuffer.GetSentLineNr() + "   confirmed: " + streamingBuffer.GetConfirmedLineNr());
                 Logger.Error("⚠⚠⚠ Lost connection, close port. Last sent:{0}  confirmed:{1}", streamingBuffer.GetSentLineNr(), streamingBuffer.GetConfirmedLineNr());
-                EventCollector.SetCommunication(string.Format("CLost{0}", iamSerial), true);
-                Grbl.lastMessage = lastError = "Lost connection, close port";
+                EventCollector.SetCommunication(string.Format("CLost{0}", connection.PortNumber), true);
+                Grbl.lastMessage = connection.LastError = "Lost connection, close port";
 
                 SendStreamEvent(GrblStreaming.error);		// SaveStreamingStatus
                 OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.notConnected, connection.Machine, mParserState, Grbl.lastMessage));
@@ -460,7 +456,7 @@ namespace GrblPlotter
                 {
                     //		if (resetProcessed)		// only poll status if reset was successfully recognized
                     {
-                        if (isMarlin)
+                        if (connection.IsMarlin)
                         {
                             if (!isStreaming) { SerialPortDataSend("M114" + lineEndTXmarlin); getMarlinPositionWasSent = true; }    // marlin pos request
                                                                                                                                     // if isSteaming, insert M114 in PreProcessStreaming
@@ -481,7 +477,7 @@ namespace GrblPlotter
                 catch (TimeoutException err)
                 {
                     serialPortError = true;
-                    Logger.Error(err, "Ser:{0} GRBL status could not be queried (send ?) TimeoutException rtsrResponse:{1} ", iamSerial, rtsrResponse);
+                    Logger.Error(err, "Ser:{0} GRBL status could not be queried (send ?) TimeoutException rtsrResponse:{1} ", connection.PortNumber, rtsrResponse);
                     LogError("! GRBL status could not be queried " + rtsrResponse, err);
                     ResetStreaming();
                     DisconnectFromGrbl(null, null);   // ClosePortSerial();
@@ -489,29 +485,29 @@ namespace GrblPlotter
                 catch (InvalidOperationException err)
                 {
                     serialPortError = true;
-                    Logger.Error(err, "Ser:{0} GRBL status could not be queried (send ?) or (send M114) in TimerSerial_Tick ", iamSerial);
+                    Logger.Error(err, "Ser:{0} GRBL status could not be queried (send ?) or (send M114) in TimerSerial_Tick ", connection.PortNumber);
                     LogError("! GRBL status could not be queried " + rtsrResponse, err);
                     ResetStreaming();
                     DisconnectFromGrbl(null, null);   // ClosePortSerial();
                 }
                 catch (Exception err)
                 {
-                    Logger.Error(err, "Ser:{0} unknown error in TimerSerial_Tick", iamSerial);
+                    Logger.Error(err, "Ser:{0} unknown error in TimerSerial_Tick", connection.PortNumber);
                 }
 
                 /* missing status reports ??? */
-                if (!isMarlin && !isHoming && (countMissingStatusReport-- <= 0))
+                if (!connection.IsMarlin && !isHoming && (countMissingStatusReport-- <= 0))
                 {
                     if (Math.Abs(rtsrResponse) > 10)
                     {
-                        if (resetProcessed) lastError = string.Format("Missing {0} Real-time Status Reports per 10 seconds. Interval:{1}", rtsrResponse, timerSerial.Interval);
+                        if (resetProcessed) connection.LastError = string.Format("Missing {0} Real-time Status Reports per 10 seconds. Interval:{1}", rtsrResponse, timerSerial.Interval);
                         timerSerial.Interval += 200;    // reduce polling frequency
 
-                        if (iamSerial == 1)
-                            Grbl.lastMessage = lastError;
+                        if (connection.PortNumber == 1)
+                            Grbl.lastMessage = connection.LastError;
                         if (resetProcessed) AddToLog("\r\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-                        if (resetProcessed) AddToLog(lastError);
-                        Logger.Error("Ser:{0}  {1}", iamSerial, lastError);
+                        if (resetProcessed) AddToLog(connection.LastError);
+                        Logger.Error("Ser:{0}  {1}", connection.PortNumber, connection.LastError);
 
                         //   if (!resetProcessed)    // try to get Marlin response - removed 2022-04-08
                         {
@@ -540,7 +536,7 @@ namespace GrblPlotter
                         if (countStateReset == 4)
                         {
                             SerialPortOpen = IsConnectedToGrbl();
-                            if (iamSerial == 1) { Grbl.isConnected = IsConnectedToGrbl(); }
+                            if (connection.PortNumber == 1) { Grbl.isConnected = IsConnectedToGrbl(); }
                             SendResetEvent();
                         }
                         else if (countStateReset == 1)
@@ -606,7 +602,7 @@ namespace GrblPlotter
         {
             try
             {
-                if (iamSerial == 1)
+                if (connection.PortNumber == 1)
                 {
                     cbPort.Text = Properties.Settings.Default.serialPort1;
                     cbBaud.Text = Properties.Settings.Default.serialBaud1;
@@ -625,7 +621,7 @@ namespace GrblPlotter
             }
             catch (Exception e)
             {
-                Logger.Error(e, "Ser:{0}  -loadSettings-", iamSerial);
+                Logger.Error(e, "Ser:{0}  -loadSettings-", connection.PortNumber);
                 LogError("! Loading settings", e);
             }
         }
@@ -633,7 +629,7 @@ namespace GrblPlotter
         {
             try
             {
-                if (iamSerial == 1)
+                if (connection.PortNumber == 1)
                 {
                     Properties.Settings.Default.locationSerForm1 = Location;
                     Properties.Settings.Default.sizeSerForm1 = Size;
@@ -664,7 +660,7 @@ namespace GrblPlotter
             }
             catch (Exception e)
             {
-                Logger.Error(e, "Ser:{0} -saveSettings-", iamSerial);
+                Logger.Error(e, "Ser:{0} -saveSettings-", connection.PortNumber);
                 LogError("! Saving settings", e);
             }
         }
@@ -727,7 +723,7 @@ namespace GrblPlotter
             serialPortError = false;
             try
             {
-                Logger.Info("Ser:{0}, ==== openPort '{1}' @ {2} Bd ======", iamSerial, cbPort.Text, cbBaud.Text);
+                Logger.Info("Ser:{0}, ==== openPort '{1}' @ {2} Bd ======", connection.PortNumber, cbPort.Text, cbBaud.Text);
                 serialPort.PortName = actualPort = cbPort.Text;
                 serialPort.DataBits = 8;
                 serialPort.BaudRate = Convert.ToInt32(cbBaud.Text);
@@ -747,7 +743,7 @@ namespace GrblPlotter
                         { SerialPortFixer.Execute(cbPort.Text); }
                         catch (Exception err)
                         {
-                            Logger.Error(err, "Ser:{0} -SerialPortFixer- ", iamSerial);
+                            Logger.Error(err, "Ser:{0} -SerialPortFixer- ", connection.PortNumber);
                             errorOnOpen = true;
                             serialPortError = true;
                         }
@@ -760,8 +756,8 @@ namespace GrblPlotter
                 {
                     tryDoSerialConnection = false;
                     AddToLog("* " + cbPort.Text + " not available\r\n");
-                    Logger.Warn("⚠ Ser:{0}, Port '{1}' not available", iamSerial, cbPort.Text);
-                    if (iamSerial == 1)
+                    Logger.Warn("⚠ Ser:{0}, Port '{1}' not available", connection.PortNumber, cbPort.Text);
+                    if (connection.PortNumber == 1)
                         Grbl.lastMessage = "Open COM Port: " + cbPort.Text + " failed";
                 }
                 else                            // last used port is available
@@ -777,11 +773,11 @@ namespace GrblPlotter
             catch (Exception err)
             {
                 tryDoSerialConnection = false;
-                Logger.Error(err, "Ser:{0} -openPort-", iamSerial);
-                EventCollector.SetCommunication(string.Format("COpS{0}", iamSerial));
+                Logger.Error(err, "Ser:{0} -openPort-", connection.PortNumber);
+                EventCollector.SetCommunication(string.Format("COpS{0}", connection.PortNumber));
                 countMinimizeForm = 0;
                 LogError("! Opening port", err);
-                if (iamSerial == 1) { Grbl.isConnected = SerialPortOpen = IsConnectedToGrbl(); }
+                if (connection.PortNumber == 1) { Grbl.isConnected = SerialPortOpen = IsConnectedToGrbl(); }
                 UpdateControls();
                 BtnOpenPortSerial.Text = Localization.GetString("serialOpen");  // "Open";   
             }
@@ -794,7 +790,7 @@ namespace GrblPlotter
             {
                 if (serialPort.IsOpen)
                 {
-                    Logger.Info("Ser:{0}, ==== closePort {1} ====", iamSerial, actualPort);
+                    Logger.Info("Ser:{0}, ==== closePort {1} ====", connection.PortNumber, actualPort);
                     AddToLog("SerialForm STOP 2");
                     serialPort.Close();
                 }
@@ -811,7 +807,7 @@ namespace GrblPlotter
             }
             catch (Exception err)
             {
-                Logger.Error(err, "Ser:{0} -closePort- ", iamSerial);
+                Logger.Error(err, "Ser:{0} -closePort- ", connection.PortNumber);
                 LogError("! Closing port", err);
                 if (!flag_closeForm)
                 { UpdateControls(); }
@@ -838,7 +834,7 @@ namespace GrblPlotter
                     }
                     catch (TimeoutException err)
                     {
-                        Logger.Error(err, "Ser:{0} Error sending reset (Ctrl-X)", iamSerial);
+                        Logger.Error(err, "Ser:{0} Error sending reset (Ctrl-X)", connection.PortNumber);
                         ResetStreaming();
                         serialPortError = true;
                         timerSerial.Enabled = false;
@@ -848,7 +844,7 @@ namespace GrblPlotter
                     }
                     catch (Exception err)
                     {
-                        Logger.Error(err, "Ser:{0} Error sending reset (Ctrl-X)", iamSerial);
+                        Logger.Error(err, "Ser:{0} Error sending reset (Ctrl-X)", connection.PortNumber);
                         LogError("! Closing port", err);
                         if (!flag_closeForm)
                         { UpdateControls(); }
@@ -889,7 +885,7 @@ namespace GrblPlotter
             ToolInSpindle = false;
             externalProbe = false;
             countPreventOutput = 0; countPreventEvent = 0;
-            if (iamSerial == 1)
+            if (connection.PortNumber == 1)
                 Grbl.Clear();
             UpdateControls();
             rxErrorCount = 0;
@@ -899,8 +895,8 @@ namespace GrblPlotter
             connection.State = GrblState.unknown;
             connection.Machine.Clear();
             mParserState.Reset();
-            //		if (iamSerial == 1)
-            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, connection.State, connection.Machine, mParserState, rxString));// lastCmd));
+            //		if (connection.PortNumber == 1)
+            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, connection.State, connection.Machine, mParserState, connection.RxString));// lastCmd));
         }
 
         public void GrblReset(bool savePos)      //Stop/reset button
@@ -909,7 +905,7 @@ namespace GrblPlotter
             AddToLog("> [CTRL-X] reset");
             resetProcessed = false;
             JustgrblReset();
-            if (iamSerial == 1)
+            if (connection.PortNumber == 1)
             {
                 Grbl.lastMessage = "RESET, waiting for response of grbl-controller";
                 SendResetEvent();
@@ -923,7 +919,7 @@ namespace GrblPlotter
                 return;
             resetProcessed = false;
             bool savePos = true;
-            Grbl.isMarlin = isMarlin = Properties.Settings.Default.ctrlConnectMarlin;
+            Grbl.isMarlin = connection.IsMarlin = Properties.Settings.Default.ctrlConnectMarlin;
             if (serialPort.IsOpen)
             {
                 try
@@ -936,7 +932,7 @@ namespace GrblPlotter
                     AddToLog("> DTR/RTS reset");
                     serialPort.DtrEnable = false;
                     serialPort.RtsEnable = false;
-                    if (iamSerial == 1)
+                    if (connection.PortNumber == 1)
                     {
                         Grbl.lastMessage = "Hard-RESET, waiting for response of grbl-controller";
                         Logger.Info("RESET_grbl send DTR/RTS reset ⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠");
@@ -945,7 +941,7 @@ namespace GrblPlotter
                 catch (Exception err)
                 {
                     Logger.Error(err, "GrblHardReset");
-                    EventCollector.SetCommunication(string.Format("CRst{0}-{1}", iamSerial, err.Message));
+                    EventCollector.SetCommunication(string.Format("CRst{0}-{1}", connection.PortNumber, err.Message));
                     AddToLog("> DTR/RTS reset ERROR " + err.Message);
                 }
             }
@@ -973,8 +969,8 @@ namespace GrblPlotter
             {
                 try
                 {
-                    rxString = string.Empty;
-                    rxString = serialPort.ReadTo(lineEndRX).Trim();  //read line from grbl, discard CR LF
+                    connection.RxString = string.Empty;
+                    connection.RxString = serialPort.ReadTo(lineEndRX).Trim();  //read line from grbl, discard CR LF
                     isDataProcessing = true;
                     if (!lowLevelPerformance)
                         this.BeginInvoke(new EventHandler(ProcessMessages));        //tigger rx process 2020-09-16 change from Invoke to BeginInvoke
@@ -989,12 +985,12 @@ namespace GrblPlotter
                     Logger.Error(err1, "TimeoutException try:{0} ", rxErrorCount);
                     AddToLog("Error reading line from serial port - correct baud rate? Try:" + rxErrorCount.ToString());
                     if (serialPort.IsOpen)
-                        rxString = serialPort.ReadExisting().Trim();
-                    Logger.Error("ReadExisting '{0}'", rxString);
+                        connection.RxString = serialPort.ReadExisting().Trim();
+                    Logger.Error("ReadExisting '{0}'", connection.RxString);
 
                     if (++rxErrorCount > 2)
                     {
-                        EventCollector.SetCommunication(string.Format("CRSa{0}-{1}", iamSerial, err1.Message));
+                        EventCollector.SetCommunication(string.Format("CRSa{0}-{1}", connection.PortNumber, err1.Message));
                         this.BeginInvoke(new EventHandler(ClosePortSerial));    //closePort();
                         connection.State = GrblState.notConnected;
                         Grbl.lastMessage = "Serial timeout exception - correct baud rate?";
@@ -1007,15 +1003,15 @@ namespace GrblPlotter
                     if (++rxErrorCount > 2)
                     {
                         AddToLog("Close port after 3 retries");
-                        Logger.Error(err, "Ser:{0} -DataReceived- Close port after 3 retries", iamSerial);
+                        Logger.Error(err, "Ser:{0} -DataReceived- Close port after 3 retries", connection.PortNumber);
                         this.BeginInvoke(new EventHandler(ClosePortSerial));    //closePort();
                     }
                     else
-                        Logger.Error(err, "Ser:{0} -DataReceived- ", iamSerial);
+                        Logger.Error(err, "Ser:{0} -DataReceived- ", connection.PortNumber);
 
                     connection.State = GrblState.notConnected;
                     Grbl.lastMessage = "Serial receive exception - correct baud rate?";
-                    EventCollector.SetCommunication(string.Format("CRSb{0}-{1}", iamSerial, err.Message));
+                    EventCollector.SetCommunication(string.Format("CRSb{0}-{1}", connection.PortNumber, err.Message));
                     OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.notConnected, connection.Machine, mParserState, Grbl.lastMessage));
                 }
             }
@@ -1068,7 +1064,7 @@ namespace GrblPlotter
                 }
                 if (!String.IsNullOrEmpty(line))
                 {
-                    rxString = line;
+                    connection.RxString = line;
                     //	Logger.Info("EthernetDataReceive {0}",line);
                     isDataProcessing = true;
                     this.BeginInvoke(new EventHandler(ProcessMessages));
@@ -1099,8 +1095,8 @@ namespace GrblPlotter
                     catch (Exception err)
                     {       // InvalidOperationException, ArgumentNullException, TimeoutException
                         AddToLog("Data send exception " + err.Message + " -Close port");
-                        Logger.Error(err, "SerialPortDataSend Ser:{0} ", iamSerial);
-                        EventCollector.SetCommunication(string.Format("CSSa{0}-{1}", iamSerial, err.Message));
+                        Logger.Error(err, "SerialPortDataSend Ser:{0} ", connection.PortNumber);
+                        EventCollector.SetCommunication(string.Format("CSSa{0}-{1}", connection.PortNumber, err.Message));
                     }
                 }
                 else
@@ -1154,7 +1150,7 @@ namespace GrblPlotter
                         {
                             if (Connected)
                             {
-                                Logger.Error(err, "SerialPortDataSend, Serial:{0} IO.IOException... ", iamSerial);
+                                Logger.Error(err, "SerialPortDataSend, Serial:{0} IO.IOException... ", connection.PortNumber);
                                 this.BeginInvoke(new EventHandler(DisconnectFromGrbl));
                                 if (this.WindowState == FormWindowState.Minimized)
                                 {
@@ -1166,8 +1162,8 @@ namespace GrblPlotter
                         catch (Exception err)
                         {       // InvalidOperationException, ArgumentNullException, TimeoutException
                             AddToLog("Data send exception " + err.Message + " -Close port");
-                            Logger.Error(err, "SerialPortDataSend Ser:{0}", iamSerial);
-                            EventCollector.SetCommunication(string.Format("CSSb{0}-{1}", iamSerial, err.Message));
+                            Logger.Error(err, "SerialPortDataSend Ser:{0}", connection.PortNumber);
+                            EventCollector.SetCommunication(string.Format("CSSb{0}-{1}", connection.PortNumber, err.Message));
                             this.BeginInvoke(new EventHandler(ClosePortSerial));    //closePort();
                             Grbl.lastMessage = "Serial send exception";
                             OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.notConnected, connection.Machine, mParserState, Grbl.lastMessage));
@@ -1215,9 +1211,9 @@ namespace GrblPlotter
         }
         private void SendResetEvent()
         {
-            if (lastError.Length > 2)
-            { AddToLog("* last error: " + lastError); }
-            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.reset, connection.Machine, mParserState, rxString));// lastCmd));
+            if (connection.LastError.Length > 2)
+            { AddToLog("* last error: " + connection.LastError); }
+            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.reset, connection.Machine, mParserState, connection.RxString));// lastCmd));
         }
 
         #endregion
@@ -1279,7 +1275,7 @@ namespace GrblPlotter
         {
             bool isConnected = IsConnectedToGrbl() || Grbl.grblSimulate;
             SerialPortOpen = isConnected;
-            if (iamSerial == 1) { Grbl.isConnected = SerialPortOpen; }
+            if (connection.PortNumber == 1) { Grbl.isConnected = SerialPortOpen; }
             //  bool isSensing = isStreaming;
             cbPort.Enabled = !isConnected;
             cbBaud.Enabled = !isConnected;
@@ -1296,7 +1292,7 @@ namespace GrblPlotter
             btnGRBLCommand4.Enabled = isConnected && (!isStreaming || isStreamingPause);
             btnCheckGRBL.Enabled = isConnected && (!isStreaming || isStreamingPause);// && !isGrblVers0;
             btnGRBLReset.Enabled = isConnected;// & !isSensing;
-            if (iamSerial > 1)
+            if (connection.PortNumber > 1)
             {
                 btnCheckGRBL.Visible = false;
                 btnCheckGRBLResult.Visible = false;
@@ -1352,6 +1348,9 @@ namespace GrblPlotter
          * connection.ShowStatusReport1 okuyordu - 31 yerde. Protokol katmani bir onay kutusuna
          * bakmamali; GrblConnection cikarildiginda bunlar ona GIRDI olarak verilecek.
          * Simdilik kutularla senkron tutulan alanlar. */
+        /// <summary>Gecis yonlendiricisi: MainFormStreaming son hatayi buradan okuyor.</summary>
+        internal string lastError => connection.LastError;
+
         /// <summary>Bu portun bagli oldugu GRBL - durum ve log kanali.</summary>
         private readonly GrblConnection connection;
 

@@ -24,7 +24,7 @@ namespace GrblPlotter.Tests
     internal sealed class SerialHarness : IDisposable
     {
         private readonly ControlSerialForm form;
-        private readonly FieldInfo rxStringField;
+        private readonly FieldInfo connectionField;
         private readonly MethodInfo processMessages;
 
         /// <summary>
@@ -43,12 +43,14 @@ namespace GrblPlotter.Tests
             form = new ControlSerialForm("test", 1);
 
             Type t = typeof(ControlSerialForm);
-            rxStringField = t.GetField("rxString", BindingFlags.Instance | BindingFlags.NonPublic);
             processMessages = t.GetMethod("ProcessMessages", BindingFlags.Instance | BindingFlags.NonPublic);
 
-            if (rxStringField == null || processMessages == null)
+            // Gelen satır artık formda değil, GrblConnection.RxString'de.
+            connectionField = t.GetField("connection", BindingFlags.Instance | BindingFlags.NonPublic);
+
+            if (processMessages == null || connectionField == null)
                 throw new InvalidOperationException(
-                    "ControlSerialForm.rxString / ProcessMessages bulunamadı - " +
+                    "ControlSerialForm.ProcessMessages / connection bulunamadı - " +
                     "yeniden adlandırıldıysa koşum güncellenmeli.");
         }
 
@@ -68,7 +70,8 @@ namespace GrblPlotter.Tests
         /// <summary>Denetleyiciden bir satır gelmiş gibi davranır.</summary>
         public void Feed(string line)
         {
-            rxStringField.SetValue(form, line);
+            object conn = connectionField.GetValue(form);
+            conn.GetType().GetProperty("RxString").SetValue(conn, line);
             processMessages.Invoke(form, new object[] { null, EventArgs.Empty });
         }
 

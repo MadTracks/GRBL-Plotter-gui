@@ -29,6 +29,18 @@ namespace GrblPlotter
         {
             this.logSink = logSink;
         }
+        /// <summary>Denetleyiciden gelen son satir.</summary>
+        public string RxString { get; set; } = "";
+
+        /// <summary>Kacinci seri baglanti (1=CNC, 2=arac degistirici, 3=diger).</summary>
+        public int PortNumber { get; set; } = 1;
+
+        /// <summary>Karsi taraf Marlin mi (GRBL degil)?</summary>
+        public bool IsMarlin { get; set; }
+
+        /// <summary>Son hata metni.</summary>
+        public string LastError { get; set; } = "";
+
 
         /// <summary>Denetleyicinin bildirdiği son durum (Idle, Run, Alarm ...).</summary>
         public GrblState State { get; set; } = GrblState.unknown;
