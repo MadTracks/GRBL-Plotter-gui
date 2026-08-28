@@ -54,6 +54,7 @@ namespace GrblPlotter
             ImportHost.DataFolder      = () => Datapath.Data;
             ImportHost.LogFolder       = () => Datapath.LogFiles;
             ImportHost.ResolvePath     = Datapath.MakeAbsolutePath;
+            ImportHost.MachinePositionXY = () => new System.Windows.Point(Grbl.posWork.X, Grbl.posWork.Y);
 
             // Motor artik MessageBox'i tanimiyor; bildirimleri buraya yonlendiriyor.
             // Davranis eskisiyle birebir: baslik yoksa duz kutu, varsa ikonlu hali.

@@ -150,8 +150,13 @@ namespace GrblPlotter
     public static class GuiVariables
     {
         // origin of imported file onload = Properties.ListSettings.Default.importGraphicOffsetOriginX
-        internal static double offsetOriginX = 0;
-        internal static double offsetOriginY = 0;
+        /* Yerlestirme imleci GCodeCreation\ImportPlacement.cs'e tasindi - ilerletme
+         * mantigi motorda. Bunlar gecis yonlendiricileri; uygulama tarafindaki 19
+         * cagri yeri degismeden calissin diye duruyorlar. YENI KOD KULLANMASIN.  */
+        internal static double offsetOriginX
+        { get => ImportPlacement.offsetOriginX; set => ImportPlacement.offsetOriginX = value; }
+        internal static double offsetOriginY
+        { get => ImportPlacement.offsetOriginY; set => ImportPlacement.offsetOriginY = value; }
 
         // Trace, Debug, Info, Warn, Error, Fatal
         private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();

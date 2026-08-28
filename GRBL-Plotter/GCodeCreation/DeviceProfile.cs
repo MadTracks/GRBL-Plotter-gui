@@ -265,8 +265,8 @@ namespace GrblPlotter
                 info.ImportRemoveShortMovesLimit = 0.05;
 
                 info.OptionCodeOffset = PropSettings.DeviceLaserOffsetOrigin;
-                GuiVariables.offsetOriginX = (double)PropSettings.DeviceLaserOffsetOriginX;
-                GuiVariables.offsetOriginY = (double)PropSettings.DeviceLaserOffsetOriginY;
+                ImportPlacement.offsetOriginX = (double)PropSettings.DeviceLaserOffsetOriginX;
+                ImportPlacement.offsetOriginY = (double)PropSettings.DeviceLaserOffsetOriginY;
                 info.OptionCodeSortDimension = PropSettings.DeviceLaserPathOptimation;
 
                 info.OptionRepeatCode = true;
@@ -299,8 +299,8 @@ namespace GrblPlotter
                 info.ImportRemoveShortMovesLimit = 0.05;
 
                 info.OptionCodeOffset = PropSettings.DevicePlotterOffsetOrigin;
-                GuiVariables.offsetOriginX = (double)PropSettings.DevicePlotterOffsetOriginX;
-                GuiVariables.offsetOriginY = (double)PropSettings.DevicePlotterOffsetOriginY;
+                ImportPlacement.offsetOriginX = (double)PropSettings.DevicePlotterOffsetOriginX;
+                ImportPlacement.offsetOriginY = (double)PropSettings.DevicePlotterOffsetOriginY;
                 info.OptionCodeSortDimension = PropSettings.DevicePlotterPathOptimation;
 
                 useDepthFromWidth = Properties.Settings.Default.DevicePlotterDepthControl;
@@ -346,8 +346,8 @@ namespace GrblPlotter
                 info.OptionDragTool = Properties.Settings.Default.importGCDragKnifeEnable;
 
                 info.OptionCodeOffset = PropSettings.DeviceRouterOffsetOrigin;
-                GuiVariables.offsetOriginX = (double)PropSettings.DeviceRouterOffsetOriginX;
-                GuiVariables.offsetOriginY = (double)PropSettings.DeviceRouterOffsetOriginY;
+                ImportPlacement.offsetOriginX = (double)PropSettings.DeviceRouterOffsetOriginX;
+                ImportPlacement.offsetOriginY = (double)PropSettings.DeviceRouterOffsetOriginY;
                 info.OptionCodeSortDimension = PropSettings.DeviceRouterPathOptimation;
 
                 if (info.OptionTangentialAxis || info.OptionDragTool)
@@ -365,7 +365,7 @@ namespace GrblPlotter
             //info.SetConvertArcToLine();
             info.ConvertArcToLine = info.ConvertArcToLine || GetActualFillEnable() || info.OptionNoise || info.OptionAddZProfile || info.OptionDragTool;
 
-            Logger.Trace("►►►►►► Offset  {0}   {1}   ArcToLine:{2}", GuiVariables.offsetOriginX, GuiVariables.offsetOriginY, info.ConvertArcToLine);
+            Logger.Trace("►►►►►► Offset  {0}   {1}   ArcToLine:{2}", ImportPlacement.offsetOriginX, ImportPlacement.offsetOriginY, info.ConvertArcToLine);
             if (info.ImportRemoveShortMoves)
                 Logger.Trace("► ► ► ► Remove short moves  {0}   ", info.ImportRemoveShortMovesLimit);
         }

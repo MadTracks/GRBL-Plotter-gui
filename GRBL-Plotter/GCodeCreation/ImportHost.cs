@@ -1,4 +1,4 @@
-/*  Motorun barindiran uygulamadan ihtiyac duydugu servisler.
+﻿/*  Motorun barindiran uygulamadan ihtiyac duydugu servisler.
  *
  *  ImportSettings (ayarlar) ve ImportNotifier (bildirim) ile ayni kalibi izler:
  *  Core sadece bir kanca tanimlar, uygulama acilista doldurur. Aradaki fark,
@@ -34,6 +34,12 @@ namespace GrblPlotter
 
         /// <summary>logfiles klasoru - ayiklama goruntuleri buraya yaziliyor.</summary>
         public static Func<string> LogFolder { get; set; } = () => "";
+
+        /// <summary>
+        /// Makinenin guncel is konumu. Yol siralamasi (sort==6) baslangic noktasi
+        /// olarak bunu kullaniyor - motorun seri porta bagli olmasi gerekmesin diye kanca.
+        /// </summary>
+        public static Func<System.Windows.Point> MachinePositionXY { get; set; } = () => new System.Windows.Point(0, 0);
 
         /// <summary>Goreli dosya yolunu mutlak hale getirir (SVG add-on dosyalari).</summary>
         public static Func<string, string> ResolvePath { get; set; } = path => path;

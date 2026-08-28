@@ -1040,8 +1040,8 @@ namespace GrblPlotter
             /* remove offset */
             if (!cancelByWorker && graphicInformation.OptionCodeOffset && !graphicInformation.OptionClipCode)  // || (Properties.ListSettings.Default.importGraphicTile) 
             {
-                double offX = GuiVariables.offsetOriginX;   // (double)Properties.ListSettings.Default.importGraphicOffsetOriginX;
-                double offY = GuiVariables.offsetOriginY;   // (double)Properties.ListSettings.Default.importGraphicOffsetOriginY;
+                double offX = ImportPlacement.offsetOriginX;   // (double)Properties.ListSettings.Default.importGraphicOffsetOriginX;
+                double offY = ImportPlacement.offsetOriginY;   // (double)Properties.ListSettings.Default.importGraphicOffsetOriginY;
                 double gap = (double)ImportSettings.Current.multipleLoadGap;
                 double dimX = actualDimension.dimx;
                 double dimY = actualDimension.dimy;
@@ -1057,13 +1057,13 @@ namespace GrblPlotter
                         if ((offX + dimX) > limitX)
                         {
                             offX = (double)Graphic2GCode.multiImportOffsetX;
-                            GuiVariables.offsetOriginX = (double)Graphic2GCode.multiImportOffsetX + (dimX + gap);
+                            ImportPlacement.offsetOriginX = (double)Graphic2GCode.multiImportOffsetX + (dimX + gap);
                             offY = Graphic2GCode.multiImportMaxY + gap;
-                            GuiVariables.offsetOriginY = offY;
+                            ImportPlacement.offsetOriginY = offY;
                         }
                         else
                         {   //offX += dimX + gap;
-                            GuiVariables.offsetOriginX = offX + dimX + gap;
+                            ImportPlacement.offsetOriginX = offX + dimX + gap;
                         }
                     }
                     else
@@ -1071,13 +1071,13 @@ namespace GrblPlotter
                         if ((offY + dimY) > limitY)
                         {
                             offY = (double)Graphic2GCode.multiImportOffsetY;
-                            GuiVariables.offsetOriginY = (double)Graphic2GCode.multiImportOffsetY + (dimY + gap);
+                            ImportPlacement.offsetOriginY = (double)Graphic2GCode.multiImportOffsetY + (dimY + gap);
                             offX = Graphic2GCode.multiImportMaxX + gap;
-                            GuiVariables.offsetOriginX = offX;
+                            ImportPlacement.offsetOriginX = offX;
                         }
                         else
                         {   //offY += dimY + gap;
-                            GuiVariables.offsetOriginY = offY + dimY + gap;
+                            ImportPlacement.offsetOriginY = offY + dimY + gap;
                         }
                     }
                 }
@@ -1332,7 +1332,7 @@ namespace GrblPlotter
             else if (sort == 3) { start = new Point(actualDimension.minx, actualDimension.miny); }
             else if (sort == 4) { start = new Point((actualDimension.minx + actualDimension.maxx) / 2, (actualDimension.miny + actualDimension.maxy) / 2); }
             else if (sort == 5) { start = new Point(0, 0); }
-            else if (sort == 6) { start = new Point(Grbl.posWork.X, Grbl.posWork.Y); }
+            else if (sort == 6) { start = ImportHost.MachinePositionXY(); }
             else { start = new Point(actualDimension.minx, actualDimension.maxy); }
             return start;
         }
