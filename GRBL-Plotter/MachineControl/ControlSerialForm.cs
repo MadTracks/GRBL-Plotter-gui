@@ -180,6 +180,16 @@ namespace GrblPlotter
         public ControlSerialForm(string txt, int nr, ControlSerialForm handle2 = null, SimpleSerialForm handle3 = null)
         {
             connection = new GrblConnection(AddToLog);
+            connection.RequestAttention = () =>
+            {
+                this.WindowState = FormWindowState.Minimized;
+                this.Show();
+                this.WindowState = FormWindowState.Normal;
+                rtbLog.ScrollToCaret();
+            };
+            connection.ClearLog = () => rtbLog.Clear();
+            connection.SettingsReadStarted = () =>
+            { btnCheckGRBLResult.Enabled = false; btnCheckGRBLResult.BackColor = SystemColors.Control; };
             iamSerial = nr;
             UpdateLogging();
             Logger.Info("====== SerialForm {0} {1} START ======", iamSerial, txt);

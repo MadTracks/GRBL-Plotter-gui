@@ -398,6 +398,9 @@ namespace GrblPlotter
                 if (logReceive) Logger.Trace("in RX start processSend");
                 if (isStreaming && !isStreamingRequestPause && !isStreamingPause)
                 {
+                    // TODO: ayristirmanin ortasinda mesaj dongusu pompalaniyor. Kaldirmak
+                    // zamanlamayi degistirir, o yuzden dokunulmadi - GrblConnection'a
+                    // tasinmadan once ayri bir karar gerektiriyor.
                     Application.DoEvents();
                     PreProcessStreaming();              // ProcessGrblOkMessage
                 }
@@ -827,9 +830,8 @@ namespace GrblPlotter
             OnRaisePosEvent(new PosEventArgs(posWork, posMachine, connection.State, connection.Machine, mParserState, rxStringTmp));// lastCmd));
 
             mParserState.changed = false;
-            this.WindowState = FormWindowState.Minimized;
-            this.Show();
-            this.WindowState = FormWindowState.Normal;
+            connection.RequestAttention();
+
         }
 
         /***** process [ERROR... *****/
@@ -847,10 +849,8 @@ namespace GrblPlotter
             Logger.Warn("⚠ Ser:{0}  {1}", iamSerial, lastMessage);
             connection.Log("\r\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
             connection.Log(string.Format("< {0} \t{1}", rxStringTmp, Grbl.GetErrorDescription(rxStringTmp)));
-            this.WindowState = FormWindowState.Minimized;
-            this.Show();
-            this.WindowState = FormWindowState.Normal;
-            rtbLog.ScrollToCaret();
+            connection.RequestAttention();
+
 
             streamingStateNow = GrblStreaming.error;
             if (isStreaming)
@@ -1083,7 +1083,7 @@ namespace GrblPlotter
                         if (val.Contains('('))
                             val = val.Substring(0, val.IndexOf('('));
 
-                        btnCheckGRBLResult.Enabled = false; btnCheckGRBLResult.BackColor = SystemColors.Control;
+                        connection.SettingsReadStarted();
                         if (int.TryParse(key, out int id))
                         {
                             if (id == 32)

@@ -132,7 +132,7 @@ namespace GrblPlotter
             countGrblError = 0;
             lastSentToCOM.Clear();
             ToolList.Init(" (StartStreaming)");       // FillToolListElements structure
-            rtbLog.Clear();
+            connection.ClearLog();
 
             // check if other serial are still alive
             if (useSerial2)

@@ -1,4 +1,4 @@
-/*  Bir GRBL bağlantısının durumu ve dış dünyaya kanalı.
+﻿/*  Bir GRBL bağlantısının durumu ve dış dünyaya kanalı.
  *
  *  NEDEN VAR: bugün bağlantı bir PENCERE. ControlSerialForm hem seri portu, hem
  *  protokol durumunu, hem streaming durum makinesini, hem de log kutusunu tutuyor;
@@ -40,6 +40,22 @@ namespace GrblPlotter
          * bakarak karar veriyor. Eskiden doğrudan onay kutuları okunuyordu. */
         public bool ShowStatusReport { get; set; }
         public bool ShowStatusReport1 { get; set; }
+
+        /// <summary>
+        /// Kullanicinin dikkatini pencereye ceker. Ayristirma bunu hata ve parser-durum
+        /// mesajlarinda yapiyordu; kod olarak 'kucult, goster, geri al' seklinde
+        /// dogrudan WindowState oynatmasiydi - bir protokol katmaninin isi degil.
+        /// </summary>
+        public Action RequestAttention { get; set; } = () => { };
+
+        /// <summary>
+        /// GRBL ayarlari okunmaya baslandi - uygulama 'ayarlari kontrol et' dugmesini
+        /// sonuc gelene kadar kapatiyor. Ayristirma dugmeye dogrudan dokunuyordu.
+        /// </summary>
+        public Action SettingsReadStarted { get; set; } = () => { };
+
+        /// <summary>Log penceresini bosaltir (yeni akis baslarken).</summary>
+        public Action ClearLog { get; set; } = () => { };
 
         public void Log(string text)
         {
