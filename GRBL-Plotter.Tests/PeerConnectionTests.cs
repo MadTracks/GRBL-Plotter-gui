@@ -59,29 +59,26 @@ namespace GrblPlotter.Tests
         }
 
         /// <summary>
-        /// Yorum satirin BASINDA degilse bugun ne oluyor: cakiliyor.
+        /// Yorum satirin basinda olmak zorunda degil.
         ///
-        /// Iletme kodu cmt.Substring(start + 3, ...) yapiyor. start satirdaki indis,
-        /// ama cmt zaten oradan basliyor - ofset iki kez sayiliyor. start == 0 iken
-        /// dogru sonucu verdigi icin bugune dek fark edilmemis.
-        ///
+        /// Eskiden bu girdide cakiyordu: iletme kodu cmt.Substring(start + 3, ...)
+        /// yapiyordu, start satirdaki indis ama cmt zaten oradan basliyor - ofset iki
+        /// kez sayiliyordu. start == 0 iken dogru sonuc verdigi icin fark edilmemis.
         /// Istisna TimerSerial_Tick'ten disari cikiyor ve System.Timers.Timer onu
-        /// yutuyor: kullanici hata gormuyor, satir gonderilmis sayilmadigi icin akis
-        /// sessizce duruyor.
-        ///
-        /// Bu test davranisi DONDURUYOR, dogrulamiyor. Duzeltilirse degismeli.
+        /// yutuyordu: kullaniciya hata ulasmiyor, satir gonderilmis sayilmadigi icin
+        /// akis sessizce duruyordu.
         /// </summary>
         [Theory]
         [InlineData(2, "SendTo2ndGrbl")]
         [InlineData(3, "SendTo3rdCOM")]
-        public void Comment_not_at_line_start_throws(int peer, string method)
+        public void Forwards_comment_not_at_line_start(int peer, string method)
         {
             using (SerialHarness h = new SerialHarness())
             {
-                h.ConnectPeer(peer);
+                List<string> sent = h.ConnectPeer(peer);
+                h.Call(method, "G1 X10 (^" + peer + " M3)");
 
-                Assert.Throws<ArgumentOutOfRangeException>(
-                    () => h.Call(method, "G1 X10 (^" + peer + " M3)"));
+                Assert.Equal(new[] { "M3" }, sent);
             }
         }
     }

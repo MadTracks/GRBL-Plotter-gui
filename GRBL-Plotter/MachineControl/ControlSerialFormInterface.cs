@@ -1314,7 +1314,7 @@ namespace GrblPlotter
                 {
                     var cmt = line.Substring(start, end - start + 1);
 
-                    string txt = cmt.Substring(start + 3, cmt.Length - 4).Trim();
+                    string txt = cmt.Substring(3, cmt.Length - 4).Trim();
                     if (log2ndGrbl) Logger.Trace("processSend 2nd '{0}' ", txt);
                     if (logTransmit || connection.ShowStatusReport1 || connection.ShowStatusReport) Logger.Trace("s{0} TX '{1,-20}'   lineNr:{2}", connection.PortNumber, line, sendBuffer.GetSentLineNr());
                     connection.Peer2.Send(txt);
@@ -1331,7 +1331,7 @@ namespace GrblPlotter
                 {
                     var cmt = line.Substring(start, end - start + 1);
 
-                    string txt = cmt.Substring(start + 3, cmt.Length - 4).Trim();
+                    string txt = cmt.Substring(3, cmt.Length - 4).Trim();
                     if (log3rdCOM) Logger.Trace("processSend 3rd '{0}' ", txt);
                     if (logTransmit || connection.ShowStatusReport1 || connection.ShowStatusReport) Logger.Trace("s{0} TX '{1,-20}'   lineNr:{2}", connection.PortNumber, line, sendBuffer.GetSentLineNr());
                     connection.Peer3.Send(txt);
