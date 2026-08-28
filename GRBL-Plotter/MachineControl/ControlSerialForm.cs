@@ -1345,6 +1345,27 @@ namespace GrblPlotter
         /// <summary>Bu portun bagli oldugu GRBL - durum ve log kanali.</summary>
         private readonly GrblConnection connection;
 
+        /// <summary>
+        /// Durum etiketlerini connection'dan tazeler.
+        ///
+        /// Eskiden ProcessGrblRealTimeStatus etiketlere DOGRUDAN yaziyordu -
+        /// "Machine.Bf = lblSrBf.Text = data[1]" gibi cift atamalarla. Ayristirma
+        /// artik yalnizca durumu kaydediyor, cizim burada. Cagri yeri ayni noktada,
+        /// yani kullanicinin gordugu an degismiyor.
+        /// </summary>
+        private void RenderMachineState()
+        {
+            lblSrBf.Text = connection.Machine.Bf;
+            lblSrLn.Text = connection.Machine.Ln;
+            lblSrFS.Text = connection.Machine.FS;
+            lblSrOv.Text = connection.Machine.Ov;
+            lblSrA.Text = connection.Machine.A;
+            lblSrPn.Text = connection.Machine.Pn;
+
+            lblSrState.BackColor = Grbl.GrblStateColor(connection.State);
+            lblSrState.Text = Grbl.StatusToText(connection.State);
+            lblSrPos.Text = posWork.Print(false, Grbl.axisB || Grbl.axisC);
+        }
         private void CbStatus_CheckedChanged(object sender, EventArgs e)
         { connection.ShowStatusReport = cBStatus.Checked; }
 

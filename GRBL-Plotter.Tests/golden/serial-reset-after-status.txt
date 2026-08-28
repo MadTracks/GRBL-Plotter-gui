@@ -1,0 +1,19 @@
+state       : run
+machine     : A= Bf= FS= Ln= Ov= Pn=
+Grbl.Status : unknown
+posMachine  : 5.000 6.000 0.000 0.000
+posWork     : 5.000 6.000 0.000 0.000
+posWCO      : 0.000 0.000 0.000 0.000
+isConnected : False
+axisABC     : False False False
+bufferSize  : -1
+lastMessage : 
+--- log ---
+* RESET
+< Grbl 1.1f ['$' for help]
+* Version 1.x
+* Read grbl settings, hide response from '$$', '$#'
+$10=2 !!! Port is closed !!! 
+$$ !!! Port is closed !!! 
+$# !!! Port is closed !!! 
+$I !!! Port is closed !!! 

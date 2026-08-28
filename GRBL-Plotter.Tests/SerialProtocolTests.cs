@@ -26,6 +26,7 @@ namespace GrblPlotter.Tests
             new object[] { "status-alarm" },
             new object[] { "error-and-ok" },
             new object[] { "axes-4th" },
+            new object[] { "reset-after-status" },
         };
 
         private static string[] Lines(string name)
@@ -54,6 +55,16 @@ namespace GrblPlotter.Tests
 
                 case "axes-4th":
                     return new[] { "<Idle|MPos:1.000,2.000,3.000,4.000|FS:0,0>" };
+
+                case "reset-after-status":
+                    // Once durum alanlarini doldur, sonra karsilama mesajiyla reset et.
+                    // ProcessWelcomeMessage etiketleri temizliyordu ama connection.Machine'i
+                    // temizlemiyordu; bu oturum o farki gorunur kiliyor.
+                    return new[]
+                    {
+                        "<Run|MPos:5.000,6.000,0.000|FS:800,1000|Bf:14,127|Ln:99|Ov:100,100,100>",
+                        "Grbl 1.1f ['$' for help]",
+                    };
 
                 default:
                     throw new KeyNotFoundException("Bilinmeyen oturum: " + name);

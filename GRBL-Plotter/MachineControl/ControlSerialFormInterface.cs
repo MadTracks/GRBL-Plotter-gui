@@ -138,7 +138,7 @@ namespace GrblPlotter
             if (countShutdown > 0) { isDataProcessing = false; return; }
             if ((rxString[0] < 32))
             {
-                AddToLog("-" + rxString);
+                connection.Log("-" + rxString);
                 if (rxString.Contains("M11"))
                     isMarlin = true;
                 isDataProcessing = false;                   // unlock serialPort1_DataReceived
@@ -168,7 +168,7 @@ namespace GrblPlotter
                     if (!isStreaming || isStreamingPause)
                     {
                         if (!(IsHeightProbing || (connection.ShowStatusReport1 || connection.ShowStatusReport || (countPreventOutput > 0))))
-                            AddToLog("< ok");   // string.Format("< {0}", rxString)); // < ok
+                            connection.Log("< ok");   // string.Format("< {0}", rxString)); // < ok
                     }
                 }
                 //    else
@@ -190,7 +190,7 @@ namespace GrblPlotter
                 {
                     MarlinReset();
                 }    // set global flag
-                AddToLog(rxString);
+                connection.Log(rxString);
             }
 
             else
@@ -209,11 +209,11 @@ namespace GrblPlotter
                     ProcessGrblPositionUpdate();        // 1st status would be reset
                     connection.State = GrblState.Marlin;
                     rtsrResponse--;
-                    if (connection.ShowStatusReport) AddToLog(rxString);
+                    if (connection.ShowStatusReport) connection.Log(rxString);
                     //                    timerSerial.Interval = 250;
                 }
                 else
-                    AddToLog(rxString);
+                    connection.Log(rxString);
             }
 
             isDataProcessing = false;                   // unlock serialPort1_DataReceived
@@ -225,7 +225,7 @@ namespace GrblPlotter
             connection.State = GrblState.reset;
             if (isStreaming) SendStreamEvent(GrblStreaming.reset);
             if (iamSerial == 1) { Grbl.isMarlin = true; }
-            AddToLog("Set Marlin mode");
+            connection.Log("Set Marlin mode");
             ProcessWelcomeMessage();
             SerialPortDataSend("M114" + lineEndTXmarlin);       // marlin
             getMarlinPositionWasSent = true;
@@ -279,7 +279,7 @@ namespace GrblPlotter
                 if (!isStreaming || isStreamingPause)
                 {
                     if (!(IsHeightProbing || (connection.ShowStatusReport1 || connection.ShowStatusReport || (countPreventOutput > 0))))
-                        AddToLog("< ok");   // string.Format("< {0}", rxString)); // < ok
+                        connection.Log("< ok");   // string.Format("< {0}", rxString)); // < ok
                 }
             }
             /***** Marlin start up *****/
@@ -287,7 +287,7 @@ namespace GrblPlotter
             {
                 if (rxString.Contains("Marlin") || rxString.Contains("Unknown command:"))
                 { MarlinReset(); }    // set global flag
-                AddToLog(rxString);
+                connection.Log(rxString);
             }
 
             /***** Process status message with coordinates <...>, triggered by '?' *****/
@@ -297,7 +297,7 @@ namespace GrblPlotter
                 ProcessGrblPositionUpdate();
                 ProcessGrblStateChange();
                 rtsrResponse--;                             			// real time status report received                    			
-                if (connection.ShowStatusReport) AddToLog(rxString);
+                if (connection.ShowStatusReport) connection.Log(rxString);
             }
 
             /***** reset message *****/
@@ -321,13 +321,13 @@ namespace GrblPlotter
                     ProcessGrblFeedbackMessage(rxString.Trim(charsToTrim).Split(':'));  // https://github.com/gnea/grbl/wiki/Grbl-v1.1-Interface#feedback-messages
                     if (connection.ShowStatusReport1 || connection.ShowStatusReport)
                     {
-                        AddToLog(string.Format("RX> {0} ", rxString));
+                        connection.Log(string.Format("RX> {0} ", rxString));
                         Logger.Info("RX> {0} ", rxString);
                     }
                     else if (!IsHeightProbing || connection.ShowStatusReport)
                     {
                         if (countPreventOutput == 0)
-                            AddToLog(rxString);         // output [MSG:Pgm End]
+                            connection.Log(rxString);         // output [MSG:Pgm End]
                     }
                 }
             }
@@ -383,7 +383,7 @@ namespace GrblPlotter
             string rxLine = sendBuffer.GetConfirmedLine();
 
             if ((connection.ShowStatusReport1 || connection.ShowStatusReport) && (!isMarlin || isStreaming))  // TX in line 737
-            { AddToLog(string.Format("RX< {0,-30} {1,2} {2,3}  line-Nr:{3}", sendBuffer.GetConfirmedLine(-1), (receivedByteCount - 1), grblBufferFree, sendBuffer.GetConfirmedLineNr())); }   // edit 20230328
+            { connection.Log(string.Format("RX< {0,-30} {1,2} {2,3}  line-Nr:{3}", sendBuffer.GetConfirmedLine(-1), (receivedByteCount - 1), grblBufferFree, sendBuffer.GetConfirmedLineNr())); }   // edit 20230328
 
             if ((mParserState.changed) && (connection.State != GrblState.probe))    // probe will be send later
             {
@@ -415,13 +415,13 @@ namespace GrblPlotter
                 }
             }
 
-            if (rxLine.Contains("($TS")) { AddToLog("[Tool change start]"); }
-            else if (rxLine.Contains("($TO")) { AddToLog("[Tool " + rxLine.Substring(4).Trim(')') + " removed]"); ToolInSpindle = false; }
-            else if (rxLine.Contains("($TI")) { AddToLog("[Tool " + rxLine.Substring(4).Trim(')') + " selected]"); ToolInSpindle = true; }
-            else if (rxLine == "($TE)") { AddToLog("[Tool change finished]"); }
+            if (rxLine.Contains("($TS")) { connection.Log("[Tool change start]"); }
+            else if (rxLine.Contains("($TO")) { connection.Log("[Tool " + rxLine.Substring(4).Trim(')') + " removed]"); ToolInSpindle = false; }
+            else if (rxLine.Contains("($TI")) { connection.Log("[Tool " + rxLine.Substring(4).Trim(')') + " selected]"); ToolInSpindle = true; }
+            else if (rxLine == "($TE)") { connection.Log("[Tool change finished]"); }
             else if (rxLine == "($END)")
             {
-                AddToLog("[Program end: " + GetTimeStampString() + " ]");
+                connection.Log("[Program end: " + GetTimeStampString() + " ]");
                 Logger.Info("ProcessGrblOkMessage [Program end]");
                 StreamingFinish();      // reset streaming, clear sendBuffer, streamingBuffer, ListAccessoryStateRunTime
             }
@@ -505,18 +505,18 @@ namespace GrblPlotter
                             else if (data[0].Contains("USB"))
                                 continue;
                             else if (data[0].Contains("Bf"))            // Buffer state - needs to be enabled in config.h file
-                            { this.connection.Machine.Bf = lblSrBf.Text = data[1]; continue; }
+                            { this.connection.Machine.Bf = data[1]; continue; }
                             else if (data[0].Contains("Ln"))            // Line number - needs to be enabled in config.h file
-                            { this.connection.Machine.Ln = lblSrLn.Text = data[1]; continue; }
+                            { this.connection.Machine.Ln = data[1]; continue; }
                             else if (data[0].Contains("FS"))            // Current FeedXY and Speed - This data field will always appear, unless it was explicitly disabled in the config.h file
-                            { this.connection.Machine.FS = lblSrFS.Text = data[1]; continue; }
+                            { this.connection.Machine.FS = data[1]; continue; }
                             else if (data[0].Contains("F"))             // Current FeedXY - see above is speed is disabled in config.h
-                            { this.connection.Machine.FS = lblSrFS.Text = data[1]; continue; }
+                            { this.connection.Machine.FS = data[1]; continue; }
                             else if (data[0].Contains("Pn"))            // Input Pin State - will not appear if No input pins are detected as triggered.
                             { this.connection.Machine.Pn = data[1]; continue; }
                             else if (data[0].Contains("Ov"))            // Override Values - This data field will not appear if It is disabled in the config.h file
                             {
-                                this.connection.Machine.Ov = lblSrOv.Text = data[1];
+                                this.connection.Machine.Ov = data[1];
                                 if (!text.Contains("|A:"))
                                 {
                                     AddToRunTimer(stopwatchSpindle, "grblRunTimeSpindle");
@@ -528,7 +528,7 @@ namespace GrblPlotter
 
                             else if (data[0].Contains("A"))
                             {
-                                this.connection.Machine.A = lblSrA.Text = data[1];	//dataField[dataField.Length - 1].Split(':')[1];
+                                this.connection.Machine.A = data[1];	//dataField[dataField.Length - 1].Split(':')[1];
                                 machineStateAOccured = 15;
                                 if (iamSerial == 1)
                                 {
@@ -551,21 +551,17 @@ namespace GrblPlotter
                             }
                         }
                     }   // for-loop dataField
-                    lblSrPn.Text = this.connection.Machine.Pn;
                     if (machineStateAOccured-- < 0)
                     {
-                        this.connection.Machine.A = lblSrA.Text = "";
+                        this.connection.Machine.A = "";
                         AddToRunTimer(stopwatchSpindle, "grblRunTimeSpindle");
                         AddToRunTimer(stopwatchFlood, "grblRunTimeFlood");
                         AddToRunTimer(stopwatchMist, "grblRunTimeMist");
-                        lblSrA.Text = this.connection.Machine.A;
                     }
                 }
             }   // if (isGrblVers0)
-            lblSrState.BackColor = Grbl.GrblStateColor(connection.State);
-            lblSrState.Text = Grbl.StatusToText(connection.State);  // status;
+            RenderMachineState();
 
-            lblSrPos.Text = posWork.Print(false, Grbl.axisB || Grbl.axisC); // show actual work position
         }
 
         private void AddToRunTimer(Stopwatch sw, string timerVar)
@@ -659,13 +655,13 @@ namespace GrblPlotter
             }
             resetProcessed = false;
 
-            AddToLog("* RESET\r\n< " + rxStringTmp);
+            connection.Log("* RESET\r\n< " + rxStringTmp);
             IsGrblVers0 = false;    // default, if no welcome message received
 
             if (rxStringTmp.ToLower().IndexOf("grbl 0") >= 0)
             { IsGrblVers0 = true; IsLasermode = false; }
             if (rxStringTmp.ToLower().IndexOf("grbl 1") >= 0)
-            { IsGrblVers0 = false; AddToLog("* Version 1.x"); }
+            { IsGrblVers0 = false; connection.Log("* Version 1.x"); }
 
             if (iamSerial == 1)
             {
@@ -683,8 +679,8 @@ namespace GrblPlotter
             string tmp = "Rst " + GrblVers + " A" + axisCount.ToString();
             EventCollector.SetStreaming(tmp);       // RstGrbl 1.1f ['$' for help] COM9
 
-            if (logStreamData) AddToLog("* Logging enabled");
-            AddToLog("* Read grbl settings, hide response from '$$', '$#'");
+            if (logStreamData) connection.Log("* Logging enabled");
+            connection.Log("* Read grbl settings, hide response from '$$', '$#'");
 
             if (Grbl.isVersion_0)
                 RequestSend("$10=3");   // grbl v 0.9 get WPos and MPos
@@ -707,12 +703,18 @@ namespace GrblPlotter
             ResetStreaming();       // handleRX_Reset
             //	IsGrblVers0 = true;	
             //	resetProcessed = false;
-            lblSrBf.Text = "";
-            lblSrFS.Text = "";
-            lblSrPn.Text = "";
-            lblSrLn.Text = "";
-            lblSrOv.Text = "";
-            lblSrA.Text = "";
+            /* Denetleyici sifirlandi - MODEL de sifirlanmali.
+             * Eskiden yalnizca etiketler temizleniyordu; connection.Machine bayat
+             * kaliyordu ve ayristirma o bayat A alanina bakarak spindle/flood/mist
+             * kararlari veriyordu. Kullanicinin gordugu sonuc ayni (alanlar bosalir),
+             * fark modelin tutarli hale gelmesi. */
+            connection.Machine.Bf = "";
+            connection.Machine.FS = "";
+            connection.Machine.Pn = "";
+            connection.Machine.Ln = "";
+            connection.Machine.Ov = "";
+            connection.Machine.A = "";
+            RenderMachineState();
             lastError = "";
             timerSerial.Enabled = true;
         }
@@ -810,8 +812,8 @@ namespace GrblPlotter
             lastError = "";
             lastMessage = string.Format("grbl ALARM '{0}' {1}", rxStringTmp, Grbl.GetAlarmDescription(rxStringTmp));
             Logger.Warn("⚠ Ser:{0}  {1}", iamSerial, lastMessage);
-            AddToLog("\r\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-            AddToLog(string.Format("< {0} \t{1}", rxStringTmp, Grbl.GetAlarmDescription(rxStringTmp)));
+            connection.Log("\r\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+            connection.Log(string.Format("< {0} \t{1}", rxStringTmp, Grbl.GetAlarmDescription(rxStringTmp)));
             lastError = rxStringTmp + " " + Grbl.GetAlarmDescription(rxStringTmp) + "\r\n";
             ResetStreaming();   // ALARM
             if (iamSerial == 1)
@@ -843,8 +845,8 @@ namespace GrblPlotter
                 Grbl.lastMessage = lastError;
 
             Logger.Warn("⚠ Ser:{0}  {1}", iamSerial, lastMessage);
-            AddToLog("\r\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-            AddToLog(string.Format("< {0} \t{1}", rxStringTmp, Grbl.GetErrorDescription(rxStringTmp)));
+            connection.Log("\r\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+            connection.Log(string.Format("< {0} \t{1}", rxStringTmp, Grbl.GetErrorDescription(rxStringTmp)));
             this.WindowState = FormWindowState.Minimized;
             this.Show();
             this.WindowState = FormWindowState.Normal;
@@ -854,16 +856,16 @@ namespace GrblPlotter
             if (isStreaming)
             {
                 Logger.Warn("⚠ Last RX '{0}'  BufferFree:{1,3}  Index:{2,3}  max:{3,3}  lineNr:{4}", sendBuffer.GetConfirmedLine(), grblBufferFree, sendBuffer.IndexConfirmed, sendBuffer.Count, (sendBuffer.GetConfirmedLineNr() + 1));
-                AddToLog(string.Format("! Last processed '{0}'  line-Nr:{1}", sendBuffer.GetConfirmedLine(), (sendBuffer.GetConfirmedLineNr() + 1)));
+                connection.Log(string.Format("! Last processed '{0}'  line-Nr:{1}", sendBuffer.GetConfirmedLine(), (sendBuffer.GetConfirmedLineNr() + 1)));
                 SendStreamEvent(streamingStateNow);         // processGrblErrorMessage
 
                 if (Grbl.lastErrorNr == 9)  // G-code locked out during alarm or jog state -> stop streaming
                 {
-                    AddToLog(string.Format("⚠⚠⚠\nPress $X to 'Kill Alarm'! Stop streaming now.\n⚠⚠⚠"));
+                    connection.Log(string.Format("⚠⚠⚠\nPress $X to 'Kill Alarm'! Stop streaming now.\n⚠⚠⚠"));
                     StopStreaming(true);
                 }
                 else
-                { AddToLog(string.Format("Try to continue, err-count:{0}", ++countGrblError)); }
+                { connection.Log(string.Format("Try to continue, err-count:{0}", ++countGrblError)); }
             }
 
             lock (receiveDataLock)  // error appears instead of ok, keep counting characters
@@ -906,7 +908,7 @@ namespace GrblPlotter
                     {
                         string msgNr = key.Trim();      //splt[0]
                         if (countPreventOutput == 0)
-                            AddToLog(string.Format("< {0} ({1})", rxStringTmp.PadRight(14, ' '), Grbl.GetSettingDescription(msgNr)));   // output $$ response
+                            connection.Log(string.Format("< {0} ({1})", rxStringTmp.PadRight(14, ' '), Grbl.GetSettingDescription(msgNr)));   // output $$ response
                         if (id == 32)
                         {
                             if (val.IndexOf("1") >= 0)      // splt[1]
@@ -917,7 +919,7 @@ namespace GrblPlotter
                         }
                     }
                     else
-                        AddToLog(string.Format("< {0}", rxStringTmp));
+                        connection.Log(string.Format("< {0}", rxStringTmp));
 
                     GRBLSettings.Add(rxStringTmp);
                     Grbl.Settings.Add(rxStringTmp);
@@ -925,7 +927,7 @@ namespace GrblPlotter
                     OnRaiseStreamEvent(new StreamEventArgs(id, 0, 0, 0, GrblStreaming.setting));
                 }
                 else
-                    AddToLog(string.Format("!< {0}", rxStringTmp));
+                    connection.Log(string.Format("!< {0}", rxStringTmp));
             }
             catch (Exception err)
             { Logger.Error(err, "ProcessGrblUserQuery rx:'{0}' ", rxStringTmp); }
@@ -941,7 +943,7 @@ namespace GrblPlotter
             var dataArray = new byte[] { Convert.ToByte(cmd) };
             if (dataArray.Length > 0)// && !blockSend)
                 SerialPortDataSend(dataArray, 0, 1);
-            AddToLog("> '0x" + cmd.ToString("X") + "' " + Grbl.GetRealtimeDescription(cmd));
+            connection.Log("> '0x" + cmd.ToString("X") + "' " + Grbl.GetRealtimeDescription(cmd));
             if ((cmd == 0x85) && !(isStreaming && !isStreamingPause))                   //  Jog Cancel
             {
                 sendBuffer.Clear();     // RealtimeCommand = jog cancel
@@ -964,7 +966,7 @@ namespace GrblPlotter
             {
                 if ((isStreamingRequestPause) && (connection.State == GrblState.run))
                 {
-                    AddToLog("!!! Command blocked - wait for IDLE " + data);
+                    connection.Log("!!! Command blocked - wait for IDLE " + data);
                     Logger.Info("requestSend waitForIdle:{0}", waitForIdle);
                     Logger.Info("requestSend infoStream:{0}", ListInfoStream());
                     Logger.Info("requestSend infoSend:  {0}", ListInfoSend());
@@ -976,7 +978,7 @@ namespace GrblPlotter
 
                     if (keepComments && data.StartsWith("("))       	// just print comment
                     {
-                        AddToLog("*** " + data);
+                        connection.Log("*** " + data);
                         return true;
                     }
 
@@ -984,7 +986,7 @@ namespace GrblPlotter
                     if ((!string.IsNullOrEmpty(tmp)) && (!tmp.StartsWith(";")))  //(tmp[0] != ';'))    // trim lines and remove all empty lines and comment lines
                     {
                         if (tmp == "$#") { countPreventEvent = 5; }                 // no response echo for parser state
-                        if (tmp == "$H") { isHoming = true; AddToLog("Homing"); Logger.Info("requestSend Start Homing"); }
+                        if (tmp == "$H") { isHoming = true; connection.Log("Homing"); Logger.Info("requestSend Start Homing"); }
 
                         if (tmp == "$X")
                         {
@@ -1033,7 +1035,7 @@ namespace GrblPlotter
                         line += cmt;                // keep 2nd / 3rd COM port data for further use
                     }
                     if (cmt.Contains("(SKIP M30)"))
-                    { skipM30 = true; AddToLog("Skip M30"); }
+                    { skipM30 = true; connection.Log("Skip M30"); }
                 }
             }
             else
@@ -1251,10 +1253,10 @@ namespace GrblPlotter
                             if (!IsHeightProbing && (!(isStreaming && !isStreamingPause)))// || (connection.ShowStatusReport1 || connection.ShowStatusReport))
                             {
                                 if (!(connection.ShowStatusReport1 || connection.ShowStatusReport || (countPreventOutput > 0)))
-                                    AddToLog(string.Format("> {0}", line));     //if not in transfer log the txLine
+                                    connection.Log(string.Format("> {0}", line));     //if not in transfer log the txLine
                             }
                             if (connection.ShowStatusReport1 || connection.ShowStatusReport)
-                            { AddToLog(string.Format("TX> {0,-30} {1,2} {2,3}  line-Nr:{3}", line, line.Length, grblBufferFree, (sendBuffer.GetSentLineNr() + 1))); }
+                            { connection.Log(string.Format("TX> {0,-30} {1,2} {2,3}  line-Nr:{3}", line, line.Length, grblBufferFree, (sendBuffer.GetSentLineNr() + 1))); }
 
 
                             //https://github.com/gnea/grbl/wiki/Grbl-v1.1-Interface#eeprom-issues				
@@ -1293,7 +1295,7 @@ namespace GrblPlotter
                     }
                     else
                     {
-                        AddToLog(line + " !!! Port is closed !!! ");
+                        connection.Log(line + " !!! Port is closed !!! ");
                         ResetStreaming();   // ALARM
                         break;
                     }
@@ -1355,7 +1357,7 @@ namespace GrblPlotter
                 if (!IsHeightProbing && (!(isStreaming && !isStreamingPause)))// || (connection.ShowStatusReport1 || connection.ShowStatusReport))
                 {
                     if (!(connection.ShowStatusReport1 || connection.ShowStatusReport || (countPreventOutput > 0)))
-                        AddToLog(string.Format("> {0}", data));     // if not in transfer log the txLine
+                        connection.Log(string.Format("> {0}", data));     // if not in transfer log the txLine
                 }
             }
             catch (Exception err)
@@ -1405,12 +1407,12 @@ namespace GrblPlotter
                             else
                             {
                                 line += " (" + mykey + " not found)";
-                                AddToLog("< replace NOK " + mykey + " = " + myvalueString);
+                                connection.Log("< replace NOK " + mykey + " = " + myvalueString);
                                 Logger.Error("InsertVariable '{0}' not found in '{1}'", mykey, line);
                             }
 
                             if (connection.ShowStatusReport1 || connection.ShowStatusReport)
-                            { AddToLog("< replace " + mykey + " = " + myvalueString); }
+                            { connection.Log("< replace " + mykey + " = " + myvalueString); }
 
                             line = line.Replace(myvar, myvalueString);// string.Format("{0:0.000}", myvalueDouble));
                             Logger.Trace("⚠⚠⚠ InsertVariable var:{0}  value:{1} in line:{2}", mykey, myvalueString, line);
@@ -1418,7 +1420,7 @@ namespace GrblPlotter
                         else
                         {
                             Logger.Error("⚠⚠⚠ InsertVariable pos:{0} string is too short in '{1}'", pos, line); pos = -1;
-                            AddToLog("< replacement NOK, send " + line);
+                            connection.Log("< replacement NOK, send " + line);
                         }
                     }
                     posold = pos + 5;
@@ -1489,7 +1491,7 @@ namespace GrblPlotter
         {
             if (iamSerial == 1)
             {
-                AddToLog("\r[Save last pos.: " + posWork.Print(false, (Grbl.axisCount > 3)) + "]");    // print in single lines
+                connection.Log("\r[Save last pos.: " + posWork.Print(false, (Grbl.axisCount > 3)) + "]");    // print in single lines
                 Properties.Settings.Default.grblLastOffsetX = Math.Round(posWork.X, 3);
                 Properties.Settings.Default.grblLastOffsetY = Math.Round(posWork.Y, 3);
                 Properties.Settings.Default.grblLastOffsetZ = Math.Round(posWork.Z, 3);
