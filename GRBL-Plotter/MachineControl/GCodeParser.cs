@@ -189,10 +189,5 @@ namespace GrblPlotter
 
 
 
-    struct ArcProperties
-    {
-        public double angleStart, angleEnd, angleDiff, radius;
-        public XyPoint center;
-    };
 
 }

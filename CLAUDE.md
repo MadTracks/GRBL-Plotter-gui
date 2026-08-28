@@ -1,4 +1,4 @@
-# GRBL-Plotter — çalışma kuralları
+﻿# GRBL-Plotter — çalışma kuralları
 
 Bu depo `svenhb/GRBL-Plotter`'ın hard fork'u. Upstream ile birleştirme kaygısı yok.
 Hedef: import motorunu UI'dan ayırmak, sonra UI'ı kademeli modernleştirmek.
@@ -12,7 +12,7 @@ Studio'nun full MSBuild'i ile derleniyor. SDK tarzı test projesi ise `dotnet` i
 Bu makinedeki VS'de .NET SDK bileşeni kurulu değil. `build.ps1` sırayı garanti eder;
 atlarsan testler bayat bir binary'ye karşı koşar.
 
-- `.\build.ps1` — ana proje + 84 test (~2 dk)
+- `.\build.ps1` — Core + ana proje + 96 test (~2 dk)
 - `.\build.ps1 -SkipTests` — yalnız derleme
 - `.\build.ps1 -UpdateGolden` — golden dosyaları yeniden üret
 
@@ -26,18 +26,21 @@ Bunlar tercih değil, kırılırsa iş geri alınır:
    bugünkü davranışı donduruyor — *doğru* davranışı değil. Bir golden değiştiyse ya
    davranışı bozdun ya da bilinçli olarak değiştirdin; ikisini ayırt etmeden commit'leme.
 
-2. **`GRBL-Plotter/GCodeCreation/` (CreateFromForm hariç) motor katmanıdır.**
-   Buraya şunları **ekleme**:
-   - `Properties.Settings` okuması → `ImportSettings.Current` kullan
-   - `MessageBox` → `ImportNotifier.Show()` kullan
-   - `System.Windows.Forms` → tek istisna `GCodeFromPDNJson.cs` (pano erişimi, henüz çıkarılmadı)
-   - GUI/ veya UserControls/ içinde tanımlı tiplere yeni referans
+2. **`GrblPlotter.Core/` motor katmanıdır — ayrı proje, sınırı DERLEYİCİ zorluyor.**
+   Core'un csproj'unda `System.Windows.Forms` referansı **yok**. Motora UI sızdırmaya
+   çalışırsan derleme kırılır; artık yazılı bir kurala güvenmiyoruz.
 
-   Bu katman `GrblPlotter.Core` olarak ayrılacak. O gün derleyici zorlayacak; bugün
-   zorlamıyor, o yüzden kural burada yazılı.
+   Yine de dikkat: Core `InternalsVisibleTo("GRBL-Plotter")` veriyor, yani uygulama
+   Core'un internal tiplerini görebiliyor. Kesilen yön **Core → uygulama**; ters yön
+   38 tipin erişilebilirliğini değiştirmemek için açık bırakıldı.
 
-3. **Vendored koda dokunma:** `GCodeCreation/Vectorize/CsPotrace.cs`,
-   `CreateFromForm/BarcodeLib*.cs`, `DLLs/` altındaki her şey.
+   Motorun uygulamadan ihtiyaç duyduğu her şey kanca üzerinden gelir (aşağıdaki tablo).
+   Yeni bir şey gerekiyorsa önce sor: bu gerçekten uygulamadan mı gelmeli, yoksa
+   bilgi Core'a mı ait? İkincisi ise tipi taşı, kanca ekleme.
+
+3. **Vendored koda dokunma:** `GrblPlotter.Core/Vectorize/CsPotrace.cs`,
+   `GCodeCreation/CreateFromForm/BarcodeLib*.cs`, `DLLs/` altındaki her şey.
+   (CsPotrace `unsafe` blok kullanıyor — Core'da `AllowUnsafeBlocks` açık.)
 
 4. **Sayı ayrıştırmasında her zaman `CultureInfo.InvariantCulture`.**
    Türkçe arayüzde nokta binlik ayracı sayılıyor. Bu hata bir kez gerçekleşti:
@@ -88,13 +91,13 @@ farklı doldurulmalı.
 
 ## Sınır katmanı
 
-Motor artık uygulamadan üç şeyi kanca üzerinden alıyor. Yenisini eklersen aynı kalıbı izle:
+Motor uygulamadan ne alıyorsa kanca üzerinden alıyor. Yenisini eklersen aynı kalıbı izle:
 
 | Kanca | Kuran | Ne yapar |
 |---|---|---|
-| `ImportSettings.Provider` | `ImportSettingsProvider.Install()` | 271 ayarın anlık görüntüsü |
+| `ImportSettings.Provider` | `ImportSettingsProvider.Install()` | 307 ayarın anlık görüntüsü |
 | `ImportNotifier.Sink` | `Program.cs` | Kullanıcı bildirimi (MessageBox) |
-| `ImportHost.*` | `Program.cs` | Sürüm, yerelleştirme, telemetri, dosya yolları |
+| `ImportHost.*` | `Program.cs` + `TestEnv` | Sürüm, yerelleştirme, telemetri, dosya yolları, makine konumu/ekseni, pano, ayar kalıcılığı, çizici günlüğü, yol ters çevirme |
 | `DeviceProfile.SelectionChangedByName` | `Program.cs` | Cihaz sekmesi senkronu (GUI olayı) |
 | `DeviceProfile.BeforeApplyDeviceOptions` | `Program.cs` + `TestEnv` | Çok dosyalı yükleme durumunu sıfırlar |
 | `GcodeDefaultsApplied` | — | Motor yazar, GUI raporu okur |

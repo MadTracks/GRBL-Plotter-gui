@@ -82,6 +82,8 @@ namespace GrblPlotter.Tests
             ImportHost.LogFolder = () => Datapath.LogFiles;
             ImportHost.ResolvePath = Datapath.MakeAbsolutePath;
             ImportHost.ToolsFolder = () => Datapath.Tools;
+            ImportHost.FontsFolder = () => Datapath.Fonts;
+            ImportHost.CanReversePaths = () => !VisuGCode.ContainsG2G3Command() && !VisuGCode.ContainsG91Command() && !VisuGCode.ContainsTangential();
             ImportHost.ColorPaletteFolder = () => Datapath.ColorPalette;
             ImportHost.PersistSettings = () => ImportSettingsProvider.WriteBack();
 

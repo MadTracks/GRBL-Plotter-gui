@@ -296,7 +296,7 @@ namespace GrblPlotter.UserControls
         {
             OptionPropHatchFill tmp = device[visibleTab].Fill;
             List<ControlDefaults> cd = new List<ControlDefaults>();
-            OptionPropHatchFill.ControlDefaultsSetList(cd);
+            HatchFillControls.HatchFillControlDefaults(cd);
             MyControl.FillSimpleSetup("Hatch fill Nr.:" + toolProp.ToolNr.ToString(), Cursor.Position, ref tmp, cd);
             device[visibleTab].Fill = tmp;
             SetFillBtn(visibleTab);

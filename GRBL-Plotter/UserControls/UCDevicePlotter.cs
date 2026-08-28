@@ -215,7 +215,7 @@ namespace GrblPlotter.UserControls
         private void BtnFill_Click(object sender, EventArgs e)
         {
             List<ControlDefaults> cd = new List<ControlDefaults>();
-            OptionPropHatchFill.ControlDefaultsSetList(cd);
+            HatchFillControls.HatchFillControlDefaults(cd);
             MyControl.FillSimpleSetup(Localization.GetString("optionFillHeadlinePlotter"), Cursor.Position, ref fill, cd);
 
             UpdateSettings();

@@ -1,0 +1,129 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{3F6A1C22-9E4B-4D71-8B0A-2C5D7E9F1A34}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>GrblPlotter</RootNamespace>
+    <AssemblyName>GrblPlotter.Core</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <!-- CsPotrace (vendored) unsafe blok kullaniyor -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- BILEREK YOK: System.Windows.Forms. Sinir bu satirin yoklugu ile zorlaniyor. -->
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Numerics" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.ServiceModel" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="AForge">
+      <HintPath>..\GRBL-Plotter\DLLs\AForge.dll</HintPath>
+    </Reference>
+    <Reference Include="AForge.Imaging">
+      <HintPath>..\GRBL-Plotter\DLLs\AForge.Imaging.dll</HintPath>
+    </Reference>
+    <Reference Include="AForge.Math">
+      <HintPath>..\GRBL-Plotter\DLLs\AForge.Math.dll</HintPath>
+    </Reference>
+    <Reference Include="DXFLib">
+      <HintPath>..\GRBL-Plotter\DLLs\DXFLib.dll</HintPath>
+    </Reference>
+    <Reference Include="NLog">
+      <HintPath>..\GRBL-Plotter\DLLs\NLog.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Numerics.Vectors">
+      <HintPath>..\packages\System.Numerics.Vectors.4.6.1\lib\net462\System.Numerics.Vectors.dll</HintPath>
+    </Reference>
+    <Reference Include="System.ValueTuple">
+      <HintPath>..\packages\System.ValueTuple.4.5.0\lib\net47\System.ValueTuple.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="ArcProperties.cs" />
+    <Compile Include="GrblPoint.cs" />
+    <Compile Include="GCodeFromFont.cs" />
+    <Compile Include="GCodeFromFontHershey.cs" />
+    <Compile Include="Colors.cs" />
+    <Compile Include="CoreTypes.cs" />
+    <Compile Include="curves\CubicBezier.cs" />
+    <Compile Include="curves\CurveBuilder.cs" />
+    <Compile Include="curves\CurveFit.cs" />
+    <Compile Include="curves\CurveFitBase.cs" />
+    <Compile Include="curves\CurvePreprocess.cs" />
+    <Compile Include="curves\Spline.cs" />
+    <Compile Include="curves\SplineBuilder.cs" />
+    <Compile Include="curves\VectorHelper.cs" />
+    <Compile Include="DeviceProfile.cs" />
+    <Compile Include="Dimensions.cs" />
+    <Compile Include="GcodeDefaultsApplied.cs" />
+    <Compile Include="GcodeGeometry.cs" />
+    <Compile Include="Graphic2GCode.cs" />
+    <Compile Include="Graphic2GCodeMove.cs" />
+    <Compile Include="Graphic2GCodeRelated.cs" />
+    <Compile Include="Graphic2GCodeRelatedDevice.cs" />
+    <Compile Include="GraphicClasses.cs" />
+    <Compile Include="GraphicCollectData.cs" />
+    <Compile Include="GraphicCollectText.cs" />
+    <Compile Include="GraphicGenerateClipAndTile.cs" />
+    <Compile Include="GraphicGenerateHatchFill.cs" />
+    <Compile Include="GraphicGenerateMisc.cs" />
+    <Compile Include="GraphicGenerateSpecial.cs" />
+    <Compile Include="GraphicGenerateTangential.cs" />
+    <Compile Include="GraphicGenerateTransform.cs" />
+    <Compile Include="ImportFromFile\BezierTools.cs" />
+    <Compile Include="ImportFromFile\GCodeFromCsv.cs" />
+    <Compile Include="ImportFromFile\GCodeFromDrill.cs" />
+    <Compile Include="ImportFromFile\GCodeFromDxf.cs" />
+    <Compile Include="ImportFromFile\GCodeFromGerber.cs" />
+    <Compile Include="ImportFromFile\GCodeFromHpgl.cs" />
+    <Compile Include="ImportFromFile\GCodeFromPDNJson.cs" />
+    <Compile Include="ImportFromFile\GCodeFromSvg.cs" />
+    <Compile Include="ImportFromFile\GCodeFromSvgText.cs" />
+    <Compile Include="ImportHost.cs" />
+    <Compile Include="ImportMath.cs" />
+    <Compile Include="ImportNotifier.cs" />
+    <Compile Include="ImportPlacement.cs" />
+    <Compile Include="ImportSettings.cs" />
+    <Compile Include="ImportVisuals.cs" />
+    <Compile Include="SharedTypes.cs" />
+    <Compile Include="ToolChanger.cs" />
+    <Compile Include="ToolList.cs" />
+    <Compile Include="ToolTable.cs" />
+    <Compile Include="Vectorize\CsPotrace.cs" />
+    <Compile Include="Vectorize\CsPtoraceExport.cs" />
+    <Compile Include="Vectorize\Vectorize.cs" />
+    <Compile Include="Vectorize\Vectorize_FitCurves.cs" />
+    <Compile Include="Vectorize\Vectorize_Helper.cs" />
+    <Compile Include="XML.cs" />
+    <Compile Include="XmlMarker.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

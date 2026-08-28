@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--  Ana proje eski tarz (packages.config, WinForms .resx) ve yalnızca VS'nin
         full MSBuild'i ile derleniyor. Test projesi SDK tarzı ve 'dotnet' ile
@@ -25,6 +25,10 @@
   <ItemGroup>
     <Reference Include="GRBL-Plotter">
       <HintPath>$(MainBinDir)GRBL-Plotter.exe</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="GrblPlotter.Core">
+      <HintPath>$(MainBinDir)GrblPlotter.Core.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="System.Windows.Forms" />

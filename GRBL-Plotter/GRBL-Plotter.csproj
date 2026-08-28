@@ -167,15 +167,6 @@
     <Reference Include="WindowsBase" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="GCodeCreation\ImportSettings.cs" />
-    <Compile Include="GCodeCreation\ImportNotifier.cs" />
-    <Compile Include="GCodeCreation\ImportHost.cs" />
-    <Compile Include="GCodeCreation\ImportVisuals.cs" />
-    <Compile Include="GCodeCreation\GcodeGeometry.cs" />
-    <Compile Include="GCodeCreation\ImportPlacement.cs" />
-    <Compile Include="GCodeCreation\DeviceProfile.cs" />
-    <Compile Include="GCodeCreation\SharedTypes.cs" />
-    <Compile Include="GCodeCreation\GcodeDefaultsApplied.cs" />
     <Compile Include="GUI\GcodeSummary.cs" />
     <Compile Include="GUI\ImportSettingsProvider.cs" />
     <Compile Include="GCodeCreation\CreateFromForm\BarcodeLib.cs" />
@@ -204,37 +195,7 @@
     <Compile Include="GCodeCreation\CreateFromForm\GCodeFromTablet.Designer.cs">
       <DependentUpon>GCodeFromTablet.cs</DependentUpon>
     </Compile>
-    <Compile Include="GCodeCreation\curves\CubicBezier.cs" />
-    <Compile Include="GCodeCreation\curves\CurveBuilder.cs" />
-    <Compile Include="GCodeCreation\curves\CurveFit.cs" />
-    <Compile Include="GCodeCreation\curves\CurveFitBase.cs" />
-    <Compile Include="GCodeCreation\curves\CurvePreprocess.cs" />
-    <Compile Include="GCodeCreation\curves\Spline.cs" />
-    <Compile Include="GCodeCreation\curves\SplineBuilder.cs" />
-    <Compile Include="GCodeCreation\curves\VectorHelper.cs" />
-    <Compile Include="GCodeCreation\Graphic2GCodeRelatedDevice.cs" />
-    <Compile Include="GCodeCreation\GraphicClasses.cs" />
-    <Compile Include="GCodeCreation\GraphicCollectText.cs" />
-    <Compile Include="GCodeCreation\GraphicGenerateClipAndTile.cs" />
-    <Compile Include="GCodeCreation\GraphicGenerateMisc.cs" />
-    <Compile Include="GCodeCreation\GraphicGenerateHatchFill.cs" />
-    <Compile Include="GCodeCreation\GraphicGenerateSpecial.cs" />
-    <Compile Include="GCodeCreation\GraphicGenerateTangential.cs" />
-    <Compile Include="GCodeCreation\GraphicGenerateTransform.cs" />
-    <Compile Include="GCodeCreation\ImportFromFile\GCodeFromCsv.cs" />
-    <Compile Include="GCodeCreation\GraphicCollectData.cs" />
-    <Compile Include="GCodeCreation\ImportFromFile\GCodeFromGerber.cs" />
-    <Compile Include="GCodeCreation\ImportFromFile\GCodeFromPDNJson.cs" />
-    <Compile Include="GCodeCreation\ImportFromFile\GCodeFromSVGText.cs" />
-    <Compile Include="GCodeCreation\Graphic2GCodeMove.cs" />
-    <Compile Include="GCodeCreation\Vectorize\CsPotrace.cs" />
-    <Compile Include="GCodeCreation\Vectorize\CsPtoraceExport.cs" />
-    <Compile Include="GCodeCreation\Vectorize\Vectorize.cs" />
-    <Compile Include="GCodeCreation\Vectorize\Vectorize_FitCurves.cs" />
-    <Compile Include="GCodeCreation\Vectorize\Vectorize_Helper.cs" />
-    <Compile Include="Helper\ToolChanger.cs" />
     <Compile Include="Helper\XlsxReader.cs" />
-    <Compile Include="Helper\XmlMarker.cs" />
     <Compile Include="GUI\AboutForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -243,15 +204,10 @@
     </Compile>
     <Compile Include="GCodeCreation\CreateFromForm\AForge_Imaging_Filter_HueShift.cs" />
     <Compile Include="GCodeCreation\CreateFromForm\AForge_Imaging_Filter_RemoveArtefact.cs" />
-    <Compile Include="GCodeCreation\CreateFromForm\GCodeFromFontHershey.cs" />
-    <Compile Include="GCodeCreation\CreateFromForm\GCodeFromFont.cs" />
-    <Compile Include="GCodeCreation\ImportFromFile\GCodeFromHpgl.cs" />
     <Compile Include="GCodeCreation\CreateFromForm\GCodeFromImageCreate.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="GCodeCreation\CreateFromForm\GCodeFromImageOutline.cs" />
-    <Compile Include="GCodeCreation\ImportMath.cs" />
-    <Compile Include="GCodeCreation\Graphic2GCode.cs" />
     <Compile Include="GUI\ButtonEdit.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -313,7 +269,6 @@
     <Compile Include="GUI\Splashscreen.Designer.cs">
       <DependentUpon>Splashscreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="Helper\XML.cs" />
     <Compile Include="MachineControl\ControlATC.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -425,7 +380,6 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="GUI\MainFormObjects.cs" />
-    <Compile Include="GCodeCreation\ImportFromFile\GCodeFromDrill.cs" />
     <Compile Include="MachineControl\ControlCameraForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -445,8 +399,6 @@
     <Compile Include="MachineControl\ControlHeightMap.Designer.cs">
       <DependentUpon>ControlHeightMap.cs</DependentUpon>
     </Compile>
-    <Compile Include="GCodeCreation\ImportFromFile\GCodeFromDxf.cs" />
-    <Compile Include="GCodeCreation\Graphic2GCodeRelated.cs" />
     <Compile Include="MachineControl\GrblRelated.cs" />
     <Compile Include="MachineControl\IniFile.cs" />
     <Compile Include="MachineControl\GCodeVisuAndTransform.cs" />
@@ -517,8 +469,6 @@
     <Compile Include="MachineControl\ControlStreamingForm2.Designer.cs">
       <DependentUpon>ControlStreamingForm2.cs</DependentUpon>
     </Compile>
-    <Compile Include="Helper\ToolTable.cs" />
-    <Compile Include="GCodeCreation\ImportFromFile\GCodeFromSvg.cs" />
     <Compile Include="GCodeCreation\CreateFromForm\GCodeFromText.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -537,11 +487,6 @@
       <DesignTime>True</DesignTime>
       <DependentUpon>ResStrings.resx</DependentUpon>
     </Compile>
-    <Compile Include="Helper\CoreTypes.cs" />
-    <Compile Include="Helper\Colors.cs" />
-    <Compile Include="Helper\Dimensions.cs" />
-    <Compile Include="Helper\GrblPoint.cs" />
-    <Compile Include="Helper\ToolList.cs" />
     <Compile Include="UserControls\UCDeviceLaser.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -656,6 +601,7 @@
     <Compile Include="UserControls\UCToolListElement.Designer.cs">
       <DependentUpon>UCToolListElement.cs</DependentUpon>
     </Compile>
+    <Compile Include="UserControls\HatchFillControls.cs" />
     <Compile Include="UserControls\UserControl.cs" />
     <Content Include="data\automations\BulkText\BulkText.xml">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -1762,6 +1708,12 @@
     </PublishFile>
   </ItemGroup>
   <ItemGroup />
+  <ItemGroup>
+    <ProjectReference Include="..\GrblPlotter.Core\GrblPlotter.Core.csproj">
+      <Project>{3F6A1C22-9E4B-4D71-8B0A-2C5D7E9F1A34}</Project>
+      <Name>GrblPlotter.Core</Name>
+    </ProjectReference>
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <PropertyGroup>
     <PostBuildEvent>

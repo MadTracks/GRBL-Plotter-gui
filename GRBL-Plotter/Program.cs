@@ -55,6 +55,8 @@ namespace GrblPlotter
             ImportHost.LogFolder       = () => Datapath.LogFiles;
             ImportHost.ResolvePath     = Datapath.MakeAbsolutePath;
             ImportHost.ToolsFolder        = () => Datapath.Tools;
+            ImportHost.FontsFolder        = () => Datapath.Fonts;
+            ImportHost.CanReversePaths = () => !VisuGCode.ContainsG2G3Command() && !VisuGCode.ContainsG91Command() && !VisuGCode.ContainsTangential();
             ImportHost.ColorPaletteFolder = () => Datapath.ColorPalette;
             ImportHost.PersistSettings     = () => { ImportSettingsProvider.WriteBack(); Properties.Settings.Default.Save(); };
             ImportHost.MachinePositionXY = () => new System.Windows.Point(Grbl.posWork.X, Grbl.posWork.Y);
