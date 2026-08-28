@@ -124,12 +124,12 @@ namespace GrblPlotter
             { timerSerial.Interval = Grbl.pollInterval * 2; }
             else
             { timerSerial.Interval = Grbl.pollInterval; }
-            countMissingStatusReport = (int)(10000 / timerSerial.Interval);
-            Logger.Info("Poll frequency:{0}  max. missing reports:{1}", 1000 / timerSerial.Interval, countMissingStatusReport);
+            connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval);
+            Logger.Info("Poll frequency:{0}  max. missing reports:{1}", 1000 / timerSerial.Interval, connection.CountMissingStatusReport);
 
             skipM30 = false;
             connection.LastError = "";
-            countGrblError = 0;
+            connection.CountGrblError = 0;
             lastSentToCOM.Clear();
             ToolList.Init(" (StartStreaming)");       // FillToolListElements structure
             connection.ClearLog();
@@ -187,7 +187,7 @@ namespace GrblPlotter
                 SendLine("$C");         // startStreaming check
                 grblBufferSize = 100;   // reduce size to avoid fake errors
             }
-            countLoggerUpdate = (int)(10000 / timerSerial.Interval);
+            connection.CountLoggerUpdate = (int)(10000 / timerSerial.Interval);
 
             timerSerial.Stop();
 
@@ -628,7 +628,7 @@ namespace GrblPlotter
             if (lowLevelPerformance)
             {
                 timerSerial.Interval = Grbl.pollInterval;   // set back original value
-                countMissingStatusReport = (int)(10000 / timerSerial.Interval);
+                connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval);
             }
         }
 
@@ -743,9 +743,9 @@ namespace GrblPlotter
                 }
             }
 
-            if (waitForIdle || isStreamingRequestPause || (countPreventIdle > 0))
+            if (waitForIdle || isStreamingRequestPause || (connection.CountPreventIdle > 0))
             {
-                Logger.Trace("PreProcessStreaming abort- waitForIdle:{0}  isStreamingRequestPause:{1}  countPreventIdle:{2}", waitForIdle, isStreamingRequestPause, countPreventIdle);
+                Logger.Trace("PreProcessStreaming abort- waitForIdle:{0}  isStreamingRequestPause:{1}  connection.CountPreventIdle:{2}", waitForIdle, isStreamingRequestPause, connection.CountPreventIdle);
                 return;
             }
 
@@ -793,7 +793,7 @@ namespace GrblPlotter
                             {
                                 RequestSend("G4 P1");   // changed from 2 to 1 2021-01-26
                                 connection.State = grblStateLast = GrblState.unknown;
-                                countPreventInterlock = 10;
+                                connection.CountPreventInterlock = 10;
                             }
 
                             isStreamingRequestPause = true;
@@ -843,7 +843,7 @@ namespace GrblPlotter
         {
             // in main GUI: send extra Pause-Code in MainTimer_Tick from Properties.ListSettings.Default.flowControlText
             // OnRaiseStreamEvent - case grblStreaming.pause: if (isStreamingPauseFirst && Properties.ListSettings.Default.flowControlEnable) delayedSend = 2;
-            if (countPreventIdle <= 1)
+            if (connection.CountPreventIdle <= 1)
             {
                 waitForIdle = false;
                 //                addToLog("---------- IDLE state reached ---------");
@@ -887,7 +887,7 @@ namespace GrblPlotter
         /***** last command was sent/received - end streaming *****/
         private void StreamingFinish()
         {
-            countPreventEvent = 0; countPreventOutput = 0;
+            connection.CountPreventEvent = 0; connection.CountPreventOutput = 0;
 
             connection.Log(string.Format("\r[Streaming finish line:{0}]", streamingBuffer.GetConfirmedLineNr()));
             Logger.Info("▲▲▲▲▲ streamingFinish  IndexSent:{0}  IndexConfirmed:{1} ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲", sendBuffer.IndexSent, sendBuffer.IndexConfirmed);
@@ -898,7 +898,7 @@ namespace GrblPlotter
             if (lowLevelPerformance)
             {
                 timerSerial.Interval = Grbl.pollInterval;   // set back original value
-                countMissingStatusReport = (int)(10000 / timerSerial.Interval);
+                connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval);
             }
             ResetStreaming();       // sendBuffer.Clear(); streamingBuffer.Clear();
             connection.StateChanged();

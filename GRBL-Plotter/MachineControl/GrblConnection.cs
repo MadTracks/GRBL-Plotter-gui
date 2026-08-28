@@ -48,6 +48,46 @@ namespace GrblPlotter
         /// <summary>Durum raporundan gelen alanlar: Bf, Ln, FS, Pn, Ov, A.</summary>
         public ModState Machine { get; } = new ModState();
 
+        /* Geri sayimlar. Hepsi ayni mekanikte: bir olay sayaci N'e kuruyor,
+         * TimerSerial_Tick her yoklamada bir azaltiyor, sifira inene kadar adi gecen
+         * sey bastiriliyor. Baslangic degerleri eski alan bildirimlerinden geliyor. */
+
+        /// <summary>'?' gonderildikten sonra durum raporu beklenen yoklama sayisi.</summary>
+        public int CountMissingStatusReport { get; set; } = 20;
+
+        /// <summary>Bu sure boyunca konum olayi yayilmiyor.</summary>
+        public uint CountPreventEvent { get; set; }
+
+        /// <summary>
+        /// Bu sure boyunca "Idle" islenmiyor - denetleyiciye Run'a gecmesi icin sans
+        /// veriliyor. Sifira indiginde iki komsunun da Busy bayragi temizleniyor.
+        /// </summary>
+        public int CountPreventIdle { get; set; }
+
+        /// <summary>Ayni gecikme, ikinci GRBL icin.</summary>
+        public uint CountPreventIdle2nd { get; set; }
+
+        /// <summary>Kilit (interlock) bu sure boyunca dikkate alinmiyor.</summary>
+        public uint CountPreventInterlock { get; set; } = 100;
+
+        /// <summary>Bu sure boyunca log yazilmiyor - ornegin acilistaki $$ dokumu.</summary>
+        public uint CountPreventOutput { get; set; }
+
+        /// <summary>Kapanis geri sayimi.</summary>
+        public uint CountShutdown { get; set; }
+
+        /// <summary>Reset sonrasi durum geri sayimi.</summary>
+        public uint CountStateReset { get; set; } = 10;
+
+        /// <summary>Bir sonraki periyodik logger tazelemesine kalan yoklama sayisi.</summary>
+        public int CountLoggerUpdate { get; set; }
+
+        /// <summary>Ust uste devam edilmeye calisilan GRBL hatasi sayisi; basarida sifirlanir.</summary>
+        public int CountGrblError { get; set; }
+
+        /// <summary>Ust uste alinan alim hatasi sayisi.</summary>
+        public int RxErrorCount { get; set; }
+
         /* Görüntüleme tercihleri: ayrıştırma ne kadar ayrıntı loglayacağına bunlara
          * bakarak karar veriyor. Eskiden doğrudan onay kutuları okunuyordu. */
         public bool ShowStatusReport { get; set; }

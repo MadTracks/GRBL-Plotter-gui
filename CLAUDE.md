@@ -142,8 +142,12 @@ alındı.
 Hâlâ formda duran altı metodu çağırıyor: `ExternalCOMReady`, `GetTimeStampString`,
 `LogError`, `SendResetEvent`, `ListAccessoryStateRunTime`, `UpdateLogging`. Hiçbiri UI'a
 dokunmuyor; son ikisi hâlâ `Properties.Settings`'i doğrudan okuyor ama formda
-oldukları için taşındıklarında çözülecek. Ayrıca formda tanımlı 36 alan kullanılıyor (sayaçlar,
-log bayrakları, `timerSerial`, feed/spindle değiştirme). Sonraki dilimin işi bunlar.
+oldukları için taşındıklarında çözülecek.
+
+Formda tanımlı alanların 11 protokol geri sayımı `GrblConnection`a taşındı; geriye 23
+kaldı: log bayrakları, `timerSerial`, feed/spindle değiştirme, eksen sayısı ve Marlin
+bayrakları. Neredeyse hepsi form ile ayrıştırma arasında PAYLAŞIK, yani taşınmadan
+önce sahibine ayrılmaları gerekiyor - ölçüldü.
 
 `GrblConnection.Peer2` / `Peer3` komşu bağlantıyı üç soruya indirgiyor: açık mısın,
 iş alabilir misin, şunu gönder. İkinci GRBL bir

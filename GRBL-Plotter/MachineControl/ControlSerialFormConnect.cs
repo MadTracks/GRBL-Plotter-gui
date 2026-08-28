@@ -51,7 +51,7 @@ namespace GrblPlotter
         public void ConnectToGrbl(object sender, EventArgs e)//, bool showMessageBox = true)
         {
             bool showMessageBox = false;	//true;
-            rxErrorCount = 0;
+            connection.RxErrorCount = 0;
             tryDoSerialConnection = true;
             rtbLog.Clear();
             Grbl.isMarlin = connection.IsMarlin = Properties.Settings.Default.ctrlConnectMarlin;
@@ -213,7 +213,7 @@ namespace GrblPlotter
             }
 
             timerSerial.Interval = Grbl.pollInterval;               // timerReload;
-            countMissingStatusReport = (int)(2000 / timerSerial.Interval);
+            connection.CountMissingStatusReport = (int)(2000 / timerSerial.Interval);
 
             if (Properties.Settings.Default.serialMinimize)
                 countMinimizeForm = (int)(2000 / timerSerial.Interval);     // minimize window after 3 sec.
@@ -221,7 +221,7 @@ namespace GrblPlotter
             timerSerial.Enabled = true;
             serialPortError = false;
 
-            countPreventOutput = 0; countPreventEvent = 0;
+            connection.CountPreventOutput = 0; connection.CountPreventEvent = 0;
             IsHeightProbing = false;
             if (Grbl.grblSimulate)
             {

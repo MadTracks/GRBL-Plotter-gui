@@ -135,7 +135,7 @@ namespace GrblPlotter
         private void ProcessMessages(object sender, EventArgs e)	// https://github.com/gnea/grbl/wiki/Grbl-v1.1-Interface#message-summary
         {
             if (string.IsNullOrEmpty(connection.RxString)) { isDataProcessing = false; return; }     // unlock serialPort1_DataReceived
-            if (countShutdown > 0) { isDataProcessing = false; return; }
+            if (connection.CountShutdown > 0) { isDataProcessing = false; return; }
             if ((connection.RxString[0] < 32))
             {
                 connection.Log("-" + connection.RxString);
@@ -167,7 +167,7 @@ namespace GrblPlotter
                 {
                     if (!isStreaming || isStreamingPause)
                     {
-                        if (!(IsHeightProbing || (connection.ShowStatusReport1 || connection.ShowStatusReport || (countPreventOutput > 0))))
+                        if (!(IsHeightProbing || (connection.ShowStatusReport1 || connection.ShowStatusReport || (connection.CountPreventOutput > 0))))
                             connection.Log("< ok");   // string.Format("< {0}", connection.RxString)); // < ok
                     }
                 }
@@ -256,7 +256,7 @@ namespace GrblPlotter
             {
                 if (logReceiveStatus) Logger.Trace("s{0} RX '{1}'", connection.PortNumber, connection.RxString);
                 if (!resetProcessed)
-                { Logger.Info("RESET_grbl {0}: s{1} RX '{2}'", countStateReset, connection.PortNumber, connection.RxString); }
+                { Logger.Info("RESET_grbl {0}: s{1} RX '{2}'", connection.CountStateReset, connection.PortNumber, connection.RxString); }
             }
             else
             {
@@ -278,7 +278,7 @@ namespace GrblPlotter
                 connection.RxString = "";                              // clear if simulation is on
                 if (!isStreaming || isStreamingPause)
                 {
-                    if (!(IsHeightProbing || (connection.ShowStatusReport1 || connection.ShowStatusReport || (countPreventOutput > 0))))
+                    if (!(IsHeightProbing || (connection.ShowStatusReport1 || connection.ShowStatusReport || (connection.CountPreventOutput > 0))))
                         connection.Log("< ok");   // string.Format("< {0}", connection.RxString)); // < ok
                 }
             }
@@ -326,7 +326,7 @@ namespace GrblPlotter
                     }
                     else if (!IsHeightProbing || connection.ShowStatusReport)
                     {
-                        if (countPreventOutput == 0)
+                        if (connection.CountPreventOutput == 0)
                             connection.Log(connection.RxString);         // output [MSG:Pgm End]
                     }
                 }
@@ -391,7 +391,7 @@ namespace GrblPlotter
                 mParserState.changed = false;
             }
             if (isHoming)
-            { isHoming = false; rtsrResponse = 0; countMissingStatusReport = (int)(10000 / timerSerial.Interval); }
+            { isHoming = false; rtsrResponse = 0; connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval); }
 
             if (!waitForOk)
             {
@@ -604,7 +604,7 @@ namespace GrblPlotter
         /***** process IDLE state *****/
         private void ProcessGrblStateChange()
         {
-            if ((connection.State != grblStateLast) || (countPreventIdle > 0))
+            if ((connection.State != grblStateLast) || (connection.CountPreventIdle > 0))
             {
                 if ((connection.State == GrblState.idle) || (connection.State == GrblState.check))
                 {
@@ -616,8 +616,8 @@ namespace GrblPlotter
                         mParserState.changed = false;
                     }
                     if (isStreaming) StreamingIDLE(); // streaming reached idle
-                    if (countPreventIdle <= 1) waitForIdle = false;
-                    countPreventInterlock = 50;
+                    if (connection.CountPreventIdle <= 1) waitForIdle = false;
+                    connection.CountPreventInterlock = 50;
                 }
             }
             grblStateLast = connection.State;
@@ -671,7 +671,7 @@ namespace GrblPlotter
             else
                 GrblVers = rxStringTmp;
 
-            Logger.Info("RESET_grbl {0}: '{1}'  isGrblVers0:{2}  connection.IsMarlin:{3}", countStateReset, rxStringTmp, IsGrblVers0, connection.IsMarlin);
+            Logger.Info("RESET_grbl {0}: '{1}'  isGrblVers0:{2}  connection.IsMarlin:{3}", connection.CountStateReset, rxStringTmp, IsGrblVers0, connection.IsMarlin);
 
             string tmp = "Rst " + GrblVers + " A" + axisCount.ToString();
             EventCollector.SetStreaming(tmp);       // RstGrbl 1.1f ['$' for help] COM9
@@ -689,12 +689,12 @@ namespace GrblPlotter
 
         private void ProcessWelcomeMessage()	// reset for Marlin and grbl
         {
-            countMissingStatusReport = 10;     // reset error counter
+            connection.CountMissingStatusReport = 10;     // reset error counter
             waitForIdle = false;
             waitForOk = false;
             externalProbe = false;
-            countStateReset = 8;    // reset message received
-            rxErrorCount = 0;
+            connection.CountStateReset = 8;    // reset message received
+            connection.RxErrorCount = 0;
             rtsrResponse = 0;       // real time status report sent / receive differnence                    
             isHoming = false;
             ResetStreaming();       // handleRX_Reset
@@ -718,7 +718,7 @@ namespace GrblPlotter
 
         public void ReadSettings()
         {
-            countPreventOutput = 10; countPreventEvent = 10;
+            connection.CountPreventOutput = 10; connection.CountPreventEvent = 10;
             RequestSend("$$");  // get setup
             RequestSend("$#");  // get parameter
             RequestSend("$I");  // get infos
@@ -754,14 +754,14 @@ namespace GrblPlotter
             }
             else if (dataField[0].IndexOf("PRB") >= 0)                // Probe message with coordinates // [PRB:-155.000,-160.000,-28.208:1]
             {
-                if (countPreventEvent == 0)
+                if (connection.CountPreventEvent == 0)
                     connection.State = GrblState.probe;
                 posProbeOld = posProbe;
                 Grbl.GetPosition(connection.PortNumber, "PRB:" + dataField[1], ref posProbe);  // get numbers from string
                 gcodeVariable["PRBX"] = posProbe.X; gcodeVariable["PRBY"] = posProbe.Y; gcodeVariable["PRBZ"] = posProbe.Z;
                 gcodeVariable["PRDX"] = posProbe.X - posProbeOld.X; gcodeVariable["PRDY"] = posProbe.Y - posProbeOld.Y; gcodeVariable["PRDZ"] = posProbe.Z - posProbeOld.Z;
 
-                if (countPreventEvent == 0)   // (connection.PortNumber == 1)
+                if (connection.CountPreventEvent == 0)   // (connection.PortNumber == 1)
                 {
                     OnRaisePosEvent(new PosEventArgs(posWork, posMachine, connection.State, connection.Machine, mParserState, connection.RxString));// lastCmd));
                     mParserState.changed = false;
@@ -859,7 +859,7 @@ namespace GrblPlotter
                     StopStreaming(true);
                 }
                 else
-                { connection.Log(string.Format("Try to continue, err-count:{0}", ++countGrblError)); }
+                { connection.Log(string.Format("Try to continue, err-count:{0}", ++connection.CountGrblError)); }
             }
 
             lock (receiveDataLock)  // error appears instead of ok, keep counting characters
@@ -881,7 +881,7 @@ namespace GrblPlotter
         private void ProcessGrblUserQuery(string rxStringTmp)	// see also FeedBackSettings
         {
             timerSerial.Interval = Grbl.pollInterval;
-            countMissingStatusReport = (int)(10000 / timerSerial.Interval);
+            connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval);
 
             try
             {
@@ -901,7 +901,7 @@ namespace GrblPlotter
                     if (!IsGrblVers0)
                     {
                         string msgNr = key.Trim();      //splt[0]
-                        if (countPreventOutput == 0)
+                        if (connection.CountPreventOutput == 0)
                             connection.Log(string.Format("< {0} ({1})", rxStringTmp.PadRight(14, ' '), Grbl.GetSettingDescription(msgNr)));   // output $$ response
                         if (id == 32)
                         {
@@ -979,7 +979,7 @@ namespace GrblPlotter
                     var tmp = CleanUpCodeLine(data, keepComments);
                     if ((!string.IsNullOrEmpty(tmp)) && (!tmp.StartsWith(";")))  //(tmp[0] != ';'))    // trim lines and remove all empty lines and comment lines
                     {
-                        if (tmp == "$#") { countPreventEvent = 5; }                 // no response echo for parser state
+                        if (tmp == "$#") { connection.CountPreventEvent = 5; }                 // no response echo for parser state
                         if (tmp == "$H") { isHoming = true; connection.Log("Homing"); Logger.Info("requestSend Start Homing"); }
 
                         if (tmp == "$X")
@@ -1156,7 +1156,7 @@ namespace GrblPlotter
                     {
                         // Delay "IDLE" to give the controler a chance to switch to "RUN"
                         // as long as delayed, do nothing
-                        if ((countPreventIdle > 0) || (countPreventIdle2nd > 0))
+                        if ((connection.CountPreventIdle > 0) || (connection.CountPreventIdle2nd > 0))
                         { break; }
                         // If connected and command is for 2nd grbl						
                         if (connection.Peer2.InUse && (connection.PortNumber == 1) && line.Contains("(^2"))// && (connection.State == grblState.idle))
@@ -1173,7 +1173,7 @@ namespace GrblPlotter
                                 sendBuffer.LineWasSent();		// mark as sent
                                 sendBuffer.LineWasReceived();   // mark as received, because will not get 'ok'
                             }
-                            countPreventIdle = (int)(1000 / timerSerial.Interval); // wait 1 sec, give 2nd grbl a chance to change from IDLE to run
+                            connection.CountPreventIdle = (int)(1000 / timerSerial.Interval); // wait 1 sec, give 2nd grbl a chance to change from IDLE to run
                             connection.Peer2.Busy = false;
                         }
                         // If connected and command is for 3rd serial com 					
@@ -1208,11 +1208,11 @@ namespace GrblPlotter
                                 sendBuffer.LineWasSent();		// mark as sent
                                 sendBuffer.LineWasReceived();   // mark as received, because will not get 'ok'
                             }
-                            countPreventIdle = (int)(1000 / timerSerial.Interval); // wait 1 sec, give 3rd com a chance to change from IDLE to busy
+                            connection.CountPreventIdle = (int)(1000 / timerSerial.Interval); // wait 1 sec, give 3rd com a chance to change from IDLE to busy
                             connection.Peer3.Busy = false;
                         }
                         // If one grbl, or 2 grbl and command is for 1st						
-                        else if (ExternalCOMReady() && (countPreventIdle <= 0))
+                        else if (ExternalCOMReady() && (connection.CountPreventIdle <= 0))
                         {
                             lock (sendDataLock)
                             {
@@ -1246,7 +1246,7 @@ namespace GrblPlotter
 
                             if (!IsHeightProbing && (!(isStreaming && !isStreamingPause)))// || (connection.ShowStatusReport1 || connection.ShowStatusReport))
                             {
-                                if (!(connection.ShowStatusReport1 || connection.ShowStatusReport || (countPreventOutput > 0)))
+                                if (!(connection.ShowStatusReport1 || connection.ShowStatusReport || (connection.CountPreventOutput > 0)))
                                     connection.Log(string.Format("> {0}", line));     //if not in transfer log the txLine
                             }
                             if (connection.ShowStatusReport1 || connection.ShowStatusReport)
@@ -1281,7 +1281,7 @@ namespace GrblPlotter
 
                             // wait 1 sec, give 1st grbl a chance to change from IDLE
                             //                   if (connection.Peer2.InUse || connection.Peer3.InUse)
-                            //                      countPreventIdle2nd = (int)(1000/timerSerial.Interval); // wait 1 sec
+                            //                      connection.CountPreventIdle2nd = (int)(1000/timerSerial.Interval); // wait 1 sec
                         }
                         if ((connection.Peer2.InUse && !connection.Peer2.IsReady())
                             || (connection.Peer3.InUse && !connection.Peer3.IsReady()))
@@ -1295,7 +1295,7 @@ namespace GrblPlotter
                     }
 
                     if (line == "($PROBE)")
-                    { waitForIdle = true; waitForOk = true; externalProbe = true; grblStateLast = GrblState.unknown; countPreventIdle = 0; }
+                    { waitForIdle = true; waitForOk = true; externalProbe = true; grblStateLast = GrblState.unknown; connection.CountPreventIdle = 0; }
                 }
             }   // while
         }
@@ -1350,7 +1350,7 @@ namespace GrblPlotter
 
                 if (!IsHeightProbing && (!(isStreaming && !isStreamingPause)))// || (connection.ShowStatusReport1 || connection.ShowStatusReport))
                 {
-                    if (!(connection.ShowStatusReport1 || connection.ShowStatusReport || (countPreventOutput > 0)))
+                    if (!(connection.ShowStatusReport1 || connection.ShowStatusReport || (connection.CountPreventOutput > 0)))
                         connection.Log(string.Format("> {0}", data));     // if not in transfer log the txLine
                 }
             }
@@ -1430,7 +1430,7 @@ namespace GrblPlotter
             grblBufferSize = Grbl.RX_BUFFER_SIZE;  //rx bufer size of grbl on arduino 127
             grblBufferFree = Grbl.RX_BUFFER_SIZE;
             timerSerial.Interval = Grbl.pollInterval;
-            countMissingStatusReport = (int)(10000 / timerSerial.Interval);
+            connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval);
         }
 
         private void ResetVariables(bool resetToolCoord = false)
