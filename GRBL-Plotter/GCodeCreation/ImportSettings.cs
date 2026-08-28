@@ -42,6 +42,8 @@ namespace GrblPlotter
         }
 
         public decimal createTextHersheySmoothCurveFittingError { get; set; }
+        public bool ctrl4thUse { get; set; }
+        public string ctrl4thName { get; set; }
         public bool ctrlLineEndEnable { get; set; }
         public string ctrlLineEndText { get; set; }
         public bool ctrlLineNumbers { get; set; }

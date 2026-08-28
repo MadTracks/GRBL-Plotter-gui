@@ -170,6 +170,7 @@
     <Compile Include="GCodeCreation\ImportSettings.cs" />
     <Compile Include="GCodeCreation\ImportNotifier.cs" />
     <Compile Include="GCodeCreation\ImportHost.cs" />
+    <Compile Include="GCodeCreation\GcodeGeometry.cs" />
     <Compile Include="GCodeCreation\ImportPlacement.cs" />
     <Compile Include="GCodeCreation\DeviceProfile.cs" />
     <Compile Include="GCodeCreation\SharedTypes.cs" />

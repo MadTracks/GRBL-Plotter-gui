@@ -41,6 +41,9 @@ namespace GrblPlotter
         /// </summary>
         public static Func<System.Windows.Point> MachinePositionXY { get; set; } = () => new System.Windows.Point(0, 0);
 
+        /// <summary>Makinede A ekseni var mi - koordinat metnine A eklenip eklenmeyecegini belirler.</summary>
+        public static Func<bool> MachineHasAxisA { get; set; } = () => false;
+
         /// <summary>Goreli dosya yolunu mutlak hale getirir (SVG add-on dosyalari).</summary>
         public static Func<string, string> ResolvePath { get; set; } = path => path;
     }

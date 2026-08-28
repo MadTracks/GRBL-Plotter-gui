@@ -38,6 +38,8 @@ namespace GrblPlotter
             return new ImportSettings
             {
                 createTextHersheySmoothCurveFittingError = s.createTextHersheySmoothCurveFittingError,
+                ctrl4thUse = s.ctrl4thUse,
+                ctrl4thName = s.ctrl4thName,
                 ctrlLineEndEnable = s.ctrlLineEndEnable,
                 ctrlLineEndText = s.ctrlLineEndText,
                 ctrlLineNumbers = s.ctrlLineNumbers,
