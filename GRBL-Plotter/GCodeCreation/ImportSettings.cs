@@ -1,13 +1,9 @@
 ﻿/*  Import hattinin okudugu ayarlarin anlik goruntusu (snapshot).
  *
- *  NEDEN SNAPSHOT: motor eskiden Properties.Settings.Default'u dogrudan okuyordu,
- *  yani import ortasinda bir ayar degisirse cikti degisebiliyordu. Anlik goruntu
+ *  NEDEN SNAPSHOT: bugun motor Properties.Settings.Default'u dogrudan okuyor,
+ *  yani import ortasinda bir ayar degisirse cikti degisebiliyor. Anlik goruntu
  *  alarak import'u tanimi geregi saf hale getiriyoruz - IdempotencyTests'te
  *  belgelenen ToolList sizintisiyla ayni aileden hatalari oldurur.
- *
- *  Refresh() her importer'in giris noktasinda cagriliyor, Graphic.Init'te DEGIL:
- *  ConvertSVG ve ConvertGerber, Init'ten once ayar okuyor (ornegin importUnitmm),
- *  ve bayat bir anlik goruntuden okunursa SVG inc sanilip 25.4 kat kucuk cikiyor.
  *
  *  NEDEN camelCase: property adlari ayar adlariyla birebir ayni. C# konvansiyonuna
  *  aykiri ama donusumu saf metin degistirmeye indirgiyor. PascalCase'e cevirmek,
@@ -42,8 +38,8 @@ namespace GrblPlotter
         }
 
         public decimal createTextHersheySmoothCurveFittingError { get; set; }
-        public bool ctrl4thUse { get; set; }
         public string ctrl4thName { get; set; }
+        public bool ctrl4thUse { get; set; }
         public bool ctrlLineEndEnable { get; set; }
         public string ctrlLineEndText { get; set; }
         public bool ctrlLineNumbers { get; set; }
@@ -56,11 +52,36 @@ namespace GrblPlotter
         public string ctrlToolScriptSelect { get; set; }
         public string DeviceLaserCmndAirOff { get; set; }
         public string DeviceLaserCmndAirOn { get; set; }
+        public bool DeviceLaserOffsetOrigin { get; set; }
+        public decimal DeviceLaserOffsetOriginX { get; set; }
+        public decimal DeviceLaserOffsetOriginY { get; set; }
+        public decimal DeviceLaserPasses { get; set; }
+        public bool DeviceLaserPathOptimation { get; set; }
+        public decimal DeviceLaserPower { get; set; }
+        public decimal DeviceLaserPowerMin { get; set; }
+        public decimal DeviceLaserToolDiameter { get; set; }
+        public bool DeviceLaserZEnable { get; set; }
+        public bool DevicePlotterAddZGradientEnable { get; set; }
         public decimal DevicePlotterAddZGradientRampLength { get; set; }
         public decimal DevicePlotterAddZGradientStepWidth { get; set; }
+        public bool DevicePlotterDepthControl { get; set; }
+        public bool DevicePlotterOffsetOrigin { get; set; }
+        public decimal DevicePlotterOffsetOriginX { get; set; }
+        public decimal DevicePlotterOffsetOriginY { get; set; }
+        public bool DevicePlotterPathOptimation { get; set; }
+        public bool DevicePlotterPenChangeRBAutomatic { get; set; }
+        public bool DevicePlotterPenChangeRBManual { get; set; }
         public decimal DevicePlotterToolDiameter { get; set; }
+        public decimal DevicePlotterZDown { get; set; }
         public decimal DevicePlotterZP93 { get; set; }
         public decimal DevicePlotterZP94 { get; set; }
+        public bool DeviceRouterOffsetOrigin { get; set; }
+        public decimal DeviceRouterOffsetOriginX { get; set; }
+        public decimal DeviceRouterOffsetOriginY { get; set; }
+        public bool DeviceRouterPathOptimation { get; set; }
+        public decimal DeviceRouterSpindle { get; set; }
+        public decimal DeviceRouterToolDiameter { get; set; }
+        public decimal DeviceRouterZDown { get; set; }
         public bool guiExtendedLoggingEnabled { get; set; }
         public decimal importAssumeAsEqualDistance { get; set; }
         public decimal importBezierLineSegmentsCnt { get; set; }
@@ -312,6 +333,7 @@ namespace GrblPlotter
         public bool multipleLoadByX { get; set; }
         public decimal multipleLoadGap { get; set; }
         public bool multipleLoadLimitNo { get; set; }
+        public decimal tabletSizePen { get; set; }
         public string toolTableLastLoaded { get; set; }
         public string useCaseLastLoaded { get; set; }
     }

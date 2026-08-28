@@ -55,10 +55,6 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
-// Clipboard / DataFormats / IDataObject - ConvertBitmap'in panodan yapistirma yolu.
-// Core'a tasinmadan once bu giris uygulama tarafina alinmali: pano okuma bir
-// uygulama isi, motorun gorevi kendisine verilen veriyi islemek.
-using System.Windows.Forms;
 
 namespace GrblPlotter
 {
@@ -88,18 +84,21 @@ namespace GrblPlotter
         // Trace, Debug, Info, Warn, Error, Fatal
         private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
 
-        public static void LoadFromClipboard(string tempFile)									// called from MainFormLoadFile 1383
+        /// <summary>
+        /// Hazir bir bitmap'ten import eder. Panoyu OKUMAZ - o bir uygulama isi;
+        /// motorun gorevi kendisine verilen veriyi islemek. Cagiran (MainFormLoadFile)
+        /// panoda bitmap oldugunu zaten kontrol edip goruntuyu buraya veriyor.
+        /// </summary>
+        public static void ConvertFromBitmap(Bitmap image, string tempFile)
         {
             backgroundWorker = null;
             backgroundEvent = null;
             try
             {
-                IDataObject iData = Clipboard.GetDataObject();
-                Logger.Info("▼▼▼▼  ConvertBitmap pasteFromClipboard");
-                if ((iData != null) && (iData.GetDataPresent(DataFormats.Bitmap)))
+                Logger.Info("▼▼▼▼  ConvertBitmap from given image");
+                if (image != null)
                 {
                     shapeCounter = 0;
-                    Bitmap image = new Bitmap(Clipboard.GetImage());
                     try
                     {
                         Logger.Trace("LoadFromClipboard, save tmpFile:{0} as png", tempFile);

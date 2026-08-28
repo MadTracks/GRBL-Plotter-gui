@@ -56,6 +56,11 @@ namespace GrblPlotter
             ImportHost.ResolvePath     = Datapath.MakeAbsolutePath;
             ImportHost.MachinePositionXY = () => new System.Windows.Point(Grbl.posWork.X, Grbl.posWork.Y);
             ImportHost.MachineHasAxisA   = () => Grbl.axisA;
+            ImportHost.PublishSvgToClipboard = bytes =>
+            {
+                using (var ms = new System.IO.MemoryStream(bytes))
+                { System.Windows.Clipboard.SetData("image/svg+xml", ms); }
+            };
 
             // Motor artik MessageBox'i tanimiyor; bildirimleri buraya yonlendiriyor.
             // Davranis eskisiyle birebir: baslik yoksa duz kutu, varsa ikonlu hali.

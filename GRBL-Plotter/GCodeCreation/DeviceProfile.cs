@@ -155,17 +155,17 @@ namespace GrblPlotter
                 return ToolsProperties.Router.Fill.Enable;
 
             Logger.Warn("GetActualFillEnable - no device");
-            return Properties.Settings.Default.importGraphicHatchFillEnable;
+            return ImportSettings.Current.importGraphicHatchFillEnable;
         }
 
         internal static double GetActualToolDiameter()
         {
             if (SelectedDevice == DeviceSelection.Laser)
-                return (double)Properties.Settings.Default.DeviceLaserToolDiameter;
+                return (double)ImportSettings.Current.DeviceLaserToolDiameter;
             else if (SelectedDevice == DeviceSelection.Plotter)
-                return (double)Properties.Settings.Default.DevicePlotterToolDiameter;
+                return (double)ImportSettings.Current.DevicePlotterToolDiameter;
             else if (SelectedDevice == DeviceSelection.Router)
-                return (double)Properties.Settings.Default.DeviceRouterToolDiameter;
+                return (double)ImportSettings.Current.DeviceRouterToolDiameter;
             return 0.09;
         }
 
@@ -205,7 +205,6 @@ namespace GrblPlotter
             }
             BeforeApplyDeviceOptions?.Invoke();
 
-            var PropSettings = Properties.Settings.Default;
             info.OptionSpecialDevelopment = false;
             info.OptionSpecialWireBender = false;
             info.OptionSpecialConvertToPolar = false;
@@ -244,13 +243,13 @@ namespace GrblPlotter
             info.OptionNoise = false;
 
             bool useInkFromTablet = (info.SourceType == SourceType.Ink);
-            bool useDepthFromWidth = PropSettings.DevicePlotterDepthControl && (SelectedDevice == DeviceSelection.Plotter);
-            bool useAddZProfile = PropSettings.DevicePlotterAddZGradientEnable;
+            bool useDepthFromWidth = ImportSettings.Current.DevicePlotterDepthControl && (SelectedDevice == DeviceSelection.Plotter);
+            bool useAddZProfile = ImportSettings.Current.DevicePlotterAddZGradientEnable;
 
             if (useInkFromTablet || useDepthFromWidth)
             {
                 info.PenWidthMin = 0;
-                info.PenWidthMax = (double)PropSettings.tabletSizePen;
+                info.PenWidthMax = (double)ImportSettings.Current.tabletSizePen;
             }
 
             info.ImportRemoveShortMoves = true;
@@ -264,21 +263,21 @@ namespace GrblPlotter
             {
                 info.ImportRemoveShortMovesLimit = 0.05;
 
-                info.OptionCodeOffset = PropSettings.DeviceLaserOffsetOrigin;
-                ImportPlacement.offsetOriginX = (double)PropSettings.DeviceLaserOffsetOriginX;
-                ImportPlacement.offsetOriginY = (double)PropSettings.DeviceLaserOffsetOriginY;
-                info.OptionCodeSortDimension = PropSettings.DeviceLaserPathOptimation;
+                info.OptionCodeOffset = ImportSettings.Current.DeviceLaserOffsetOrigin;
+                ImportPlacement.offsetOriginX = (double)ImportSettings.Current.DeviceLaserOffsetOriginX;
+                ImportPlacement.offsetOriginY = (double)ImportSettings.Current.DeviceLaserOffsetOriginY;
+                info.OptionCodeSortDimension = ImportSettings.Current.DeviceLaserPathOptimation;
 
                 info.OptionRepeatCode = true;
                 info.OptionRepeatCodeNumber = 2; // to call RepeatPaths-function in any case, then check actual tool-passes
 
                 // If preset passes=1 and no use of tool list, no repetitions needed.
                 if (!ApplyToolList)
-                    info.OptionRepeatCode = PropSettings.DeviceLaserPasses > 1;
+                    info.OptionRepeatCode = ImportSettings.Current.DeviceLaserPasses > 1;
 
-                info.OptionExtendPath = PropSettings.importGraphicExtendPathEnable;
+                info.OptionExtendPath = ImportSettings.Current.importGraphicExtendPathEnable;
 
-                if (Properties.Settings.Default.DeviceLaserZEnable)
+                if (ImportSettings.Current.DeviceLaserZEnable)
                 {
                     // add z-info to path data. Rep=1 - Z=0; Rep=2 - Z=0 & Z=max.
                     info.OptionRepeatCodeZEnable = true;
@@ -298,19 +297,19 @@ namespace GrblPlotter
             {
                 info.ImportRemoveShortMovesLimit = 0.05;
 
-                info.OptionCodeOffset = PropSettings.DevicePlotterOffsetOrigin;
-                ImportPlacement.offsetOriginX = (double)PropSettings.DevicePlotterOffsetOriginX;
-                ImportPlacement.offsetOriginY = (double)PropSettings.DevicePlotterOffsetOriginY;
-                info.OptionCodeSortDimension = PropSettings.DevicePlotterPathOptimation;
+                info.OptionCodeOffset = ImportSettings.Current.DevicePlotterOffsetOrigin;
+                ImportPlacement.offsetOriginX = (double)ImportSettings.Current.DevicePlotterOffsetOriginX;
+                ImportPlacement.offsetOriginY = (double)ImportSettings.Current.DevicePlotterOffsetOriginY;
+                info.OptionCodeSortDimension = ImportSettings.Current.DevicePlotterPathOptimation;
 
-                useDepthFromWidth = Properties.Settings.Default.DevicePlotterDepthControl;
+                useDepthFromWidth = ImportSettings.Current.DevicePlotterDepthControl;
 
-                info.OptionNoise = Properties.Settings.Default.importGraphicNoiseEnable;
-                info.OptionAddZProfile = Properties.Settings.Default.DevicePlotterAddZGradientEnable;
+                info.OptionNoise = ImportSettings.Current.importGraphicNoiseEnable;
+                info.OptionAddZProfile = ImportSettings.Current.DevicePlotterAddZGradientEnable;
 
-                info.ConvertArcToLine = Properties.Settings.Default.importGCLineSegmentation;
+                info.ConvertArcToLine = ImportSettings.Current.importGCLineSegmentation;
 
-                //	Properties.Settings.Default.importGCNoArcs;
+                //	ImportSettings.Current.importGCNoArcs;
 
                 if (useInkFromTablet || useDepthFromWidth || info.OptionAddZProfile)
                 {
@@ -329,11 +328,11 @@ namespace GrblPlotter
                     if (info.OptionAddZProfile)
                     {
                         info.PenWidthMin = 0;
-                        info.PenWidthMax = (double)Properties.Settings.Default.DevicePlotterToolDiameter;
+                        info.PenWidthMax = (double)ImportSettings.Current.DevicePlotterToolDiameter;
                     }
                 }
 
-                info.OptionRepeatCodeComplete = false; // Properties.Settings.Default.importRepeatComplete
+                info.OptionRepeatCodeComplete = false; // ImportSettings.Current.importRepeatComplete
             }
 
             /*********** Router **********/
@@ -342,17 +341,17 @@ namespace GrblPlotter
                 info.ApplyHatchFillSVG = false;
                 info.OptionHatchFill = false;
 
-                info.OptionTangentialAxis = Properties.Settings.Default.importGCTangentialEnable;
-                info.OptionDragTool = Properties.Settings.Default.importGCDragKnifeEnable;
+                info.OptionTangentialAxis = ImportSettings.Current.importGCTangentialEnable;
+                info.OptionDragTool = ImportSettings.Current.importGCDragKnifeEnable;
 
-                info.OptionCodeOffset = PropSettings.DeviceRouterOffsetOrigin;
-                ImportPlacement.offsetOriginX = (double)PropSettings.DeviceRouterOffsetOriginX;
-                ImportPlacement.offsetOriginY = (double)PropSettings.DeviceRouterOffsetOriginY;
-                info.OptionCodeSortDimension = PropSettings.DeviceRouterPathOptimation;
+                info.OptionCodeOffset = ImportSettings.Current.DeviceRouterOffsetOrigin;
+                ImportPlacement.offsetOriginX = (double)ImportSettings.Current.DeviceRouterOffsetOriginX;
+                ImportPlacement.offsetOriginY = (double)ImportSettings.Current.DeviceRouterOffsetOriginY;
+                info.OptionCodeSortDimension = ImportSettings.Current.DeviceRouterPathOptimation;
 
                 if (info.OptionTangentialAxis || info.OptionDragTool)
                 {
-                    //    info.OptionCodeOffset = Properties.Settings.Default.importGraphicOffsetOrigin;    //true;
+                    //    info.OptionCodeOffset = ImportSettings.Current.importGraphicOffsetOrigin;    //true;
                     //    info.OptionCodeOffsetLargestLast = true;
                     //    info.OptionCodeOffsetLargestRemove = false;
                 }
@@ -399,9 +398,9 @@ namespace GrblPlotter
 
             Gcode.OptionPWM.Enable = false;	//((SelectedDevice == DeviceSelection.Plotter) && (SelectedPlotterMode == 0)); //GcodeDefaults.PWMEnable;   // Properties.ListSettings.Default.importGCPWMEnable;
             Gcode.OptionPWM.Up = GetActualDevice().SaveS;           // (float)Properties.ListSettings.Default.importGCPWMUp;
-            Gcode.OptionPWM.DlyUp = (float)Properties.Settings.Default.importGCPWMDlyUp;
+            Gcode.OptionPWM.DlyUp = (float)ImportSettings.Current.importGCPWMDlyUp;
             Gcode.OptionPWM.Down = GetActualDevice().FinalS;         // (float)Properties.ListSettings.Default.importGCPWMDown;
-            Gcode.OptionPWM.DlyDown = (float)Properties.Settings.Default.importGCPWMDlyDown;
+            Gcode.OptionPWM.DlyDown = (float)ImportSettings.Current.importGCPWMDlyDown;
 
             DepthFromWidth.SEnable = false;
 
@@ -415,8 +414,8 @@ namespace GrblPlotter
             Gcode.ModificationSegmentation.Enable = false;
 
             bool useInkFromTablet = (Graphic.graphicInformation.SourceType == SourceType.Ink);
-            bool useDepthFromWidth = Properties.Settings.Default.DevicePlotterDepthControl;
-            bool useAddZProfile = Properties.Settings.Default.DevicePlotterAddZGradientEnable;
+            bool useDepthFromWidth = ImportSettings.Current.DevicePlotterDepthControl;
+            bool useAddZProfile = ImportSettings.Current.DevicePlotterAddZGradientEnable;
             Gcode.Import.SelectedDevice = SelectedDevice;
             Gcode.Import.SelectedPlotterMode = SelectedPlotterMode;
 
@@ -427,14 +426,14 @@ namespace GrblPlotter
             if (SelectedDevice == DeviceSelection.Laser)
             {
                 Gcode.Spindle.LasermodeEnable = true;
-                if (Properties.Settings.Default.DeviceLaserZEnable)
+                if (ImportSettings.Current.DeviceLaserZEnable)
                 {
                     Gcode.OptionZAxis.Enable = true;
                 }
                 if (useInkFromTablet || useDepthFromWidth)
                 {
-                    DepthFromWidth.SMin = (float)Properties.Settings.Default.DeviceLaserPowerMin;// Properties.Settings.Default.importGCPWMZero;
-                    DepthFromWidth.SMax = (float)Properties.Settings.Default.DeviceLaserPower;
+                    DepthFromWidth.SMin = (float)ImportSettings.Current.DeviceLaserPowerMin;// ImportSettings.Current.importGCPWMZero;
+                    DepthFromWidth.SMax = (float)ImportSettings.Current.DeviceLaserPower;
                     DepthFromWidth.SEnable = true;
                 }
                 Logger.Trace("OverideGcodeSetup Laser");
@@ -445,15 +444,15 @@ namespace GrblPlotter
             {
                 Gcode.Spindle.LasermodeEnable = false;
                 Gcode.OptionZAxis.PreventSpindle = true;
-                Gcode.Control.AvoidM30AtEnd = Properties.Settings.Default.importGCPWMSkipM30;
+                Gcode.Control.AvoidM30AtEnd = ImportSettings.Current.importGCPWMSkipM30;
 
                 if (SelectedPlotterMode == 0)               // servo enable
                 {
                     Gcode.OptionPWM.Enable = true;
                     if (useInkFromTablet || useDepthFromWidth || useAddZProfile)
                     {
-                        DepthFromWidth.SMin = (float)Properties.Settings.Default.importGCPWMZero;
-                        DepthFromWidth.SMax = (float)Properties.Settings.Default.importGCPWMDown;
+                        DepthFromWidth.SMin = (float)ImportSettings.Current.importGCPWMZero;
+                        DepthFromWidth.SMax = (float)ImportSettings.Current.importGCPWMDown;
                         DepthFromWidth.SEnable = true;
                     }
                 }
@@ -462,40 +461,40 @@ namespace GrblPlotter
                     Gcode.OptionZAxis.Enable = true;
                     if (useInkFromTablet || useDepthFromWidth || useAddZProfile)
                     {
-                        DepthFromWidth.ZMin = (float)0;// Properties.Settings.Default.importGCPWMZero;
-                        DepthFromWidth.ZMax = (float)Properties.Settings.Default.DevicePlotterZDown;
+                        DepthFromWidth.ZMin = (float)0;// ImportSettings.Current.importGCPWMZero;
+                        DepthFromWidth.ZMax = (float)ImportSettings.Current.DevicePlotterZDown;
                         DepthFromWidth.SEnable = true;
                     }
                 }
 
                 Logger.Trace("OverideGcodeSetup Plotter mode:{0}  Z:{1}  PWM:{2}", SelectedPlotterMode, Gcode.OptionZAxis.Enable, Gcode.OptionPWM.Enable);
-                if (Properties.Settings.Default.DevicePlotterPenChangeRBManual)
+                if (ImportSettings.Current.DevicePlotterPenChangeRBManual)
                 {
                     Gcode.Control.ToolChangeAddCommand = true;
                     Gcode.Control.ToolChangeM0Enable = true;
                 }
-                else if (Properties.Settings.Default.DevicePlotterPenChangeRBAutomatic)
+                else if (ImportSettings.Current.DevicePlotterPenChangeRBAutomatic)
                 {
                     Gcode.Control.ToolChangeAddCommand = true;              // add 'T' command
                     Gcode.Control.ToolChangeM0Enable = false;
-                    Properties.Settings.Default.ctrlToolChange = true;      // insert script-code
-                    Properties.Settings.Default.ctrlToolChangeEmpty = true;   // at the end of the code add T0 M6 to empty gripper
-                    Properties.Settings.Default.ctrlToolChangeEmptyNr = 0;
+                    ImportSettings.Current.ctrlToolChange = true;      // insert script-code
+                    ImportSettings.Current.ctrlToolChangeEmpty = true;   // at the end of the code add T0 M6 to empty gripper
+                    ImportSettings.Current.ctrlToolChangeEmptyNr = 0;
                 }
-                Gcode.ModificationSegmentation.Enable = Properties.Settings.Default.importGCLineSegmentation;
+                Gcode.ModificationSegmentation.Enable = ImportSettings.Current.importGCLineSegmentation;
             }
 
             /*********** Router **********/
             else if (SelectedDevice == DeviceSelection.Router)
             {
-            //    Gcode.Spindle.Speed = (float)Properties.Settings.Default.DeviceRouterSpindle;
+            //    Gcode.Spindle.Speed = (float)ImportSettings.Current.DeviceRouterSpindle;
                 Gcode.OptionZAxis.Enable = true;
-                Gcode.OptionZAxis.IncrementEnable = Properties.Settings.Default.importGCZIncEnable;
-                Gcode.ModificationTangential.Enable = Properties.Settings.Default.importGCTangentialEnable;
+                Gcode.OptionZAxis.IncrementEnable = ImportSettings.Current.importGCZIncEnable;
+                Gcode.ModificationTangential.Enable = ImportSettings.Current.importGCTangentialEnable;
                 if (useInkFromTablet || useDepthFromWidth)
                 {
-                    DepthFromWidth.ZMin = (float)0;// Properties.Settings.Default.importGCPWMZero;
-                    DepthFromWidth.ZMax = (float)Properties.Settings.Default.DeviceRouterZDown;
+                    DepthFromWidth.ZMin = (float)0;// ImportSettings.Current.importGCPWMZero;
+                    DepthFromWidth.ZMax = (float)ImportSettings.Current.DeviceRouterZDown;
                     DepthFromWidth.SEnable = true;
                 }
             }

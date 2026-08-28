@@ -240,7 +240,7 @@ namespace GrblPlotter
                     byte[] byteArray = Encoding.UTF8.GetBytes(content);
                     MemoryStream stream = new MemoryStream(byteArray);
                     svgCode = XElement.Load(stream, LoadOptions.PreserveWhitespace);
-                    System.Windows.Clipboard.SetData("image/svg+xml", stream);
+                    ImportHost.PublishSvgToClipboard(byteArray);
                     stream.Dispose();
                     if (GetMetaData)
                     {

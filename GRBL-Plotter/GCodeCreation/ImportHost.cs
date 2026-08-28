@@ -44,6 +44,16 @@ namespace GrblPlotter
         /// <summary>Makinede A ekseni var mi - koordinat metnine A eklenip eklenmeyecegini belirler.</summary>
         public static Func<bool> MachineHasAxisA { get; set; } = () => false;
 
+        /// <summary>
+        /// URL'den indirilen SVG icerigini panoya koyar.
+        ///
+        /// SUPHELI: GCodeFromSvg bir SVG'yi http'den indirdikten sonra bunu cagiriyor,
+        /// yani kullanicinin panosunu haber vermeden eziyor. Import ile ilgisi yok ve
+        /// geri okuyan da yok - kazara kalmis gibi duruyor. Davranisi degistirmemek
+        /// icin kanca yapildi; kaldirilmasi ayri bir karar.
+        /// </summary>
+        public static Action<byte[]> PublishSvgToClipboard { get; set; } = _ => { };
+
         /// <summary>Goreli dosya yolunu mutlak hale getirir (SVG add-on dosyalari).</summary>
         public static Func<string, string> ResolvePath { get; set; } = path => path;
     }

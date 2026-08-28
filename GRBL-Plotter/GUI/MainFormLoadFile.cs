@@ -1389,7 +1389,9 @@ namespace GrblPlotter
                 Logger.Info("- LoadFromClipboard Bitmap");
                 if (Properties.Settings.Default.importVectorizeFromClipboard)
                 {
-                    GCodeFromPDNJson.LoadFromClipboard(tempFile);
+                    // Pano erisimi burada: motor artik Clipboard'i tanimiyor.
+                    using (Bitmap clip = new Bitmap(Clipboard.GetImage()))
+                    { GCodeFromPDNJson.ConvertFromBitmap(clip, tempFile); }
                     SetFctbCodeText(Graphic.GCode.ToString());      
 
                     if (fCTBCode.LinesCount <= 1)
