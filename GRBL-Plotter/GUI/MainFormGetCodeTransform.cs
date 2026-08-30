@@ -57,7 +57,7 @@ namespace GrblPlotter
                 if (_heightmap_form.scanStarted)
                 {
                     string[] commands = _heightmap_form.GetCode.ToString().Split('\r');
-                    _serial_form.IsHeightProbing = true;
+                    _serial_form.Connection.IsHeightProbing = true;
                     foreach (string cmd in commands)            // FillToolListElements up send queue
                     {
                         if (machineStatus == GrblState.alarm)
@@ -76,7 +76,7 @@ namespace GrblPlotter
                 }
                 else
                 {
-                    _serial_form.StopStreaming(true);   // isNotStartup = true
+                    _serial_form.Connection.StopStreaming(true);   // isNotStartup = true
                     if (_diyControlPad != null)
                     { _diyControlPad.isHeightProbing = false; }
                 }

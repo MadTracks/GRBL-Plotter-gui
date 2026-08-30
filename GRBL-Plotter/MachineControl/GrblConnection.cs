@@ -18,8 +18,10 @@ using System.Timers;
 
 namespace GrblPlotter
 {
-    internal sealed class GrblConnection : IDisposable
+    internal sealed partial class GrblConnection : IDisposable
     {
+        private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
+
         private readonly Action<string> logSink;
 
         /// <param name="logSink">

@@ -38,7 +38,7 @@ using System.Windows.Forms;
 
 namespace GrblPlotter
 {
-    public partial class ControlSerialForm : Form
+    internal sealed partial class GrblConnection
     {
         private readonly Dictionary<string, string> gcodeVariableString = new Dictionary<string, string>();
         private void SetToolChangeCommand()
@@ -56,7 +56,7 @@ namespace GrblPlotter
             if (toolPos.ToolNr != cmdTNr)
             {
                 gcodeVariable["TOAX"] = gcodeVariable["TOAY"] = gcodeVariable["TOAZ"] = gcodeVariable["TOAA"] = 0;
-                if (connection.ShowStatusReport1 || connection.ShowStatusReport) connection.Log("\r[Tool change: " + cmdTNr.ToString() + " no Information found! (" + line + ")]");
+                if (ShowStatusReport1 || ShowStatusReport) Log("\r[Tool change: " + cmdTNr.ToString() + " no Information found! (" + line + ")]");
             }
             else
             {   // get new values
@@ -66,7 +66,7 @@ namespace GrblPlotter
                 gcodeVariable["TOAZ"] = tz = toolPos.Position.Z + (double)SerialSettings.Current.toolTableOffsetZ;
                 gcodeVariable["TOAA"] = ta = toolPos.Position.A + (double)SerialSettings.Current.toolTableOffsetA;
                 string coord = string.Format("X:{0:0.0} Y:{1:0.0} Z:{2:0.0} A:{3:0.0}", tx, ty, tz, ta);
-                if (connection.ShowStatusReport1 || connection.ShowStatusReport) connection.Log("\r[set tool coordinates " + cmdTNr.ToString() + " " + coord + "]");
+                if (ShowStatusReport1 || ShowStatusReport) Log("\r[set tool coordinates " + cmdTNr.ToString() + " " + coord + "]");
             }
         }
 
@@ -82,7 +82,7 @@ namespace GrblPlotter
                 { streamingBuffer.Add("($TO T" + gcodeVariable["TOLN"] + ")", line); }   // keyword for receiving-buffer "Tool removed"
                 else
                 {
-                    connection.Log("InsertToolChangeCode var 'TOLN' not set!");
+                    Log("InsertToolChangeCode var 'TOLN' not set!");
                     Logger.Error("InsertToolChangeCode var 'TOLN' not set!");
                 }
             }

@@ -492,7 +492,7 @@ namespace GrblPlotter
             }
             else
             {
-                if ((!isStreaming || isStreamingPause) && !_serial_form.IsHeightProbing)    // only hand over DIY commands in normal mode
+                if ((!isStreaming || isStreamingPause) && !_serial_form.Connection.IsHeightProbing)    // only hand over DIY commands in normal mode
                     SendCommand(e.Command);
                 if (e.Command.StartsWith("(PRB:Z"))
                 {
@@ -575,7 +575,7 @@ namespace GrblPlotter
 
         private void OnRaiseLaserEvent(object sender, CmdEventArgs e)
         {
-            if (!_serial_form.RequestSend(e.Command, true))     // check if COM is still open
+            if (!_serial_form.Connection.RequestSend(e.Command, true))     // check if COM is still open
                 UpdateControlEnables();
             Properties.Settings.Default.counterUseLaserSetup += 1;
         }
@@ -689,7 +689,7 @@ namespace GrblPlotter
         {
             _heightmap_form = null;
             VisuGCode.ClearHeightMap();
-            _serial_form.StopStreaming(true);   // isNotStartup = true
+            _serial_form.Connection.StopStreaming(true);   // isNotStartup = true
             EventCollector.SetOpenForm("FCmap");
         }
 

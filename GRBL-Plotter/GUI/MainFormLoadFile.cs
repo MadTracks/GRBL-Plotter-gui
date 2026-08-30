@@ -2442,7 +2442,7 @@ namespace GrblPlotter
                     content.WriteEndElement();
 
                     content.WriteStartElement("Parser");
-                    content.WriteAttributeString("State", _serial_form.parserStateGC);
+                    content.WriteAttributeString("State", _serial_form.Connection.parserStateGC);
                     content.WriteEndElement();
 
                     content.WriteStartElement("Reason");
@@ -2505,8 +2505,8 @@ namespace GrblPlotter
                     {
                         fCTBCodeClickedLineNow = codeLine;
                         FctbSetBookmark();
-                        _serial_form.parserStateGC = parserState;
-                        _serial_form.posPause = tmp;
+                        _serial_form.Connection.parserStateGC = parserState;
+                        _serial_form.Connection.posPause = tmp;
                         if (parserState != "")
                             StartStreaming(codeLine, fCTBCode.LinesCount - 1);
                     }
@@ -2532,8 +2532,8 @@ namespace GrblPlotter
                     var result = f.ShowDialog(this);
                     if (result == DialogResult.OK)
                     {
-                        _serial_form.RequestSend(f.ReturnValue1, true); // set or clear lasermode $32=x
-                        _serial_form.ReadSettings();
+                        _serial_form.Connection.RequestSend(f.ReturnValue1, true); // set or clear lasermode $32=x
+                        _serial_form.Connection.ReadSettings();
                     }
                 }
             }

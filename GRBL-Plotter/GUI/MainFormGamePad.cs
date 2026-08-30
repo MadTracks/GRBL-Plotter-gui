@@ -162,7 +162,7 @@ namespace GrblPlotter
                                     }
                                 }
 
-                                if (_serial_form.GetFreeBuffer() >= 99)
+                                if (_serial_form.Connection.GetFreeBuffer() >= 99)
                                 {
                                     gamePadSendString = "G91" + gamePadSendString;
                                     if (Grbl.isMarlin) gamePadSendString += ";";
@@ -179,7 +179,7 @@ namespace GrblPlotter
                     }   // end if datalength
                     else
                     {   // if (datas.Length > 0)
-                        if ((gamePadSendString.Length > 0) && (_serial_form.GetFreeBuffer() >= 99))     // keep sending commands if joystick is still on full speed
+                        if ((gamePadSendString.Length > 0) && (_serial_form.Connection.GetFreeBuffer() >= 99))     // keep sending commands if joystick is still on full speed
                         { SendCommands(gamePadSendString.Replace(",", "."), true); }
                     }
                 }

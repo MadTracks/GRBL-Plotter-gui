@@ -61,7 +61,7 @@ namespace GrblPlotter
             _serial_form2 = handle;
             if (handle != null)
             {
-                _serial_form2.RaisePosEvent += OnRaisePosEvent;
+                _serial_form2.Connection.RaisePosEvent += OnRaisePosEvent;
                 Logger.Trace("add handler RaisePosEvent");
             }
         }
@@ -70,7 +70,7 @@ namespace GrblPlotter
         private void SendRealtimeCommand(byte cmd)
         {
             if (_serial_form2.SerialPortOpen)
-                _serial_form2.RealtimeCommand(cmd);
+                _serial_form2.Connection.RealtimeCommand(cmd);
         }
 
         // send command via serial form
@@ -78,9 +78,9 @@ namespace GrblPlotter
         {
             if (_serial_form2.SerialPortOpen)
             {
-                if ((jogging) && (_serial_form2.IsGrblVers0 == false))
+                if ((jogging) && (_serial_form2.Connection.IsGrblVers0 == false))
                     txt = "$J=" + txt;
-                _serial_form2.RequestSend(txt);
+                _serial_form2.Connection.RequestSend(txt);
             }
         }
 

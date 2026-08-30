@@ -265,7 +265,7 @@ namespace GrblPlotter
                             }
                         }
                         ucFlowControl.HighlightResume(false);
-                        Properties.Settings.Default.DevicePlotterPenInHolder = _serial_form.ToolInSpindle;
+                        Properties.Settings.Default.DevicePlotterPenInHolder = _serial_form.Connection.ToolInSpindle;
                         //           CbTool.Checked = _serial_form.ToolInSpindle;
                         //     if (signalLock > 0)
                         //     { btnKillAlarm.BackColor = SystemColors.Control; signalLock = 0; }
@@ -335,7 +335,7 @@ namespace GrblPlotter
                         break;
 
                     case GrblState.probe:
-                        posProbe = _serial_form.posProbe;
+                        posProbe = _serial_form.Connection.posProbe;
                         if (_diyControlPad != null)
                         {
                             if (alternateZ != null)
@@ -499,7 +499,7 @@ namespace GrblPlotter
                     Logger.Info("Buffer size was set manually to {0} [Setup - Flow control - grbl buffer size]  Grbl.axisCount:{1}", Grbl.RX_BUFFER_SIZE, Grbl.axisCount);
                 }
                 StatusStripClear(0);
-                if (!Grbl.isMarlin) StatusStripSet(2, string.Format("grbl-controller connected: vers: {0}, axis: {1}, buffer: {2}", _serial_form.GrblVers, Grbl.axisCount, Grbl.RX_BUFFER_SIZE), Color.Lime);
+                if (!Grbl.isMarlin) StatusStripSet(2, string.Format("grbl-controller connected: vers: {0}, axis: {1}, buffer: {2}", _serial_form.Connection.GrblVers, Grbl.axisCount, Grbl.RX_BUFFER_SIZE), Color.Lime);
                 else StatusStripSet(2, string.Format("Marlin connected: axis: {0}", Grbl.axisCount), Color.Lime);
 
                 delayedStatusStripClear1 = 8;

@@ -272,8 +272,8 @@ namespace GrblPlotter
                     if (showFormInFront) _serial_form.Show(this);
                     else _serial_form.Show();
 
-                    _serial_form.RaisePosEvent += OnRaisePosEvent;
-                    _serial_form.RaiseStreamEvent += OnRaiseStreamEvent;
+                    _serial_form.Connection.RaisePosEvent += OnRaisePosEvent;
+                    _serial_form.Connection.RaiseStreamEvent += OnRaiseStreamEvent;
                 }
 
                 if (Properties.Settings.Default.ctrlUseSerialDIY)
@@ -382,9 +382,9 @@ namespace GrblPlotter
 
         // send command via serial form
         private void SendRealtimeCommand(int cmd)
-        { _serial_form.RealtimeCommand((byte)cmd); }
+        { _serial_form.Connection.RealtimeCommand((byte)cmd); }
         private void SendRealtimeCommand(byte cmd)
-        { _serial_form.RealtimeCommand(cmd); }
+        { _serial_form.Connection.RealtimeCommand(cmd); }
 
 
         private void SendCommands(string txt, bool jogging = false)
@@ -420,7 +420,7 @@ namespace GrblPlotter
                 }
             }
             txt = GuiVariables.InsertVariable(txt);			// will be filled in MainFormLoadFile.cs 1617, defined in MainFormObjects.cs
-            if ((_serial_form != null) && (!_serial_form.RequestSend(txt, true)))     // check if COM is still open
+            if ((_serial_form != null) && (!_serial_form.Connection.RequestSend(txt, true)))     // check if COM is still open
             {
                 timerUpdateControlSource = "sendCommand";
                 UpdateControlEnables();	// no connection, disable buttons
@@ -451,7 +451,7 @@ namespace GrblPlotter
 
         private void ShowLaserMode()
         {
-            if (!Grbl.isVersion_0 && _serial_form.IsLasermode)
+            if (!Grbl.isVersion_0 && _serial_form.Connection.IsLasermode)
             {
                 SetInfoLabel(Localization.GetString("mainInfoLaserModeOn"), Color.Fuchsia);
             }

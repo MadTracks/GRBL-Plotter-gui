@@ -1,15 +1,18 @@
-﻿/*  GRBL protokol katmanını donanımsız sürmek için test koşumu.
+/*  GRBL protokol katmanini donanimsiz surmek icin test kosumu.
  *
- *  NEDEN YANSIMA (reflection): ControlSerialForm bir Form ve ayrıştırma onun private
- *  üyelerinde — rxString alanı + ProcessMessages metodu. Amaç seri katmanı yeniden
- *  yapılandırmadan ÖNCE davranışını dondurmak, o yüzden üretim kodunu değiştirmeden
- *  dikişe giriyoruz. Ayrım yapıldıktan sonra bu yansıma gidecek.
+ *  YANSIMA ARTIK GEREKMIYOR. Kosum kuruldugunda ayristirma ControlSerialForm'un
+ *  private uyelerindeydi ve dikise ancak yansimayla girilebiliyordu. Artik
+ *  GrblConnection'in icinde ve internal - testler InternalsVisibleTo ile goruyor,
+ *  yani cagrilar dogrudan. Kalan tek yansima Call(): iletme metotlari hala private.
  *
- *  Form headless kuruluyor (ölçüldü) ve port açmıyor; yapıcısı yalnızca kontrolleri
- *  kurup ayar okuyor.
+ *  Bu bedava bir sadelesme degil, olculmus bir kazanc: eskiden bir yeniden
+ *  adlandirma kosumu calisma aninda dusururdu, artik derleyici yakaliyor.
  *
- *  DİKKAT: Grbl.Init() çağrılmazsa Grbl.statusConvert tablosu boş kalıyor ve
- *  ParseStatus bir StartsWith(null) ile patlıyor. Uygulama bunu açılışta çağırıyor.
+ *  Form hala headless kuruluyor ve port acmiyor - baglantinin kancalari onun
+ *  yapicisinda baglaniyor, testin istedigi de o baglanmis baglanti.
+ *
+ *  DIKKAT: Grbl.Init() cagrilmazsa Grbl.statusConvert tablosu bos kaliyor ve
+ *  ParseStatus bir StartsWith(null) ile patliyor. Uygulama bunu acilista cagiriyor.
  */
 
 using System;
@@ -24,13 +27,12 @@ namespace GrblPlotter.Tests
     internal sealed class SerialHarness : IDisposable
     {
         private readonly ControlSerialForm form;
-        private readonly FieldInfo connectionField;
-        private readonly MethodInfo processMessages;
+        private readonly GrblConnection conn;
 
         /// <summary>
-        /// Grbl.Init() TEKRAR ÇAĞRILAMIYOR: SetMessageString sözlükleri temizlemeden
-        /// dolduruyor, ikinci çağrı "An item with the same key has already been added"
-        /// atıyor. Uygulama açılışta bir kez çağırdığı için bugüne dek fark edilmemiş.
+        /// Grbl.Init() TEKRAR CAGRILAMIYOR: SetMessageString sozlukleri temizlemeden
+        /// dolduruyor, ikinci cagri "An item with the same key has already been added"
+        /// atiyor. Uygulama acilista bir kez cagirdigi icin bugune dek fark edilmemis.
         /// </summary>
         private static bool grblInitialised;
 
@@ -41,20 +43,10 @@ namespace GrblPlotter.Tests
             ResetGrblState();
 
             form = new ControlSerialForm("test", 1);
-
-            Type t = typeof(ControlSerialForm);
-            processMessages = t.GetMethod("ProcessMessages", BindingFlags.Instance | BindingFlags.NonPublic);
-
-            // Gelen satır artık formda değil, GrblConnection.RxString'de.
-            connectionField = t.GetField("connection", BindingFlags.Instance | BindingFlags.NonPublic);
-
-            if (processMessages == null || connectionField == null)
-                throw new InvalidOperationException(
-                    "ControlSerialForm.ProcessMessages / connection bulunamadı - " +
-                    "yeniden adlandırıldıysa koşum güncellenmeli.");
+            conn = form.Connection;
         }
 
-        /// <summary>Grbl statiktir; testler arası taşınmasın diye sıfırlanıyor.</summary>
+        /// <summary>Grbl statiktir; testler arasi tasinmasin diye sifirlaniyor.</summary>
         private static void ResetGrblState()
         {
             Grbl.Status = GrblState.unknown;
@@ -67,12 +59,11 @@ namespace GrblPlotter.Tests
             Grbl.bufferSize = -1;
         }
 
-        /// <summary>Denetleyiciden bir satır gelmiş gibi davranır.</summary>
+        /// <summary>Denetleyiciden bir satir gelmis gibi davranir.</summary>
         public void Feed(string line)
         {
-            object conn = connectionField.GetValue(form);
-            conn.GetType().GetProperty("RxString").SetValue(conn, line);
-            processMessages.Invoke(form, new object[] { null, EventArgs.Empty });
+            conn.RxString = line;
+            conn.ProcessMessages(null, EventArgs.Empty);
         }
 
         public void Feed(params string[] lines)
@@ -81,32 +72,50 @@ namespace GrblPlotter.Tests
         }
 
         /// <summary>
-        /// Formun kendi alanını yansımayla okur.
-        ///
-        /// Makinenin ANLIK DURUMU statik Grbl sınıfında değil, ControlSerialForm'un
-        /// grblStateNow alanında tutuluyor; Pn/Bf/Ln/FS de aynı şekilde formun
-        /// machineState'inde. Ayrımın düzelteceği şey tam olarak bu - durum bir
-        /// pencerenin içinde yaşıyor.
+        /// Bir komsu baglantiyi baglar ve ona gonderilen satirlari toplayan listeyi
+        /// dondurur. Gercek bir ikinci form gerekmiyor - PeerConnection zaten uc
+        /// delegeden ibaret, testin saglamasi gereken de bu.
         /// </summary>
-        private string FormField(string name)
+        public List<string> ConnectPeer(int number, bool open = true)
         {
-            object v = Resolve(name);
-            return v == null ? "<null>" : v.ToString();
+            List<string> sent = new List<string>();
+            PeerConnection peer = (number == 2) ? conn.Peer2 : conn.Peer3;
+
+            peer.InUse = true;
+            peer.IsOpen = () => open;
+            peer.IsReady = () => true;
+            peer.Send = s => sent.Add(s);
+
+            return sent;
         }
 
         /// <summary>
-        /// Formun bir üyesini ya da "connection.X" biçiminde bağlantı nesnesinin bir
-        /// özelliğini okur. Durum GrblConnection'a taşındıkça yol buradan değişiyor.
+        /// Baglantinin private bir metodunu cagirir. Yansimanin sardigi istisnayi acar,
+        /// yoksa test TargetInvocationException goruyor ve asil hata kayboluyor.
         /// </summary>
+        public void Call(string method, params object[] args)
+        {
+            MethodInfo m = typeof(GrblConnection).GetMethod(method,
+                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            if (m == null)
+                throw new InvalidOperationException("GrblConnection." + method + " bulunamadi.");
+
+            try { m.Invoke(conn, args); }
+            catch (TargetInvocationException e)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+            }
+        }
+
+        /// <summary>Baglantinin bir uyesini "Machine.Bf" gibi noktali yoldan okur.</summary>
         private object Resolve(string path)
         {
-            object current = form;
-            Type type = typeof(ControlSerialForm);
+            object current = conn;
 
             foreach (string part in path.Split('.'))
             {
                 if (current == null) return null;
-                type = current.GetType();
+                Type type = current.GetType();
 
                 const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
                 FieldInfo f = type.GetField(part, any);
@@ -115,15 +124,21 @@ namespace GrblPlotter.Tests
                 PropertyInfo p = type.GetProperty(part, any);
                 if (p != null) { current = p.GetValue(current); continue; }
 
-                return "<üye yok: " + part + ">";
+                return "<uye yok: " + part + ">";
             }
             return current;
         }
 
+        private string Field(string name)
+        {
+            object v = Resolve(name);
+            return v == null ? "<null>" : v.ToString();
+        }
+
         /// <summary>
-        /// Bir alanın kendi alanlarını açar. machineState (ModState) Pn/Bf/Ln/FS gibi
-        /// durum parçalarını taşıyor ama ToString'i yok, olduğu gibi basılınca yalnızca
-        /// tip adı çıkıyor.
+        /// Bir alanin kendi alanlarini acar. Machine (ModState) Pn/Bf/Ln/FS gibi durum
+        /// parcalarini tasiyor ama ToString'i yok, oldugu gibi basilinca yalnizca tip
+        /// adi cikiyor.
         /// </summary>
         private string ExpandFields(string name)
         {
@@ -142,13 +157,13 @@ namespace GrblPlotter.Tests
             return string.Join(" ", parts);
         }
 
-        /// <summary>Gözlenebilir durumun metin görüntüsü - golden ile karşılaştırılır.</summary>
+        /// <summary>Gozlenebilir durumun metin goruntusu - golden ile karsilastirilir.</summary>
         public string Snapshot()
         {
             CultureInfo inv = CultureInfo.InvariantCulture;
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("state       : " + FormField("connection.State"));
-            sb.AppendLine("machine     : " + ExpandFields("connection.Machine"));
+            sb.AppendLine("state       : " + Field("State"));
+            sb.AppendLine("machine     : " + ExpandFields("Machine"));
             sb.AppendLine("Grbl.Status : " + Grbl.Status);
             sb.AppendLine("posMachine  : " + Fmt(Grbl.posMachine, inv));
             sb.AppendLine("posWork     : " + Fmt(Grbl.posWork, inv));
@@ -158,21 +173,21 @@ namespace GrblPlotter.Tests
             sb.AppendLine("bufferSize  : " + Grbl.bufferSize.ToString(inv));
             sb.AppendLine("lastMessage : " + Grbl.lastMessage);
 
-            // Log çıktısı da donduruluyor: AddToLog'u kancaya çevirdiğimizde
-            // kullanıcının gördüğü satırların değişmediğini bu kanıtlayacak.
+            // Log ciktisi da donduruluyor: kullanicinin gordugu satirlarin
+            // degismedigini bu kanitliyor.
             sb.AppendLine("--- log ---");
             foreach (string line in LogLines()) sb.AppendLine(line);
             return sb.ToString();
         }
 
-        /// <summary>Formun log kutusuna yazılanlar (AddToLog buraya yazıyor).</summary>
+        /// <summary>Formun log kutusuna yazilanlar (connection.Log buraya varir).</summary>
         private IEnumerable<string> LogLines()
         {
             FieldInfo f = typeof(ControlSerialForm).GetField("rtbLog",
                 BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
             if (f == null) return new[] { "<rtbLog yok>" };
 
-            // rtbLog adına rağmen TextBox; rtbLog2 ise RichTextBox. TextBoxBase ikisini de kapsar.
+            // rtbLog adina ragmen TextBox; rtbLog2 ise RichTextBox. TextBoxBase ikisini de kapsar.
             var box = f.GetValue(form) as System.Windows.Forms.TextBoxBase;
             if (box == null) return new[] { "<rtbLog null>" };
 
@@ -183,45 +198,6 @@ namespace GrblPlotter.Tests
         {
             return p.X.ToString("0.000", c) + " " + p.Y.ToString("0.000", c) + " " +
                    p.Z.ToString("0.000", c) + " " + p.A.ToString("0.000", c);
-        }
-
-        /// <summary>
-        /// Bir komsu baglantiyi baglar ve ona gonderilen satirlari toplayan listeyi
-        /// dondurur. Gercek bir ikinci form gerekmiyor - PeerConnection zaten uc
-        /// delegeden ibaret, testin saglamasi gereken de bu.
-        /// </summary>
-        public List<string> ConnectPeer(int number, bool open = true)
-        {
-            List<string> sent = new List<string>();
-
-            object conn = connectionField.GetValue(form);
-            object peer = conn.GetType().GetProperty("Peer" + number).GetValue(conn);
-            Type pt = peer.GetType();
-
-            pt.GetProperty("InUse").SetValue(peer, true);
-            pt.GetProperty("IsOpen").SetValue(peer, new Func<bool>(() => open));
-            pt.GetProperty("IsReady").SetValue(peer, new Func<bool>(() => true));
-            pt.GetProperty("Send").SetValue(peer, new Action<string>(s => sent.Add(s)));
-
-            return sent;
-        }
-
-        /// <summary>
-        /// Formun private bir metodunu cagirir. Yansimanin sardigi istisnayi acar,
-        /// yoksa test TargetInvocationException goruyor ve asil hata kayboluyor.
-        /// </summary>
-        public void Call(string method, params object[] args)
-        {
-            MethodInfo m = typeof(ControlSerialForm).GetMethod(method,
-                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-            if (m == null)
-                throw new InvalidOperationException("ControlSerialForm." + method + " bulunamadi.");
-
-            try { m.Invoke(form, args); }
-            catch (TargetInvocationException e)
-            {
-                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
-            }
         }
 
         public void Dispose()

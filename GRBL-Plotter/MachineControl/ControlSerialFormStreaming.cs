@@ -36,7 +36,7 @@
  * 2022-08-10 lock {sendBuffer.Clear();
  * 2023-01-25 #321 line 757 remove streamingBuffer.LineWasSent();
  * 2023-01-29 line 757 streamingBuffer.Add to increment streamingBuffer.Count
- * 2023-03-29 l:112, 583, 689, 851 add option connection.LowLevelPerformance
+ * 2023-03-29 l:112, 583, 689, 851 add option LowLevelPerformance
  * 2023-03-30 l:309 add "M0" to tool change command (to allow manual tool change on TxM06 command)
  * 2023-04-01 l:200 f:StartStreaming bug fix, subroutine number should be usable with 4 digits
  * 2023-04-07 l:198 f:StartStreaming skip line if starts with "("; l:482 f:FindDouble -> change to TryParse
@@ -47,7 +47,7 @@
 */
 
 // OnRaiseStreamEvent(new StreamEventArgs((int)lineNr, codeFinish, buffFinish, status));
-// OnRaisePosEvent(new PosEventArgs(posWork, posMachine, connection.State, connection.Machine, mParserState, connection.RxString));// lastCmd));
+// OnRaisePosEvent(new PosEventArgs(posWork, posMachine, State, Machine, mParserState, RxString));// lastCmd));
 
 using System;
 using System.Collections.Generic;
@@ -57,7 +57,7 @@ using System.Windows.Forms;
 
 namespace GrblPlotter
 {
-    public partial class ControlSerialForm : Form        // Form can be loaded twice!!! COM1, COM2
+    internal sealed partial class GrblConnection
     {
         /************************************************************************************************************
          * Streaming data to grbl with the possibility to interrupt (pause) and sending other code (manual tool change)
@@ -65,19 +65,19 @@ namespace GrblPlotter
          * 2. preProcessStreaming() to copy data to sendBuffer for sending if grblBuffer (grblBufferFree) has enough space
          ************************************************************************************************************/
         private bool allowStreamingEvent = true;
-        private readonly CodeBuffer streamingBuffer = new CodeBuffer();
+        internal readonly CodeBuffer streamingBuffer = new CodeBuffer();
 
-        private bool isStreaming = false;        		// true when steaming is in progress
-        private bool isStreamingRequestPause = false; 	// true when request pause (wait for idle to switch to pause)
-        private bool isStreamingPause = false;    		// true when steaming-pause 
+        internal bool isStreaming = false;        		// true when steaming is in progress
+        internal bool isStreamingRequestPause = false; 	// true when request pause (wait for idle to switch to pause)
+        internal bool isStreamingPause = false;    		// true when steaming-pause 
         private bool isStreamingCheck = false;    		// true when steaming is in progress (check)
         private bool isStreamingRequestStopp = false;   // 
         private bool getParserState = false;      		// true to send $G after status switched to idle
-        private bool isDataProcessing = false;      		// false when no data processing pending
+        internal bool isDataProcessing = false;      		// false when no data processing pending
         private GrblStreaming streamingStateNow = GrblStreaming.ok;
         private GrblStreaming streamingStateOld = GrblStreaming.ok;
         //      private int lineStreamingPause = 0;
-        private bool trgEvent = false;
+        internal bool trgEvent = false;
         private bool skipM30 = false;
         private bool progressUpdateMarker = false;
 
@@ -87,11 +87,11 @@ namespace GrblPlotter
         private uint countDownMonitor = 10;
 
         public event EventHandler<StreamEventArgs> RaiseStreamEvent;
-        protected virtual void OnRaiseStreamEvent(StreamEventArgs e)
+        internal void OnRaiseStreamEvent(StreamEventArgs e)
         { RaiseStreamEvent?.Invoke(this, e); }
 
         private string ListInfoStream()
-        { return string.Format("{0}strmBuffer snt:{1,3}  cnfrmnd:{2,3}  cnt:{3,5}  BFree:{4,3}  lineNr:{5}  code:'{6}' state:{7}", "", streamingBuffer.IndexSent, streamingBuffer.IndexConfirmed, streamingBuffer.Count, grblBufferFree, streamingBuffer.GetConfirmedLineNr(), streamingBuffer.GetConfirmedLine(), connection.State.ToString()); }
+        { return string.Format("{0}strmBuffer snt:{1,3}  cnfrmnd:{2,3}  cnt:{3,5}  BFree:{4,3}  lineNr:{5}  code:'{6}' state:{7}", "", streamingBuffer.IndexSent, streamingBuffer.IndexConfirmed, streamingBuffer.Count, grblBufferFree, streamingBuffer.GetConfirmedLineNr(), streamingBuffer.GetConfirmedLine(), State.ToString()); }
 
         /****************************************************************************
         *  startStreaming called by main-Prog
@@ -101,80 +101,80 @@ namespace GrblPlotter
         ****************************************************************************/
         public void StartStreaming(IList<string> gCodeList, int startAtLine, int stopAtLine, bool check)
         {
-            connection.LowLevelPerformance = SerialSettings.Current.grblPollIntervalReduce;
-            grblCharacterCounting = SerialSettings.Current.grblStreamingProtocol1 && !connection.IsMarlin;
-            Logger.Info("▼▼▼▼▼ Ser:{0} startStreaming at line:{1} to line:{2} ▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼", connection.PortNumber, startAtLine, stopAtLine);
+            LowLevelPerformance = SerialSettings.Current.grblPollIntervalReduce;
+            grblCharacterCounting = SerialSettings.Current.grblStreamingProtocol1 && !IsMarlin;
+            Logger.Info("▼▼▼▼▼ Ser:{0} startStreaming at line:{1} to line:{2} ▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼", PortNumber, startAtLine, stopAtLine);
             SetToolChangeCommand();
 
             string infoProtocol = "Streaming Protocol: ";
             infoProtocol += grblCharacterCounting ? "Character-Counting" : "Simple Send -Response";
 
             string infoLowPerformance = "RX-mode: ";
-            infoLowPerformance += connection.LowLevelPerformance ? "sync." : "async.";
+            infoLowPerformance += LowLevelPerformance ? "sync." : "async.";
 
             Logger.Info("{0} | {1}", infoProtocol, infoLowPerformance);
 
-            connection.RefreshLogging();
+            RefreshLogging();
 
             grblBufferSize = Grbl.RX_BUFFER_SIZE;  //rx bufer size of grbl on arduino 127
             grblBufferFree = Grbl.RX_BUFFER_SIZE;
             Logger.Info("Set Buffer Free:{0}  Size:{1}", grblBufferFree, grblBufferSize);
 
-            if (connection.LowLevelPerformance)
-            { connection.PollInterval = Grbl.pollInterval * 2; }
+            if (LowLevelPerformance)
+            { PollInterval = Grbl.pollInterval * 2; }
             else
-            { connection.PollInterval = Grbl.pollInterval; }
-            connection.CountMissingStatusReport = (int)(10000 / connection.PollInterval);
-            Logger.Info("Poll frequency:{0}  max. missing reports:{1}", 1000 / connection.PollInterval, connection.CountMissingStatusReport);
+            { PollInterval = Grbl.pollInterval; }
+            CountMissingStatusReport = (int)(10000 / PollInterval);
+            Logger.Info("Poll frequency:{0}  max. missing reports:{1}", 1000 / PollInterval, CountMissingStatusReport);
 
             skipM30 = false;
-            connection.LastError = "";
-            connection.CountGrblError = 0;
+            LastError = "";
+            CountGrblError = 0;
             lastSentToCOM.Clear();
             ToolList.Init(" (StartStreaming)");       // FillToolListElements structure
-            connection.ClearLog();
+            ClearLog();
 
             // check if other serial are still alive
-            if (connection.Peer2.InUse)
+            if (Peer2.InUse)
             {
                 try
                 {
-                    if (!connection.Peer2.IsOpen())
-                    { connection.Log("[2nd serial port is not open]"); connection.Peer2.InUse = false; }
+                    if (!Peer2.IsOpen())
+                    { Log("[2nd serial port is not open]"); Peer2.InUse = false; }
                 }
                 catch
                 {
-                    connection.Peer2.InUse = false;
+                    Peer2.InUse = false;
                 }
             }
-            if (connection.Peer3.InUse)
+            if (Peer3.InUse)
             {
                 try
                 {
-                    if (!connection.Peer3.IsOpen())
-                    { connection.Log("[3rd serial port is not open]"); connection.Peer3.InUse = false; }
+                    if (!Peer3.IsOpen())
+                    { Log("[3rd serial port is not open]"); Peer3.InUse = false; }
                 }
                 catch
                 {
-                    connection.Peer3.InUse = false;
+                    Peer3.InUse = false;
                 }
             }
 
             if (!check)
             {
-                if (connection.LogStreamData) connection.Log("* Logging enabled");
-                connection.Log("[Start streaming - no echo at " + GetTimeStampString() + " ]");
-                connection.Log("[" + infoProtocol + " | " + infoLowPerformance + "]");
-                if (connection.Peer2.InUse) connection.Log("[Use serial 2]");
-                if (connection.Peer3.InUse) connection.Log("[Use serial 3]");
+                if (LogStreamData) Log("* Logging enabled");
+                Log("[Start streaming - no echo at " + GetTimeStampString() + " ]");
+                Log("[" + infoProtocol + " | " + infoLowPerformance + "]");
+                if (Peer2.InUse) Log("[Use serial 2]");
+                if (Peer3.InUse) Log("[Use serial 3]");
             }
             else
-                connection.Log("[Start code check]");
+                Log("[Start code check]");
             SaveLastPos();
-            if (connection.ReplaceFeedRate)
-                connection.Log("!!! Override Feed Rate");
-            if (connection.ReplaceSpindleSpeed)
-                connection.Log("!!! Override Spindle Speed");
+            if (ReplaceFeedRate)
+                Log("!!! Override Feed Rate");
+            if (ReplaceSpindleSpeed)
+                Log("!!! Override Spindle Speed");
             isStreamingPause = false;
             isStreamingRequestPause = false;
             isStreamingCheck = check;
@@ -187,9 +187,9 @@ namespace GrblPlotter
                 SendLine("$C");         // startStreaming check
                 grblBufferSize = 100;   // reduce size to avoid fake errors
             }
-            connection.CountLoggerUpdate = (int)(10000 / connection.PollInterval);
+            CountLoggerUpdate = (int)(10000 / PollInterval);
 
-            connection.StopPolling();
+            StopPolling();
 
             /***** collect subroutines, without resolving variables *****/
             #region subroutines
@@ -290,7 +290,7 @@ namespace GrblPlotter
                             else
                             {
                                 Logger.Error("Subroutine {0} not found", pWord);
-                                connection.Log(string.Format("ERROR: Line:{0} Subroutine P{1} not found - skip", i, pWord));
+                                Log(string.Format("ERROR: Line:{0} Subroutine P{1} not found - skip", i, pWord));
                             }
                         }
                         #endregion
@@ -302,7 +302,7 @@ namespace GrblPlotter
                                 streamingBuffer.SetSentLine("(" + tmp + " - unknown)");    // don't pass unkown GCode to GRBL because is unknown
                                 tmp = streamingBuffer.GetSentLine();
                                 streamingBuffer.LineWasReceived();
-                                connection.Log(tmp);
+                                Log(tmp);
                             }
                             if (cmdTNr >= 0)                                        // T-word is allowed by grbl - no need to filter
                             {
@@ -320,7 +320,7 @@ namespace GrblPlotter
                                     }
                                     else
                                     {
-                                        connection.Log(tmp + " !!! Tool change is disabled");
+                                        Log(tmp + " !!! Tool change is disabled");
                                         Logger.Warn("⚠ Found '{0}' but tool change is disabled in [Setup - Tool change]", tmp);
                                         tmp = "M0 " + tmp;
                                     }
@@ -349,40 +349,40 @@ namespace GrblPlotter
                 streamingBuffer.Add("($END)", stopAtLine);        // add gcode line to list to send
                                                                   //    streamingBuffer.Add("()", stopAtLine);            // add gcode line to list to send
             }   // lock
-            connection.StartPolling();
+            StartPolling();
 
-            if (connection.LogStreamData || useSubroutine)
+            if (LogStreamData || useSubroutine)
             {
                 string startText = string.Format("( {0} )\r\n( Start at line:{1} stop:{2} )\r\n( Set ParserState:{3} )\r\n", GetTimeStampString(), startAtLine, stopAtLine, parserStateGC);
                 try
                 {
-                    File.WriteAllText(Datapath.LogFiles + "\\" + connection.LogFileGCode, "( Data to stream from editor )\r\n" + startText); // clear file
-                    File.AppendAllLines(Datapath.LogFiles + "\\" + connection.LogFileGCode, streamingBuffer.Buffer);
+                    File.WriteAllText(Datapath.LogFiles + "\\" + LogFileGCode, "( Data to stream from editor )\r\n" + startText); // clear file
+                    File.AppendAllLines(Datapath.LogFiles + "\\" + LogFileGCode, streamingBuffer.Buffer);
                 }
                 catch (Exception err)
                 {
-                    Logger.Error(err, " StartStreaming write to file '{0}'  {1}  ", (Datapath.LogFiles + "\\" + connection.LogFileGCode), startText);
+                    Logger.Error(err, " StartStreaming write to file '{0}'  {1}  ", (Datapath.LogFiles + "\\" + LogFileGCode), startText);
                 }
             }
 
-            if (connection.LogStreamData)
+            if (LogStreamData)
             {
                 string startText = string.Format("( {0} )\r\n( Start at line:{1} stop:{2} )\r\n( Set ParserState:{3} )\r\n", GetTimeStampString(), startAtLine, stopAtLine, parserStateGC);
                 try
-                { File.WriteAllText(Datapath.LogFiles + "\\" + connection.LogFileSentData, "( Data sent to grbl )\r\n" + startText); } // clear file
+                { File.WriteAllText(Datapath.LogFiles + "\\" + LogFileSentData, "( Data sent to grbl )\r\n" + startText); } // clear file
                 catch (Exception err)
                 {
-                    Logger.Error(err, " StartStreaming write to file '{0}'  {1}  ", (Datapath.LogFiles + "\\" + connection.LogFileSentData), startText);
+                    Logger.Error(err, " StartStreaming write to file '{0}'  {1}  ", (Datapath.LogFiles + "\\" + LogFileSentData), startText);
                 }
                 try
-                { File.WriteAllText(Datapath.LogFiles + "\\" + connection.LogFileEcho, "( Data echoed by grbl if #define REPORT_ECHO_LINE_RECEIVED )\r\n" + startText); } // clear file
+                { File.WriteAllText(Datapath.LogFiles + "\\" + LogFileEcho, "( Data echoed by grbl if #define REPORT_ECHO_LINE_RECEIVED )\r\n" + startText); } // clear file
                 catch (Exception err)
                 {
-                    Logger.Error(err, " StartStreaming write to file '{0}'  {1}  ", (Datapath.LogFiles + "\\" + connection.LogFileEcho), startText);
+                    Logger.Error(err, " StartStreaming write to file '{0}'  {1}  ", (Datapath.LogFiles + "\\" + LogFileEcho), startText);
                 }
             }
             isStreaming = true;
-            connection.StateChanged();
+            StateChanged();
             if (startAtLine > 0)
             {
                 PauseStreaming();
@@ -407,7 +407,7 @@ namespace GrblPlotter
                 { streamingBuffer.Add("($TO T" + gcodeVariable["TOLN"] + ")", line); }   // keyword for receiving-buffer "Tool removed"
                 else
                 {
-                    connection.Log("InsertToolChangeCode var 'TOLN' not set!");
+                    Log("InsertToolChangeCode var 'TOLN' not set!");
                     Logger.Error("InsertToolChangeCode var 'TOLN' not set!");
                 }
             }
@@ -485,7 +485,7 @@ namespace GrblPlotter
             else
             {
                 Logger.Error("AddCodeFromFile file not found:{0}", file);
-                connection.Log("!!! Tool change script not found: " + fileRaw);
+                Log("!!! Tool change script not found: " + fileRaw);
             }
         }
 
@@ -522,14 +522,14 @@ namespace GrblPlotter
          ************************************************************************/
         public void PauseStreaming()
         {
-            connection.RefreshLogging();
-            //    if (connection.LogStartStop) Logger.Trace("Ser:{0} pauseStreaming()  isStreamingPause {1}   isStreamingRequestPause {2}   {3}", connection.PortNumber, isStreamingPause, isStreamingRequestPause, ListInfoStream());
+            RefreshLogging();
+            //    if (LogStartStop) Logger.Trace("Ser:{0} pauseStreaming()  isStreamingPause {1}   isStreamingRequestPause {2}   {3}", PortNumber, isStreamingPause, isStreamingRequestPause, ListInfoStream());
             // start pause			
             if (!isStreamingPause)
             {
                 isStreamingRequestPause = true;     // wait until buffer is empty before switch to pause
-                connection.Log("[Pause streaming - wait for IDLE]");
-                connection.Log("[Save Settings]");
+                Log("[Pause streaming - wait for IDLE]");
+                Log("[Save Settings]");
                 Logger.Info("▲▼▲▼▲ pauseStreaming RequestPause    ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲ Outstanding lines:{0}", (sendBuffer.Count - sendBuffer.IndexConfirmed));
                 Logger.Info("  capacity:{0,6} {1}", sendBuffer.Capacity, ListInfoSend());
                 Logger.Info("  capacity:{0,6} {1}", streamingBuffer.Capacity, ListInfoStream());
@@ -539,32 +539,32 @@ namespace GrblPlotter
             // restart streaming			
             else
             {   //if ((posPause.X != posWork.X) || (posPause.Y != posWork.Y) || (posPause.Z != posWork.Z))
-                connection.Log("++++++++++++++++++++++++++++++++++++");
-                connection.PollInterval = Grbl.pollInterval;
+                Log("++++++++++++++++++++++++++++++++++++");
+                PollInterval = Grbl.pollInterval;
                 if (parserStateGC.Contains("F0"))
                 {
                     parserStateGC = parserStateGC.Replace("F0", "F100");            // Avoid missing feed rate
-                    connection.Log(string.Format("[Fix F0: {0}]", parserStateGC));
+                    Log(string.Format("[Fix F0: {0}]", parserStateGC));
                 }
 
                 if (!XyzPoint.AlmostEqual(posPause, posWork))	// restore position
                 {
-                    if (connection.LogStartStop) Logger.Trace("AlmostEqual posPause X{0:0.000} Y{1:0.000}  posWork X{2:0.000} Y{3:0.000}", posPause.X, posPause.Y, posWork.X, posWork.Y);
-                    connection.Log("[Restore Position]");
+                    if (LogStartStop) Logger.Trace("AlmostEqual posPause X{0:0.000} Y{1:0.000}  posWork X{2:0.000} Y{3:0.000}", posPause.X, posPause.Y, posWork.X, posWork.Y);
+                    Log("[Restore Position]");
                     RequestSend(string.Format("G90 G0 X{0:0.000} Y{1:0.000}", posPause.X, posPause.Y).Replace(',', '.'));  // restore last position
-                    if (connection.LogStartStop) Logger.Trace("[Restore] X{0:0.000} Y{1:0.000}  State:{2}", posPause.X, posPause.Y, parserStateGC);
+                    if (LogStartStop) Logger.Trace("[Restore] X{0:0.000} Y{1:0.000}  State:{2}", posPause.X, posPause.Y, parserStateGC);
                     RequestSend("G4 P0.5");       // wait 1 second // changed from 1 to 0,5 2021-01-26
                     RequestSend(string.Format("G0 Z{0:0.000}", posPause.Z).Replace(',', '.'));                      // restore last position
                 }
 
-                connection.Log(string.Format("[Start streaming line:{0} - no echo]", streamingBuffer.GetSentLineNr()));
-                //       connection.Log("[Restore ListSettings: "+ parserStateGC+" ]");
+                Log(string.Format("[Start streaming line:{0} - no echo]", streamingBuffer.GetSentLineNr()));
+                //       Log("[Restore ListSettings: "+ parserStateGC+" ]");
                 Logger.Info("▲▼▲▼▲ pauseStreaming start streaming ▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼");
                 streamingStateNow = GrblStreaming.ok;
 
                 if (parserStateGC.Length > 0)
                 {
-                    connection.Log("[Restore Settings: " + parserStateGC + " ]");     // [GC:G0 G54 G17 G21 G90 G94 M5 M9 T0 F0.0 S0]
+                    Log("[Restore Settings: " + parserStateGC + " ]");     // [GC:G0 G54 G17 G21 G90 G94 M5 M9 T0 F0.0 S0]
                     RequestSend(parserStateGC);
                 }
 
@@ -575,7 +575,7 @@ namespace GrblPlotter
 
                 PreProcessStreaming();              // pauseStreaming start streaming
             }
-            connection.StateChanged();
+            StateChanged();
         }   // pauseStreaming
 
         /******************************************************************
@@ -610,30 +610,30 @@ namespace GrblPlotter
         {
             // int line = 0;
             // line = streamingBuffer.GetSentLineNr();
-            if (connection.LogStartStop) Logger.Trace(" stopStreamingFinal() gCodeLinesSent {0}  gCodeLineNr.Count {1}", streamingBuffer.IndexSent, streamingBuffer.Count);
+            if (LogStartStop) Logger.Trace(" stopStreamingFinal() gCodeLinesSent {0}  gCodeLineNr.Count {1}", streamingBuffer.IndexSent, streamingBuffer.Count);
             SendStreamEvent(GrblStreaming.stop);        // stopStreamingFinal
             Logger.Info("▲▲▲▲▲ StopStreamingFinal() ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲");
 
             IsHeightProbing = false;
 
             ResetStreaming(true);       // stopStreamingFinal()
-            if (connection.LogStartStop) Logger.Trace(" stopStreamingFinal() - lines in buffer {0}", (streamingBuffer.IndexSent - streamingBuffer.IndexConfirmed));
+            if (LogStartStop) Logger.Trace(" stopStreamingFinal() - lines in buffer {0}", (streamingBuffer.IndexSent - streamingBuffer.IndexConfirmed));
 
             if (isStreamingCheck)
             {
                 SendLine("$C");         // stopStreamingFinal check
                 isStreamingCheck = false;
             }
-            connection.StateChanged();
-            if (connection.LowLevelPerformance)
+            StateChanged();
+            if (LowLevelPerformance)
             {
-                connection.PollInterval = Grbl.pollInterval;   // set back original value
-                connection.CountMissingStatusReport = (int)(10000 / connection.PollInterval);
+                PollInterval = Grbl.pollInterval;   // set back original value
+                CountMissingStatusReport = (int)(10000 / PollInterval);
             }
         }
 
         /***** reset streaming variables *****/
-        private void ResetStreaming(bool isStopping = true)
+        internal void ResetStreaming(bool isStopping = true)
         {
             externalProbe = false;
             isStreaming = false;
@@ -689,7 +689,7 @@ namespace GrblPlotter
 
         /*****  sendStreamEvent update main prog  *****/
         /* update only on  streamingStateNow change or 'ok' synchronized with timer via trgEvent=true*/
-        private void SendStreamEvent(GrblStreaming status, int linePause = -1)
+        internal void SendStreamEvent(GrblStreaming status, int linePause = -1)
         {
             int lineNrSent = streamingBuffer.GetSentLineNr();
             if (linePause > 0)
@@ -715,8 +715,8 @@ namespace GrblPlotter
                 if (progressUpdateMarker)
                 {
                     progressUpdateMarker = false;
-                    connection.Log(string.Format("Progress:{0,3}%  line:{1,6}   time:{2}", codeFinish, lineNrConfirmed, DateTime.Now.ToString("HH:mm:ss")));
-                    Logger.Info("🗲🗲 SendStreamEvent    Progress:{0,3}%  Bfree:{1,3}/{2,3}  snt:{3,3}  cnfrmnd:{4,3}  cnt:{5,5}   lineNr:{6}  code:'{7}'  state:{8}", codeFinish, grblBufferFree, grblBufferSize, sendBuffer.IndexSent, sendBuffer.IndexConfirmed, sendBuffer.Count, sendBuffer.GetConfirmedLineNr(), sendBuffer.GetConfirmedLine(), connection.State.ToString());
+                    Log(string.Format("Progress:{0,3}%  line:{1,6}   time:{2}", codeFinish, lineNrConfirmed, DateTime.Now.ToString("HH:mm:ss")));
+                    Logger.Info("🗲🗲 SendStreamEvent    Progress:{0,3}%  Bfree:{1,3}/{2,3}  snt:{3,3}  cnfrmnd:{4,3}  cnt:{5,5}   lineNr:{6}  code:'{7}'  state:{8}", codeFinish, grblBufferFree, grblBufferSize, sendBuffer.IndexSent, sendBuffer.IndexConfirmed, sendBuffer.Count, sendBuffer.GetConfirmedLineNr(), sendBuffer.GetConfirmedLine(), State.ToString());
                 }
             }
             else { progressUpdateMarker = true; }
@@ -731,9 +731,9 @@ namespace GrblPlotter
          *  requestSend -> processSend -> sendLine  -  dec. grblBufferFree
          *  called in startStreaming, pauseStreaming (to restart) and timer
          **********************************************************************************/
-        private void PreProcessStreaming()
+        internal void PreProcessStreaming()
         {
-            if (!connection.LowLevelPerformance)
+            if (!LowLevelPerformance)
             {
                 int lengthFree = sendBuffer.MissingConfirmationLength();        // 2022-05-27 keep sendBuffer small, for short reaction time on pause request
                 if (lengthFree > grblBufferSize)
@@ -743,9 +743,9 @@ namespace GrblPlotter
                 }
             }
 
-            if (waitForIdle || isStreamingRequestPause || (connection.CountPreventIdle > 0))
+            if (waitForIdle || isStreamingRequestPause || (CountPreventIdle > 0))
             {
-                Logger.Trace("PreProcessStreaming abort- waitForIdle:{0}  isStreamingRequestPause:{1}  connection.CountPreventIdle:{2}", waitForIdle, isStreamingRequestPause, connection.CountPreventIdle);
+                Logger.Trace("PreProcessStreaming abort- waitForIdle:{0}  isStreamingRequestPause:{1}  CountPreventIdle:{2}", waitForIdle, isStreamingRequestPause, CountPreventIdle);
                 return;
             }
 
@@ -764,19 +764,19 @@ namespace GrblPlotter
 
                     int cmdMNr = Gcode.GetCodeNrFromGCode('M', line);
 
-                    if ((connection.ReplaceFeedRate) && (!string.IsNullOrEmpty(Gcode.GetStringValue('F', line))))
+                    if ((ReplaceFeedRate) && (!string.IsNullOrEmpty(Gcode.GetStringValue('F', line))))
                     {
                         string old_value = Gcode.GetStringValue('F', line);
-                        connection.ReplaceFeedRateCmdOld = old_value;
-                        line = line.Replace(old_value, connection.ReplaceFeedRateCmd);
+                        ReplaceFeedRateCmdOld = old_value;
+                        line = line.Replace(old_value, ReplaceFeedRateCmd);
                         streamingBuffer.SetSentLine(line);
                     }
 
-                    if ((connection.ReplaceSpindleSpeed) && (!string.IsNullOrEmpty(Gcode.GetStringValue('S', line))))
+                    if ((ReplaceSpindleSpeed) && (!string.IsNullOrEmpty(Gcode.GetStringValue('S', line))))
                     {
                         string old_value = Gcode.GetStringValue('S', line);
-                        line = line.Replace(old_value, connection.ReplaceSpindleSpeedCmd);
-                        connection.ReplaceSpindleSpeedCmdOld = old_value;
+                        line = line.Replace(old_value, ReplaceSpindleSpeedCmd);
+                        ReplaceSpindleSpeedCmdOld = old_value;
                         streamingBuffer.SetSentLine(line);
                     }
 
@@ -785,15 +785,15 @@ namespace GrblPlotter
                     {
                         if (!SerialSettings.Current.guiDisableProgramPause)
                         {
-                            if (connection.LogStartStop || connection.LogReceive) Logger.Trace("[Pause streaming - skip M0 - wait for IDLE]  indx-sent:{0}  line:{1} lineNr:{2} grblBufferFree:{3}", streamingBuffer.IndexSent, streamingBuffer.GetSentLine(), streamingBuffer.GetSentLineNr(), grblBufferFree);
-                            connection.Log("[Pause streaming - skip M0 line:" + streamingBuffer.GetSentLineNr() + "]");
+                            if (LogStartStop || LogReceive) Logger.Trace("[Pause streaming - skip M0 - wait for IDLE]  indx-sent:{0}  line:{1} lineNr:{2} grblBufferFree:{3}", streamingBuffer.IndexSent, streamingBuffer.GetSentLine(), streamingBuffer.GetSentLineNr(), grblBufferFree);
+                            Log("[Pause streaming - skip M0 line:" + streamingBuffer.GetSentLineNr() + "]");
                             //      lineStreamingPause = streamingBuffer.GetSentLineNr();
 
-                            if (connection.State == GrblState.idle)
+                            if (State == GrblState.idle)
                             {
                                 RequestSend("G4 P1");   // changed from 2 to 1 2021-01-26
-                                connection.State = grblStateLast = GrblState.unknown;
-                                connection.CountPreventInterlock = 10;
+                                State = grblStateLast = GrblState.unknown;
+                                CountPreventInterlock = 10;
                             }
 
                             isStreamingRequestPause = true;
@@ -806,17 +806,17 @@ namespace GrblPlotter
                     }
                     #endregion
 
-                    if (connection.IsMarlin)
+                    if (IsMarlin)
                     {	// frequently insert M114 command into sendBuffer
-                        if (connection.MarlinPositionDue)// || (--insertMarlinCounter <= 0))
+                        if (MarlinPositionDue)// || (--insertMarlinCounter <= 0))
                         {
                             sendBuffer.Add("M114", streamingBuffer.GetSentLineNr());
                             streamingBuffer.Add("()", streamingBuffer.Count);      // streamingBuffer.Count will be checked later
-                            connection.MarlinPositionRequested = true;
+                            MarlinPositionRequested = true;
                             streamingStateOld = streamingStateNow;
                             //    insertMarlinCounter = insertMarlinCounterReload;
                         }
-                        connection.MarlinPositionDue = false;
+                        MarlinPositionDue = false;
                     }
                     /* remove spaces from line (in echo, there are also no spaces) */
                     sendBuffer.Add(line.Replace(" ", ""), streamingBuffer.GetSentLineNr());
@@ -843,20 +843,20 @@ namespace GrblPlotter
         {
             // in main GUI: send extra Pause-Code in MainTimer_Tick from Properties.ListSettings.Default.flowControlText
             // OnRaiseStreamEvent - case grblStreaming.pause: if (isStreamingPauseFirst && Properties.ListSettings.Default.flowControlEnable) delayedSend = 2;
-            if (connection.CountPreventIdle <= 1)
+            if (CountPreventIdle <= 1)
             {
                 waitForIdle = false;
                 //                addToLog("---------- IDLE state reached ---------");
-                if (connection.LogStartStop) Logger.Trace(" grblStateChanged() ---------- IDLE state reached --------- {0}", ListInfoStream());
+                if (LogStartStop) Logger.Trace(" grblStateChanged() ---------- IDLE state reached --------- {0}", ListInfoStream());
                 if ((isStreamingRequestPause || isStreamingRequestStopp) && !isStreamingPause)
                 {
                     isStreamingPause = true;
                     isStreamingRequestPause = false;
                     streamingStateNow = GrblStreaming.pause;
                     posPause = posWork;
-                    connection.Log(string.Format("[Save Settings X:{0} Y:{1}]", posPause.X, posPause.Y));
+                    Log(string.Format("[Save Settings X:{0} Y:{1}]", posPause.X, posPause.Y));
 
-                    if (connection.LogStartStop) Logger.Trace("updateStreaming IDLE reached");
+                    if (LogStartStop) Logger.Trace("updateStreaming IDLE reached");
                     gcodeVariable["MLAX"] = posMachine.X; gcodeVariable["MLAY"] = posMachine.Y; gcodeVariable["MLAZ"] = posMachine.Z;
                     gcodeVariable["WLAX"] = posWork.X; gcodeVariable["WLAY"] = posWork.Y; gcodeVariable["WLAZ"] = posWork.Z;
 
@@ -865,11 +865,11 @@ namespace GrblPlotter
 
                     if (isStreamingRequestStopp)    // 20200717
                     {
-                        if (connection.LogStartStop) Logger.Trace(" grblStateChanged() - now really stop - resetStreaming");
+                        if (LogStartStop) Logger.Trace(" grblStateChanged() - now really stop - resetStreaming");
                         StopStreamingFinal();
                         isStreaming = false;
                     }
-                    connection.StateChanged();
+                    StateChanged();
                 }
 
                 if (streamingStateOld != streamingStateNow)
@@ -887,21 +887,21 @@ namespace GrblPlotter
         /***** last command was sent/received - end streaming *****/
         private void StreamingFinish()
         {
-            connection.CountPreventEvent = 0; connection.CountPreventOutput = 0;
+            CountPreventEvent = 0; CountPreventOutput = 0;
 
-            connection.Log(string.Format("\r[Streaming finish line:{0}]", streamingBuffer.GetConfirmedLineNr()));
+            Log(string.Format("\r[Streaming finish line:{0}]", streamingBuffer.GetConfirmedLineNr()));
             Logger.Info("▲▲▲▲▲ streamingFinish  IndexSent:{0}  IndexConfirmed:{1} ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲", sendBuffer.IndexSent, sendBuffer.IndexConfirmed);
             //    SendStreamEvent(streamingStateNow);     // streaming in streamingFinish()
             streamingStateNow = GrblStreaming.finish;
 
             OnRaiseStreamEvent(new StreamEventArgs(streamingBuffer.MaxLineNr, streamingBuffer.MaxLineNr, 100, 0, GrblStreaming.finish));
-            if (connection.LowLevelPerformance)
+            if (LowLevelPerformance)
             {
-                connection.PollInterval = Grbl.pollInterval;   // set back original value
-                connection.CountMissingStatusReport = (int)(10000 / connection.PollInterval);
+                PollInterval = Grbl.pollInterval;   // set back original value
+                CountMissingStatusReport = (int)(10000 / PollInterval);
             }
             ResetStreaming();       // sendBuffer.Clear(); streamingBuffer.Clear();
-            connection.StateChanged();
+            StateChanged();
             if (isStreamingCheck)
             { RequestSend("$C"); isStreamingCheck = false; }
 
@@ -915,7 +915,7 @@ namespace GrblPlotter
             if (toolInfo.ToolNr != cmdTNr)
             {
                 gcodeVariable["TOAX"] = gcodeVariable["TOAY"] = gcodeVariable["TOAZ"] = gcodeVariable["TOAA"] = 0;
-                if (connection.ShowStatusReport1 || connection.ShowStatusReport) connection.Log("\r[Tool change: " + cmdTNr.ToString() + " no Information found! (" + line + ")]");
+                if (ShowStatusReport1 || ShowStatusReport) Log("\r[Tool change: " + cmdTNr.ToString() + " no Information found! (" + line + ")]");
             }
             else
             {   // get new values
@@ -925,11 +925,11 @@ namespace GrblPlotter
                 gcodeVariable["TOAZ"] = tz = toolInfo.Position.Z + (double)SerialSettings.Current.toolTableOffsetZ;
                 gcodeVariable["TOAA"] = ta = toolInfo.Position.A + (double)SerialSettings.Current.toolTableOffsetA;
                 string coord = string.Format("X:{0:0.0} Y:{1:0.0} Z:{2:0.0} A:{3:0.0}", tx, ty, tz, ta);
-                if (connection.ShowStatusReport1 || connection.ShowStatusReport) connection.Log("\r[set tool coordinates " + cmdTNr.ToString() + " " + coord + "]");
+                if (ShowStatusReport1 || ShowStatusReport) Log("\r[set tool coordinates " + cmdTNr.ToString() + " " + coord + "]");
             }
         }*/
 
-        private void StreamingMonitor()
+        internal void StreamingMonitor()
         {
             if (posChangedMonitor)      // check change in X,Y and Z
             {
@@ -941,13 +941,13 @@ namespace GrblPlotter
                 if (countDownMonitor-- > 0)
                     return;
 
-                countDownMonitor = (uint)(10 * 1000 / connection.PollInterval); // update 10 sec.
+                countDownMonitor = (uint)(10 * 1000 / PollInterval); // update 10 sec.
 
                 if (isStreamingRequestPause || isStreamingPause)
                 {
                     if (isStreamingPause)
-                        countDownMonitor = (uint)(60000 / connection.PollInterval);     // update after one minute
-                    Logger.Info("⏱ StreamingMonitor isStreamingPause:{0} request:{1}  counter:{2}   interval:{3} ms", isStreamingPause, isStreamingRequestPause, countDownMonitor, connection.PollInterval);
+                        countDownMonitor = (uint)(60000 / PollInterval);     // update after one minute
+                    Logger.Info("⏱ StreamingMonitor isStreamingPause:{0} request:{1}  counter:{2}   interval:{3} ms", isStreamingPause, isStreamingRequestPause, countDownMonitor, PollInterval);
                     return;
                 }
 
@@ -958,10 +958,10 @@ namespace GrblPlotter
                 bool ready = ExternalCOMReady();
                 if (!ready)
                 {
-                    Logger.Warn("    StreamingMonitor  peer2 busy:{0} ready:{1}  (false && true)", connection.Peer2.Busy, connection.Peer2.IsReady());
-                    Logger.Warn("    StreamingMonitor  peer3 busy:{0} ready:{1}  (false && true)", connection.Peer3.Busy, connection.Peer3.IsReady());
+                    Logger.Warn("    StreamingMonitor  peer2 busy:{0} ready:{1}  (false && true)", Peer2.Busy, Peer2.IsReady());
+                    Logger.Warn("    StreamingMonitor  peer3 busy:{0} ready:{1}  (false && true)", Peer3.Busy, Peer3.IsReady());
                 }
-                Logger.Info("    StreamingMonitor  ExternalCOMReady:{0}  waitForOk:{1} connection.State:{2}  (true, false || alarm)", ExternalCOMReady(), waitForOk, connection.State);
+                Logger.Info("    StreamingMonitor  ExternalCOMReady:{0}  waitForOk:{1} State:{2}  (true, false || alarm)", ExternalCOMReady(), waitForOk, State);
                 Logger.Info("    StreamingMonitor  call PreProcessStreaming");
                 Logger.Info("    capacity:{0,6} {1}", sendBuffer.Capacity, ListInfoSend());
                 Logger.Info("    capacity:{0,6} {1}", streamingBuffer.Capacity, ListInfoStream());

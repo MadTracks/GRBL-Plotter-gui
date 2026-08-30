@@ -39,7 +39,7 @@ namespace GrblPlotter
 
         /***** ethernet preperations *****/
 
-        private NetworkStream Connection;
+        private NetworkStream ethernetStream;    // eskiden "Connection" - GrblConnection ile karisiyordu
         private TcpClient ClientEthernet;
         private bool Connected = false;
         //    private bool UseSocket = true;
@@ -100,11 +100,11 @@ namespace GrblPlotter
                                 Application.DoEvents();
                                 ClientEthernet = new TcpClient(TbEthernetIP.Text, port);        // Telnet
                                 Connected = true;
-                                Connection = ClientEthernet.GetStream();
+                                ethernetStream = ClientEthernet.GetStream();
                                 tryDoSerialConnection = false;
 
                                 SaveSettings();
-                                reader = new StreamReader(Connection, System.Text.Encoding.ASCII);
+                                reader = new StreamReader(ethernetStream, System.Text.Encoding.ASCII);
                                 AddToLog("Connect via Ethernet - Telnet " + TbEthernetIP.Text + ":" + TbEthernetPort.Text);
 
                                 ConnectionSucceed("Connect to Ethernet " + TbEthernetIP.Text + ":" + TbEthernetPort.Text);
@@ -180,31 +180,31 @@ namespace GrblPlotter
             }
             else
             {
-                if (Connection != null)
+                if (ethernetStream != null)
                 {
-                    Connection.Flush();
-                    Connection.Close();
-                    Connection.Dispose();
+                    ethernetStream.Flush();
+                    ethernetStream.Close();
+                    ethernetStream.Dispose();
                     reader.Close();
                     ClientEthernet.Close();
                     AddToLog("==== Disconnected from Ethernet ====");
                 }
                 connection.PollInterval = 1000;
                 //SaveSettings();
-                Connection = null;
+                ethernetStream = null;
                 CbEthernetUse.Enabled = true;
                 BtnOpenPortEthernet.Enabled = true;
                 BtnOpenPortEthernet.Text = Localization.GetString("serialOpen");
             }
             if (connection.PortNumber == 1) { Grbl.isConnected = SerialPortOpen = IsConnectedToGrbl(); }
-            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.unknown, connection.Machine, mParserState, ""));// lastCmd));
+            connection.OnRaisePosEvent(new PosEventArgs(connection.posWork, connection.posMachine, GrblState.unknown, connection.Machine, connection.mParserState, ""));// lastCmd));
             UpdateControls();
         }
 
         private void ConnectionSucceed(string msg)
         {
             BtnOpenPortSerial.Text = Localization.GetString("serialClose");  // "Close";
-            isDataProcessing = true;
+            connection.isDataProcessing = true;
             if (connection.PortNumber == 1)
             {
                 Grbl.isConnected = IsConnectedToGrbl();
@@ -222,7 +222,7 @@ namespace GrblPlotter
             serialPortError = false;
 
             connection.CountPreventOutput = 0; connection.CountPreventEvent = 0;
-            IsHeightProbing = false;
+            connection.IsHeightProbing = false;
             if (Grbl.grblSimulate)
             {
                 Grbl.grblSimulate = false;
@@ -230,7 +230,7 @@ namespace GrblPlotter
             }
             GrblReset(false);           // reset controller, don't savePos, wait for reset response
 
-            OnRaisePosEvent(new PosEventArgs(posWork, posMachine, GrblState.unknown, connection.Machine, mParserState, ""));// lastCmd));					
+            connection.OnRaisePosEvent(new PosEventArgs(connection.posWork, connection.posMachine, GrblState.unknown, connection.Machine, connection.mParserState, ""));// lastCmd));					
         }
     }
 }

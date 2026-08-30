@@ -135,30 +135,35 @@ küçültüyor.
 Kancalar `ControlSerialForm` yapıcısında bağlanır. Bağlanmamış varsayılanlar bugünkü
 test davranışını korur — port kapalıyken gönderme zaten başarısız dönüyordu.
 
-`ControlSerialFormInterface/Streaming/ToolChange.cs` (~2.800 satır) artık hiçbir Designer
-kontrolüne ve hiçbir WinForms API'sine dokunmuyor — bu ölçüldü, tahmin değil. Dolaylı UI
-de kalmadı: `UpdateControls` (~15 kontrol) ve `RenderMachineState` (9 etiket) kancaya
-alındı.
+**Ayrıştırma artık `GrblConnection`'ın içinde.** `ControlSerialFormInterface.cs`,
+`ControlSerialFormStreaming.cs` ve `ControlSerialFormToolChange.cs` (~2.800 satır) artık
+`ControlSerialForm` değil `GrblConnection` partial'ları. Dosya adları bu yüzden yanıltıcı;
+yeniden adlandırılmaları gerekiyor.
 
-Hâlâ formda duran beş metodu çağırıyor: `ExternalCOMReady`, `GetTimeStampString`,
-`LogError`, `SendResetEvent`, `ListAccessoryStateRunTime`. Hiçbiri UI'a dokunmuyor ve
-hiçbiri artık ayar da okumuyor; beşi de ayrıştırmayla birlikte taşınabilir durumda.
+Formda kalan: pencere, seri port ve ethernet taşıması, hata kurtarma, Designer kontrolleri.
+Form bağlantıyı `Connection` özelliğiyle dışarı açıyor — `MainForm` konum ve akış
+olaylarına oradan abone oluyor.
 
-**Dolanma iki yönlü.** Ayrıştırma dosyalarında tanımlı 23 alanı form kullanıyor
-(akış durumu, tamponlar, `mParserState`, `posMachine`, kronometreler). Bu yüzden
-alanları önce `GrblConnection`'a taşıyıp ayrıştırmayı `connection.X` yapmak yanlış
-sıra olurdu: kod oraya taşınınca aynı önekleri sökmek gerekirdi. Doğru sıra kodu
-taşımak ve derleyicinin eksikleri saymasına izin vermek.
+Yoklama zamanlayıcısı da bağlantıda: "her N ms bir `?` gönder" protokol davranışı ve
+`System.Timers.Timer`'ın UI bağımlılığı yok. Vuruş işleyicisi hâlâ formda, form
+`connection.Tick`'e abone oluyor.
 
-Ayrıştırmanın kullandığı form alanlarının hepsi `GrblConnection`a taşındı - geri
-sayımlar, loglama anahtarları, feed/spindle ezme, eksen sayısı, Marlin bayrakları,
-satır sonları ve yoklama zamanlayıcısı. Geriye `Logger` (NLog statiği) ve `connection`ın
-kendisi kaldı.
+Taşıma tek işlemde ve **derleyici güdümlü** yapıldı: sınıf başlıkları değişti, içerideki
+`connection.` önekleri söküldü, sonra derleyicinin verdiği 204 hatanın satır/sütun
+konumları kullanılarak formun referansları düzeltildi. Tahminle değil konumla — çünkü
+grep'ler bu iş için yeterince kesin değil (bir önceki envanter `IsConnectedToGrbl`'i
+kaçırmıştı).
 
-Zamanlayıcı `GrblConnection`da çünkü "her N ms bir `?` gönder" protokol davranışı;
-`System.Timers.Timer`'ın UI bağımlılığı yok. Vuruş işleyicisi hâlâ formda, o yüzden form
-`connection.Tick`'e abone oluyor ve `Dispose` bağlantıya devredildi. Ayrıştırma yalnızca
-`PollInterval` okuyor - geri sayımların kaç vuruş süreceğini ondan hesaplıyor.
+Formun gördüğü 52 üye `private`'tan `internal`'a çıktı. Bu, bir sınıfın içindeyken
+görünmeyen bağımlılıkların şimdi yazılı hale gelmesi demek.
+
+Ethernet akışının adı `Connection`'dı; `GrblConnection` ile karıştığı için
+`ethernetStream` oldu. Private'tı, dışarıya etkisi yok.
+
+`SerialHarness` artık yansıma kullanmıyor: `GrblConnection` internal ve testler
+`InternalsVisibleTo` ile görüyor. Bu ölçülmüş bir kazanç — eskiden bir yeniden
+adlandırma koşumu çalışma anında düşürürdü, artık derleyici yakalıyor. Tek kalan yansıma
+`Call()`: iletme metotları hâlâ private.
 
 **Dikkat: iki ayrı `axisCount` var.** Biri formundu (artık `connection.AxisCount`),
 diğeri statik `Grbl.axisCount`. Adları aynı olduğu için nitelikli erişim

@@ -224,7 +224,7 @@ namespace GrblPlotter
                 {
                     if (e.Realtime != 0)
                     { ProcessCommands(e.Command); }
-                    else if ((_serial_form != null) && (!_serial_form.RequestSend(e.Command, true)))     // check if COM is still open
+                    else if ((_serial_form != null) && (!_serial_form.Connection.RequestSend(e.Command, true)))     // check if COM is still open
                     { }
                 }
             }
@@ -265,7 +265,7 @@ namespace GrblPlotter
                     //      SetTextThreadSave(lbInfo, Localization.GetString("mainInfoCheckCode"), SystemColors.Control);
                     SetInfoLabel(Localization.GetString("mainInfoCheckCode"), SystemColors.Control);
                     fCTBCode.Bookmarks.Clear();
-                    _serial_form.StartStreaming(fCTBCode.Lines, 0, fCTBCode.LinesCount - 1, true);
+                    _serial_form.Connection.StartStreaming(fCTBCode.Lines, 0, fCTBCode.LinesCount - 1, true);
                     //         btnStreamStart.Enable = false;
                     OnPaint_setBackground();
                 }

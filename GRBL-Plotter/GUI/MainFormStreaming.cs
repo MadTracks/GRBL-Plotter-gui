@@ -259,7 +259,7 @@ namespace GrblPlotter
                     if (e.CodeProgress < 0)
                     { SetInfoLabel(_serial_form.lastError, Color.Fuchsia); }
                     else
-                    { SetInfoLabel("Vers. " + _serial_form.GrblVers, Color.Lime); }
+                    { SetInfoLabel("Vers. " + _serial_form.Connection.GrblVers, Color.Lime); }
 
                     timerUpdateControls = true; timerUpdateControlSource = "grblStreaming.reset";//updateControls();
                     _coordSystem_form?.ShowValues();
@@ -486,8 +486,8 @@ namespace GrblPlotter
                     Logger.Info("StreamSection start:{0} stop:{1}  state:{2} posX:{0:0.000} posY:{0:0.000} posZ:{0:0.000}", f.LineStart, f.LineEnd, parserState, tmpPos.X, tmpPos.Y, tmpPos.Z);
                     FctbSetBookmark();
                     VisuGCode.SetPosMarkerLine(fCTBCodeClickedLineNow, false);
-                    _serial_form.parserStateGC = parserState;   //   <Parser State="G1 G54 G17 G21 G90 G94 M3 M9 T0 F1000 S10000" />
-                    _serial_form.posPause = tmpPos;
+                    _serial_form.Connection.parserStateGC = parserState;   //   <Parser State="G1 G54 G17 G21 G90 G94 M3 M9 T0 F1000 S10000" />
+                    _serial_form.Connection.posPause = tmpPos;
                     StartStreaming(f.LineStart, f.LineEnd);
                 }
             }
@@ -623,7 +623,7 @@ namespace GrblPlotter
                         fCTBCode.TextChanged += FctbCode_TextChanged;       // enable textChanged events
                     }
 
-                    _serial_form.StartStreaming(fCTBCode.Lines, startLine, endLine, false);  // no check
+                    _serial_form.Connection.StartStreaming(fCTBCode.Lines, startLine, endLine, false);  // no check
 
                     if (removeFiducials)    // restore original code with fiducials
                     {
@@ -645,7 +645,7 @@ namespace GrblPlotter
                         Logger.Info("⏸⏸  Pause streaming - pause stream");
                         EventCollector.SetStreaming("Spap");
                         ucStreaming.SetStatusStreamStart(true, false, false);
-                        _serial_form.PauseStreaming();
+                        _serial_form.Connection.PauseStreaming();
                         StatusStripSet(2, Localization.GetString("statusStripeStreamingStatusSaved"), Color.LightGreen);
                         StatusStripSet(1, string.Format("{0} {1}", DateTime.Now.ToString("HH:mm:ss"), Localization.GetString("statusStripeStreamingPause")), Color.Yellow);     // Streaming PAUSE
                         StatusStripColor(0, Color.White);
@@ -659,7 +659,7 @@ namespace GrblPlotter
                         StatusStripSet(1, Localization.GetString("statusStripeStreamingContinue"), Color.Lime);         // Continue streaming
                         StatusStripColor(0, Color.White);
                         delayedStatusStripClear1 = 8;
-                        _serial_form.PauseStreaming();
+                        _serial_form.Connection.PauseStreaming();
                     }
                 }
             }
@@ -673,7 +673,7 @@ namespace GrblPlotter
 
             showPicBoxBgImage = false;                 // don't show background image anymore
 
-            _serial_form.StopStreaming(showMessage);
+            _serial_form.Connection.StopStreaming(showMessage);
 
             if (isStreaming || isStreamingCheck)
             {
