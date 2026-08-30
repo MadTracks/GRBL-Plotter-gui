@@ -78,6 +78,11 @@ namespace GrblPlotter.Tests
             Assert.Equal(150L, Properties.Settings.Default.grblRunTimeSpindle);
             Assert.Equal(200L, Properties.Settings.Default.grblRunTimeFlood);
             Assert.Equal(300L, Properties.Settings.Default.grblRunTimeMist);
+
+            // Okuma yolu ayni ad eslemesini kullaniyor - yaziyla tutarli olmali.
+            Assert.Equal(150L, SerialSettings.Current.GetRunTime(AccessoryTimer.Spindle));
+            Assert.Equal(200L, SerialSettings.Current.GetRunTime(AccessoryTimer.Flood));
+            Assert.Equal(300L, SerialSettings.Current.GetRunTime(AccessoryTimer.Mist));
         }
 
         /// <summary>Testin kendi ayar kaynagi - Properties.Settings'e dokunmadan.</summary>

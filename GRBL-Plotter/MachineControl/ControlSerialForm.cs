@@ -144,6 +144,7 @@ namespace GrblPlotter
             connection.SettingsReadStarted = () =>
             { btnCheckGRBLResult.Enabled = false; btnCheckGRBLResult.BackColor = SystemColors.Control; };
             // Tasima: ayristirma 'gonder' diyor, nasil gonderildigi buranin isi.
+            connection.IsOpen = IsConnectedToGrbl;
             connection.SendText = SerialPortDataSend;
             connection.SendBytes = SerialPortDataSend;
             // Akis sirasinda pencerenin yanit vermeye devam etmesi icin (bkz. YieldToHost).
@@ -1505,9 +1506,9 @@ namespace GrblPlotter
             AddToRunTimer(stopwatchSpindle, AccessoryTimer.Spindle);	// update timer if needed
             AddToRunTimer(stopwatchFlood, AccessoryTimer.Flood);
             AddToRunTimer(stopwatchMist, AccessoryTimer.Mist);
-            long tSpindle = Properties.Settings.Default.grblRunTimeSpindle;
-            long tFlood = Properties.Settings.Default.grblRunTimeFlood;
-            long tMist = Properties.Settings.Default.grblRunTimeMist;
+            long tSpindle = SerialSettings.Current.GetRunTime(AccessoryTimer.Spindle);
+            long tFlood = SerialSettings.Current.GetRunTime(AccessoryTimer.Flood);
+            long tMist = SerialSettings.Current.GetRunTime(AccessoryTimer.Mist);
 
             if (showAll || ((tSpindle + tFlood + tMist) > 1))
             {

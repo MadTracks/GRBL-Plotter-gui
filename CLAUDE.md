@@ -122,6 +122,7 @@ küçültüyor.
 | Kanca | Ne yapar |
 |---|---|
 | `Log` | Kullanıcıya gösterilen satır |
+| `IsOpen` | Bağlantı açık mı — seri mi ethernet mi, formun bilgisi |
 | `SendText` / `SendBytes` | Gönderir. Seri/ethernet seçimi, IO hatasında bağlantı kesme ve pencere kurtarma formda kalır |
 | `YieldToHost` | Akış sırasında arayüze denetim bırakır — uygulamada `Application.DoEvents()` |
 | `RequestAttention` | Pencereyi öne getirir |
@@ -140,9 +141,14 @@ de kalmadı: `UpdateControls` (~15 kontrol) ve `RenderMachineState` (9 etiket) k
 alındı.
 
 Hâlâ formda duran beş metodu çağırıyor: `ExternalCOMReady`, `GetTimeStampString`,
-`LogError`, `SendResetEvent`, `ListAccessoryStateRunTime`. Hiçbiri UI'a dokunmuyor;
-sonuncusu hâlâ `Properties.Settings`'i doğrudan okuyor ama formda olduğu için
-taşındığında çözülecek.
+`LogError`, `SendResetEvent`, `ListAccessoryStateRunTime`. Hiçbiri UI'a dokunmuyor ve
+hiçbiri artık ayar da okumuyor; beşi de ayrıştırmayla birlikte taşınabilir durumda.
+
+**Dolanma iki yönlü.** Ayrıştırma dosyalarında tanımlı 23 alanı form kullanıyor
+(akış durumu, tamponlar, `mParserState`, `posMachine`, kronometreler). Bu yüzden
+alanları önce `GrblConnection`'a taşıyıp ayrıştırmayı `connection.X` yapmak yanlış
+sıra olurdu: kod oraya taşınınca aynı önekleri sökmek gerekirdi. Doğru sıra kodu
+taşımak ve derleyicinin eksikleri saymasına izin vermek.
 
 Ayrıştırmanın kullandığı form alanlarının hepsi `GrblConnection`a taşındı - geri
 sayımlar, loglama anahtarları, feed/spindle ezme, eksen sayısı, Marlin bayrakları,

@@ -61,6 +61,11 @@ namespace GrblPlotter
             Properties.Settings.Default[name] = total + milliseconds;
         }
 
+        public override long GetRunTime(AccessoryTimer timer)
+        {
+            return (long)Properties.Settings.Default[Name(timer)];
+        }
+
         private static string Name(AccessoryTimer timer)
         {
             switch (timer)

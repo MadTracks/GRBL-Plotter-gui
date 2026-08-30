@@ -985,18 +985,18 @@ namespace GrblPlotter
                         if (tmp == "$X")
                         {
                             connection.SendText(tmp + connection.LineEndTxGrbl);
-                            return IsConnectedToGrbl();
+                            return connection.IsOpen();
                         }
                         lock (sendDataLock)
                         { sendBuffer.Add(tmp, lineNr); }
 
                         ProcessSend();          // RequestSend
-                        if (IsConnectedToGrbl())
+                        if (connection.IsOpen())
                             FeedBackSettings(tmp);
                     }
                 }
             }
-            return IsConnectedToGrbl();
+            return connection.IsOpen();
         }
 
         /*******************************************************
@@ -1112,7 +1112,7 @@ namespace GrblPlotter
             // Logger.Trace("processSend grblBufferFree:{0}  waitForIdle:{1}", grblBufferFree, waitForIdle);
             // OkToSend = grblBufferFree >= buffer[sent].Length + 1
 
-            bool isConnected = IsConnectedToGrbl(); // reduce polling serial com
+            bool isConnected = connection.IsOpen(); // reduce polling serial com
             while (sendBuffer.OkToSend(grblBufferFree) && (!waitForIdle))		//((sent < buffer.Count) && (bufferSize >= (buffer[sent].Length + 1)));}
             {
                 var line = sendBuffer.GetSentLine();

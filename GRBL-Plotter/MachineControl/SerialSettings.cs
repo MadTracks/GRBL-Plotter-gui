@@ -63,6 +63,9 @@ namespace GrblPlotter
         /// </summary>
         public virtual void AddRunTime(AccessoryTimer timer, long milliseconds) { }
 
+        /// <summary>Aksesuar calisma suresini okur.</summary>
+        public virtual long GetRunTime(AccessoryTimer timer) => 0;
+
         /// <summary>
         /// Son is sifir noktasini kalici olarak saklar. Yuvarlamayi saklayan yapiyor -
         /// degerin nasil tutuldugu onun isi. Eskiden ayristirma dogrudan

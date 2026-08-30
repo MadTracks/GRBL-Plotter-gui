@@ -225,6 +225,12 @@ namespace GrblPlotter
         /// <summary>Metin gonderir. Basarisizsa false - cagiran akisi durduruyor.</summary>
         public Func<string, bool> SendText { get; set; } = _ => false;
 
+        /// <summary>
+        /// Baglanti acik mi. Tasima formda kaldigi icin (seri port mu ethernet mi,
+        /// hangisi acik) bu da kanca - SendText / SendBytes ile ayni gerekce.
+        /// </summary>
+        public Func<bool> IsOpen { get; set; } = () => false;
+
         /// <summary>Ham bayt gonderir; gercek zamanli komutlar icin (?, ~, !, 0x18).</summary>
         public Action<byte[], int, int> SendBytes { get; set; } = (buffer, offset, count) => { };
 
