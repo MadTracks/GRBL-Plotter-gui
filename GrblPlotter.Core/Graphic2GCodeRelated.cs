@@ -1655,7 +1655,7 @@ namespace GrblPlotter
             Tracker.gcodeLines += lineCount;
             Tracker.gcodeExecutionSeconds += 60 * Tracker.gcodeDistancePD / GcodeXYFeed;
             Tracker.gcodeExecutionSeconds += 60 * Tracker.gcodeDistancePU / 5000;
-            string header = string.Format("( {0} by GRBL-Plotter {1} )\r\n", cmt, ImportHost.Version());
+            string header = string.Format("( {0} by GRBL-Plotter {1} )\r\n", cmt, AppHost.Version());
             string header_end = headerData.ToString();
             header_end += string.Format("({0} >)\r\n", XmlMarker.HeaderEnd);
             header_end += headerMessage.ToString();

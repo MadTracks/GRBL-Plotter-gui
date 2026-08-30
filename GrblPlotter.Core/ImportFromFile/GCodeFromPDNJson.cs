@@ -75,9 +75,9 @@ namespace GrblPlotter
         // Statik baslatici oldugu icin burada BAYAT anlik goruntuden okur - guvenmeyin.
         private static double resoPxMm = (double)ImportSettings.Current.importPDNDpi;
 
-        // Tembel: statik alan olsaydi tip yuklenirken - ImportHost kurulmadan once -
+        // Tembel: statik alan olsaydi tip yuklenirken - AppHost kurulmadan once -
         // hesaplanir ve bos yola yazardi.
-        private static string temOutput => ImportHost.DataFolder() + "\\_imageProcessing";
+        private static string temOutput => AppHost.DataFolder() + "\\_imageProcessing";
         private static bool logSaveImages = true;
 
         // Trace, Debug, Info, Warn, Error, Fatal
@@ -581,7 +581,7 @@ namespace GrblPlotter
             catch (Exception err)
             {
                 Logger.Error(err, "DoMyTrace ");
-                ImportNotifier.Show(ImportHost.Localize("importMessagePDNJErrorMyTrace"), ImportHost.Localize("codeMessage_error"));
+                ImportNotifier.Show(AppHost.Localize("importMessagePDNJErrorMyTrace"), AppHost.Localize("codeMessage_error"));
             }
             int scl = GeometricVectorize.pixelScale;
             string penColor;
@@ -688,7 +688,7 @@ namespace GrblPlotter
             {
                 string errString = string.Format("#### CountImageColors: size:{0} x {1}  bits:{2}  psize:{3}  index:{4}", bmp.Width, bmp.Height, System.Drawing.Image.GetPixelFormatSize(bmp.PixelFormat), psize, index);
                 Logger.Error(err, "{0}  ", errString);
-                ImportHost.ReportException(errString + "  " + err.Message);
+                AppHost.ReportException(errString + "  " + err.Message);
             }
             finally
             {
@@ -750,7 +750,7 @@ namespace GrblPlotter
             {
                 string errString = string.Format("SetTo8bpp: size:{0} x {1}  bits:{2}", input.Width, input.Height, System.Drawing.Image.GetPixelFormatSize(input.PixelFormat));
                 Logger.Error(err, " {0}  ", errString);
-                ImportHost.ReportException(errString + "  " + err.Message);
+                AppHost.ReportException(errString + "  " + err.Message);
             }
             finally
             {

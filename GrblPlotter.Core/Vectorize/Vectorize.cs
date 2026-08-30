@@ -254,7 +254,7 @@ namespace GrblPlotter
             {
                 string errString = string.Format("BitmapToByteMapAlpha: size:{0} x {1}  bits:{2}", bmp.Width, bmp.Height, Image.GetPixelFormatSize(bmp.PixelFormat));
                 Logger.Error(err, " {0}  ", errString);
-                ImportHost.ReportException(errString + "  " + err.Message);
+                AppHost.ReportException(errString + "  " + err.Message);
                 //    bmp?.UnlockBits(dataAdjusted);
             }
             return Result;
@@ -320,7 +320,7 @@ namespace GrblPlotter
             {
                 string errString = string.Format("BitmapToByteMapColor: size:{0} x {1}  bits:{2}", bmp.Width, bmp.Height, Image.GetPixelFormatSize(bmp.PixelFormat));
                 Logger.Error(err, " {0}  ", errString);
-                ImportHost.ReportException(errString + "  " + err.Message);
+                AppHost.ReportException(errString + "  " + err.Message);
                 //    bmp?.UnlockBits(dataAdjusted);
             }
             Logger.Trace("BitmapToByteMapColor width:{0}  height:{1}  colors:{2}  toolNr:{3}", bmp.Width, bmp.Height, differentColor.Count, differentToolNr.Count);
@@ -558,8 +558,8 @@ namespace GrblPlotter
 
             if (logBmp)
             {
-                Logger.Trace("◯◯◯ Save Bitmap to {0}\\bitmap1.png", ImportHost.LogFolder());
-                myBitmap.Save(ImportHost.LogFolder() + "\\bitmap1.png");
+                Logger.Trace("◯◯◯ Save Bitmap to {0}\\bitmap1.png", AppHost.LogFolder());
+                myBitmap.Save(AppHost.LogFolder() + "\\bitmap1.png");
             }
         }
 

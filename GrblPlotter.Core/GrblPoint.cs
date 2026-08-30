@@ -87,7 +87,7 @@ namespace GrblPlotter.Helper
         {
             if (!full)
             {
-                if (ImportHost.MachineHasAxisA())
+                if (AppHost.MachineHasAxisA())
                     if (singleLines)
                         return string.Format("X={0,9:0.000}\rY={1,9:0.000}\rZ={2,9:0.000}\r{3,9:0.000}", X, Y, Z,  A);
                     else

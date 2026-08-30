@@ -240,7 +240,7 @@ namespace GrblPlotter
                     byte[] byteArray = Encoding.UTF8.GetBytes(content);
                     MemoryStream stream = new MemoryStream(byteArray);
                     svgCode = XElement.Load(stream, LoadOptions.PreserveWhitespace);
-                    ImportHost.PublishSvgToClipboard(byteArray);
+                    AppHost.PublishSvgToClipboard(byteArray);
                     stream.Dispose();
                     if (GetMetaData)
                     {
@@ -310,7 +310,7 @@ namespace GrblPlotter
             if (ImportSettings.Current.importSVGAddOnEnable)
             {
                 string fileRaw = ImportSettings.Current.importSVGAddOnFile;
-                string file = ImportHost.ResolvePath(fileRaw);
+                string file = AppHost.ResolvePath(fileRaw);
                 if (File.Exists(file))
                 {
                     Logger.Info("▼▲▼▲ ConvertSVG add from file {0}", file);

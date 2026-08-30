@@ -104,7 +104,7 @@ Motor uygulamadan ne alıyorsa kanca üzerinden alıyor. Yenisini eklersen aynı
 |---|---|---|
 | `ImportSettings.Provider` | `ImportSettingsProvider.Install()` | 307 ayarın anlık görüntüsü |
 | `ImportNotifier.Sink` | `Program.cs` | Kullanıcı bildirimi (MessageBox) |
-| `ImportHost.*` | `Program.cs` + `TestEnv` | Sürüm, yerelleştirme, telemetri, dosya yolları, makine konumu/ekseni, pano, ayar kalıcılığı, çizici günlüğü, yol ters çevirme |
+| `AppHost.*` | `Program.cs` + `TestEnv` | Sürüm, yerelleştirme, telemetri, dosya yolları, makine konumu/ekseni, pano, ayar kalıcılığı, çizici günlüğü, yol ters çevirme |
 | `DeviceProfile.SelectionChangedByName` | `Program.cs` | Cihaz sekmesi senkronu (GUI olayı) |
 | `DeviceProfile.BeforeApplyDeviceOptions` | `Program.cs` + `TestEnv` | Çok dosyalı yükleme durumunu sıfırlar |
 | `GcodeDefaultsApplied` | — | Motor yazar, GUI raporu okur |

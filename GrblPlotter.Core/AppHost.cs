@@ -1,5 +1,9 @@
 ﻿/*  Motorun barindiran uygulamadan ihtiyac duydugu servisler.
  *
+ *  Adi eskiden ImportHost'tu. Icerigi - surum, yerellestirme, telemetri, klasorler -
+ *  hicbir zaman import'a ozgu degildi; seri katman da kullanmaya baslayinca ad yalan
+ *  soylemeye basladi.
+ *
  *  ImportSettings (ayarlar) ve ImportNotifier (bildirim) ile ayni kalibi izler:
  *  Core sadece bir kanca tanimlar, uygulama acilista doldurur. Aradaki fark,
  *  bunlarin tek tek ayri sinif olmayi hak etmeyecek kadar kucuk olmasi - hepsi
@@ -19,7 +23,7 @@ using System;
 
 namespace GrblPlotter
 {
-    public static class ImportHost
+    public static class AppHost
     {
         /// <summary>G-code basligina yazilan uygulama surumu.</summary>
         public static Func<string> Version { get; set; } = () => "";

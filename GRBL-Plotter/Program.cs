@@ -51,24 +51,24 @@ namespace GrblPlotter
                     LoadProperties.Off();
             };
 
-            // Motorun uygulamadan aldigi servisler (bkz. ImportHost).
-            ImportHost.Version         = MyApplication.GetVersion;
-            ImportHost.Localize        = Localization.GetString;
-            ImportHost.ReportException = EventCollector.StoreException;
-            ImportHost.DataFolder      = () => Datapath.Data;
-            ImportHost.LogFolder       = () => Datapath.LogFiles;
-            ImportHost.ResolvePath     = Datapath.MakeAbsolutePath;
-            ImportHost.ToolsFolder        = () => Datapath.Tools;
-            ImportHost.FontsFolder        = () => Datapath.Fonts;
-            ImportHost.CanReversePaths = () => !VisuGCode.ContainsG2G3Command() && !VisuGCode.ContainsG91Command() && !VisuGCode.ContainsTangential();
-            ImportHost.ColorPaletteFolder = () => Datapath.ColorPalette;
-            ImportHost.PersistSettings     = () => { ImportSettingsProvider.WriteBack(); Properties.Settings.Default.Save(); };
-            ImportHost.MachinePositionXY = () => new System.Windows.Point(Grbl.posWork.X, Grbl.posWork.Y);
-            ImportHost.MachineHasAxisA   = () => Grbl.axisA;
-            ImportHost.ConfigureVisualizerLogging = (en, det, coord) =>
+            // Motorun uygulamadan aldigi servisler (bkz. AppHost).
+            AppHost.Version         = MyApplication.GetVersion;
+            AppHost.Localize        = Localization.GetString;
+            AppHost.ReportException = EventCollector.StoreException;
+            AppHost.DataFolder      = () => Datapath.Data;
+            AppHost.LogFolder       = () => Datapath.LogFiles;
+            AppHost.ResolvePath     = Datapath.MakeAbsolutePath;
+            AppHost.ToolsFolder        = () => Datapath.Tools;
+            AppHost.FontsFolder        = () => Datapath.Fonts;
+            AppHost.CanReversePaths = () => !VisuGCode.ContainsG2G3Command() && !VisuGCode.ContainsG91Command() && !VisuGCode.ContainsTangential();
+            AppHost.ColorPaletteFolder = () => Datapath.ColorPalette;
+            AppHost.PersistSettings     = () => { ImportSettingsProvider.WriteBack(); Properties.Settings.Default.Save(); };
+            AppHost.MachinePositionXY = () => new System.Windows.Point(Grbl.posWork.X, Grbl.posWork.Y);
+            AppHost.MachineHasAxisA   = () => Grbl.axisA;
+            AppHost.ConfigureVisualizerLogging = (en, det, coord) =>
             { VisuGCode.logEnable = en; VisuGCode.logDetailed = det; VisuGCode.logCoordinates = coord; };
-            ImportHost.ReportDimension = dim => VisuGCode.xyzSize.AddDimensionXY(dim);
-            ImportHost.PublishSvgToClipboard = bytes =>
+            AppHost.ReportDimension = dim => VisuGCode.xyzSize.AddDimensionXY(dim);
+            AppHost.PublishSvgToClipboard = bytes =>
             {
                 using (var ms = new System.IO.MemoryStream(bytes))
                 { System.Windows.Clipboard.SetData("image/svg+xml", ms); }

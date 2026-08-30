@@ -463,7 +463,7 @@ namespace GrblPlotter
         public static int ReadXML(string FileName = "")
         {
             bool isCurrent = false;
-            if (FileName == "") { FileName = ImportHost.ToolsFolder() + "\\" + DefaultFileNameXML; isCurrent = true; }
+            if (FileName == "") { FileName = AppHost.ToolsFolder() + "\\" + DefaultFileNameXML; isCurrent = true; }
             toolListArray.Clear();
             Logger.Info("ToolList ReadXML {0}", FileName);
             int toolCnt = 0;
@@ -585,7 +585,7 @@ namespace GrblPlotter
         }
         public static void WriteXML(string FileName = "")
         {
-            if (FileName == "") { FileName = ImportHost.ToolsFolder() + "\\" + DefaultFileNameXML; }
+            if (FileName == "") { FileName = AppHost.ToolsFolder() + "\\" + DefaultFileNameXML; }
             if (File.Exists(FileName))
                 File.Delete(FileName);
             XyzPoint positionOffset = new XyzPoint((double)ImportSettings.Current.toolTableOffsetX, (double)ImportSettings.Current.toolTableOffsetY, (double)ImportSettings.Current.toolTableOffsetZ, (double)ImportSettings.Current.toolTableOffsetA);

@@ -76,17 +76,17 @@ namespace GrblPlotter.Tests
 
             // Motorun uygulamadan aldığı servisler. Uygulamadakiyle aynı kaynaklara
             // bağlanıyor ki golden'lar gerçek davranışı dondurmuş olsun.
-            ImportHost.Version = MyApplication.GetVersion;
-            ImportHost.Localize = Localization.GetString;
-            ImportHost.ReportException = EventCollector.StoreException;
-            ImportHost.DataFolder = () => Datapath.Data;
-            ImportHost.LogFolder = () => Datapath.LogFiles;
-            ImportHost.ResolvePath = Datapath.MakeAbsolutePath;
-            ImportHost.ToolsFolder = () => Datapath.Tools;
-            ImportHost.FontsFolder = () => Datapath.Fonts;
-            ImportHost.CanReversePaths = () => !VisuGCode.ContainsG2G3Command() && !VisuGCode.ContainsG91Command() && !VisuGCode.ContainsTangential();
-            ImportHost.ColorPaletteFolder = () => Datapath.ColorPalette;
-            ImportHost.PersistSettings = () => ImportSettingsProvider.WriteBack();
+            AppHost.Version = MyApplication.GetVersion;
+            AppHost.Localize = Localization.GetString;
+            AppHost.ReportException = EventCollector.StoreException;
+            AppHost.DataFolder = () => Datapath.Data;
+            AppHost.LogFolder = () => Datapath.LogFiles;
+            AppHost.ResolvePath = Datapath.MakeAbsolutePath;
+            AppHost.ToolsFolder = () => Datapath.Tools;
+            AppHost.FontsFolder = () => Datapath.Fonts;
+            AppHost.CanReversePaths = () => !VisuGCode.ContainsG2G3Command() && !VisuGCode.ContainsG91Command() && !VisuGCode.ContainsTangential();
+            AppHost.ColorPaletteFolder = () => Datapath.ColorPalette;
+            AppHost.PersistSettings = () => ImportSettingsProvider.WriteBack();
 
             CultureInfo ci = CultureInfo.GetCultureInfo(culture);
             Thread.CurrentThread.CurrentCulture = ci;

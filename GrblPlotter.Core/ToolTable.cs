@@ -316,7 +316,7 @@ namespace GrblPlotter
 
             toolTableArray.Add(new ToolProp(-2, Color.White, "No White"));  // add exception color
 
-            string file = ImportHost.ToolsFolder() + "\\" + DefaultFileName;
+            string file = AppHost.ToolsFolder() + "\\" + DefaultFileName;
             Logger.Info("🛠🛠 Init tool table{0}: {1}", cmt, DefaultFileName);
             return ReadCSV(file);
         }
@@ -371,7 +371,7 @@ namespace GrblPlotter
                 catch (Exception err)
                 {
                     Logger.Error(err, "ToolTable Init read file ");
-                    ImportHost.ReportException("ToolTable Init read file " + err.Message);
+                    AppHost.ReportException("ToolTable Init read file " + err.Message);
                 }
             }
             if (!anyToolFound)

@@ -268,7 +268,7 @@ namespace GrblPlotter
             XyPoint first = new XyPoint();
             double distanceReverse;
             BlockData tmp;
-            bool allowReverse = ImportHost.CanReversePaths();
+            bool allowReverse = AppHost.CanReversePaths();
 
             while (listFigures.Count > 0)
             {

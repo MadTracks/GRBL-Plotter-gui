@@ -106,7 +106,7 @@
     <Compile Include="ImportFromFile\GCodeFromPDNJson.cs" />
     <Compile Include="ImportFromFile\GCodeFromSvg.cs" />
     <Compile Include="ImportFromFile\GCodeFromSvgText.cs" />
-    <Compile Include="ImportHost.cs" />
+    <Compile Include="AppHost.cs" />
     <Compile Include="ImportMath.cs" />
     <Compile Include="ImportNotifier.cs" />
     <Compile Include="ImportPlacement.cs" />

@@ -114,12 +114,12 @@ namespace GrblPlotter
 
         public static string[] FontFileName()
         {
-            if (Directory.Exists(ImportHost.FontsFolder()))
+            if (Directory.Exists(AppHost.FontsFolder()))
             {
-                List<string> tmp = new List<string>(Directory.GetFiles(ImportHost.FontsFolder(), "*.*", SearchOption.AllDirectories));
+                List<string> tmp = new List<string>(Directory.GetFiles(AppHost.FontsFolder(), "*.*", SearchOption.AllDirectories));
                 for (int k = tmp.Count - 1; k >= 0; k--)
                 {
-                    tmp[k] = tmp[k].Substring(ImportHost.FontsFolder().Length + 1);
+                    tmp[k] = tmp[k].Substring(AppHost.FontsFolder().Length + 1);
                     if (!(tmp[k].EndsWith("lff") || tmp[k].EndsWith("svg")))
                     { tmp.RemoveAt(k); }
                 }
@@ -153,7 +153,7 @@ namespace GrblPlotter
             string fileName = "";
             if (GCFontName.IndexOf(@"\fonts\") < 0)                 // file path included?
             {
-                fileName = ImportHost.FontsFolder() + "\\" + GCFontName;          // don't add + "\\lff\\" +
+                fileName = AppHost.FontsFolder() + "\\" + GCFontName;          // don't add + "\\lff\\" +
             }
             if (!string.IsNullOrEmpty(GCFontName))
             {

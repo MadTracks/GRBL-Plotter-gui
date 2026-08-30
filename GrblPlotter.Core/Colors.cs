@@ -238,7 +238,7 @@ namespace GrblPlotter.Helper
         internal static bool LoadColorPalette(string file = "")
         {
             if (file == "")
-                file = ImportHost.ColorPaletteFolder() + "\\" + ImportSettings.Current.colorPaletteLastLoaded;// ToolTable.DefaultFileName;
+                file = AppHost.ColorPaletteFolder() + "\\" + ImportSettings.Current.colorPaletteLastLoaded;// ToolTable.DefaultFileName;
 
             bool loadOk = false;
             string[] readText = { "000000,Black", "FF0000,Red", "00FF00,Green", "0000FF,Blue" };
@@ -254,7 +254,7 @@ namespace GrblPlotter.Helper
                 {
                     // read already opened file???
                     // https://stackoverflow.com/questions/9759697/reading-a-file-used-by-another-process
-                    ImportHost.ReportException("LoadToolList IOException: " + file + " " + err.Message + " - ");
+                    AppHost.ReportException("LoadToolList IOException: " + file + " " + err.Message + " - ");
                     Logger.Error(err, "LoadColorPalette IOException:{0}", file);
                     ImportNotifier.Show("Could not read " + file + "\r\n" + err.Message, "Error");
                 }

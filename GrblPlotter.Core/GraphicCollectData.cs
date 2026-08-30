@@ -235,7 +235,7 @@ namespace GrblPlotter
             logModification = logEnable && ((logFlags & (uint)LogEnables.PathModification) > 0);
 
             bool visuLog = ImportSettings.Current.guiExtendedLoggingEnabled && ((logFlags & (uint)LogEnables.Level4) > 0);
-            ImportHost.ConfigureVisualizerLogging(visuLog,
+            AppHost.ConfigureVisualizerLogging(visuLog,
                 visuLog && ((logFlags & (uint)LogEnables.Detailed) > 0),
                 visuLog && ((logFlags & (uint)LogEnables.Coordinates) > 0));
 
@@ -1110,7 +1110,7 @@ namespace GrblPlotter
             lock (lockObject)
             { CreateGraphicsPath(completeGraphic, ImportVisuals.PathBackground); }
 
-            ImportHost.ReportDimension(Graphic.actualDimension);
+            AppHost.ReportDimension(Graphic.actualDimension);
             //    VisuGCode.CalcDrawingArea();                                // calc ruler dimension
             backgroundWorker?.ReportProgress(0, new MyUserState { Value = (actOpt * 100 / maxOpt), Content = "show" });
 
@@ -1262,7 +1262,7 @@ namespace GrblPlotter
             }
 
 
-            ImportHost.ReportDimension(Graphic.actualDimension);
+            AppHost.ReportDimension(Graphic.actualDimension);
             SetHeaderInfo(string.Format(" Dimension XY: {0:0.0} {1:0.0} ", Graphic.actualDimension.dimx, Graphic.actualDimension.dimy));
 
 			
@@ -1333,7 +1333,7 @@ namespace GrblPlotter
             else if (sort == 3) { start = new Point(actualDimension.minx, actualDimension.miny); }
             else if (sort == 4) { start = new Point((actualDimension.minx + actualDimension.maxx) / 2, (actualDimension.miny + actualDimension.maxy) / 2); }
             else if (sort == 5) { start = new Point(0, 0); }
-            else if (sort == 6) { start = ImportHost.MachinePositionXY(); }
+            else if (sort == 6) { start = AppHost.MachinePositionXY(); }
             else { start = new Point(actualDimension.minx, actualDimension.maxy); }
             return start;
         }
