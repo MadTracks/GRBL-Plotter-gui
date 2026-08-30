@@ -135,6 +135,46 @@ namespace GrblPlotter
         /// <summary>Denetleyicinin geri yankiladigi verinin dokuldugu dosya.</summary>
         public string LogFileEcho => "logGrblEcho.nc";
 
+        /* Denetleyiciye gonderilen satir sonu. Sabit degerler; ozellik olmalarinin
+         * sebebi hem formun hem ayristirmanin ayni yoldan erismesi. */
+
+        /// <summary>GRBL'e gonderilen satir sonu.</summary>
+        public string LineEndTxGrbl => "\r";
+
+        /// <summary>Marlin'e gonderilen satir sonu.</summary>
+        public string LineEndTxMarlin => "\n";
+
+        /// <summary>Denetleyicinin bildirdigi eksen sayisi.</summary>
+        public int AxisCount { get; set; }
+
+        /// <summary>
+        /// Yoklama araligi dusuruldu mu. grblPollIntervalReduce ayarindan hesaplaniyor;
+        /// loglama anahtarlari gibi onbellekleniyor, cunku akis dongusunde okunuyor.
+        /// </summary>
+        public bool LowLevelPerformance { get; set; }
+
+        /* Marlin konum sorgusu. M114 gonderilip cevabi bekleniyor. */
+
+        /// <summary>M114 gonderildi, cevabi bekleniyor.</summary>
+        public bool MarlinPositionRequested { get; set; }
+
+        /// <summary>Konum tazelemesi gerekiyor - bir sonraki firsatta M114 gonderilecek.</summary>
+        public bool MarlinPositionDue { get; set; }
+
+        /* Akis sirasinda F ve S degerlerinin ezilmesi.
+         *
+         * Kullanici ilerleme hizini ya da mil devrini akis surerken degistirdiginde,
+         * giden satirdaki F.../S... degeri Cmd ile degistiriliyor ve orijinali
+         * CmdOld'da tutuluyor ki ezme kapatildiginda geri konabilsin. */
+
+        public bool ReplaceFeedRate { get; set; }
+        public string ReplaceFeedRateCmd { get; set; } = "";
+        public string ReplaceFeedRateCmdOld { get; set; } = "";
+
+        public bool ReplaceSpindleSpeed { get; set; }
+        public string ReplaceSpindleSpeedCmd { get; set; } = "";
+        public string ReplaceSpindleSpeedCmdOld { get; set; } = "";
+
         /* Görüntüleme tercihleri: ayrıştırma ne kadar ayrıntı loglayacağına bunlara
          * bakarak karar veriyor. Eskiden doğrudan onay kutuları okunuyordu. */
         public bool ShowStatusReport { get; set; }

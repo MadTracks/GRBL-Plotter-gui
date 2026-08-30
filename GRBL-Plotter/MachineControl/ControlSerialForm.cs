@@ -64,7 +64,7 @@
  * 2022-01-04 change readtimeout from 500 to 1000
  * 2022-01-07 OnKeyDown add try/catch
  * 2022-04-08 line 463 remove if
- * 2023-03-29 l:930 f:SerialPort1_DataReceived add option to use Invoke -> lowLevelPerformance
+ * 2023-03-29 l:930 f:SerialPort1_DataReceived add option to use Invoke -> connection.LowLevelPerformance
  * 2023-03-31 l:266 f:SerialForm_FormClosing improove shut-down behavior
  * 2023-06-28 l:665 f:AddToLog limit amount of lines to 10000   replaced RichTextBox by TextBox
  * 2023-07-27 l:269 f:SerialForm_FormClosing  set grblCharacterCounting = true;   // may helps to avoid locking the form
@@ -100,7 +100,6 @@ namespace GrblPlotter
 
         private readonly System.Timers.Timer timerSerial = new System.Timers.Timer();
 
-        private int axisCount = 0;
         //		private int idleInterval = 500;		// timer intervall in IDLE state
 
         private string actualPort = "";
@@ -115,20 +114,15 @@ namespace GrblPlotter
 
         // Note: receive-event waits for line-end char, if missing -> timeout exception
         private const string lineEndRX = "\n";      // read - grbl accepts '\n' or '\r' and sends "\r\n", but Marlin sends '\n'
-        private const string lineEndTXgrbl = "\r";    // send - grbl accepts '\n' or '\r' and sends "\r\n", but Marlin sends '\n'
-        private const string lineEndTXmarlin = "\n";    // send - grbl accepts '\n' or '\r' and sends "\r\n", but Marlin sends '\n'
 
         /* counters will be decreased in timer event - action on 0 */
         private int countMinimizeForm = 0;              // timer to minimize form
         private uint countCallCheckGRBL = 0;             // timer to check result after start check
         private uint countPreventWaitForOkLock = 5;
 
-        private bool updateMarlinPosition = false;
-        private bool getMarlinPositionWasSent = false;
     //    private readonly int insertMarlinCounterReload = 5;
     //    private int insertMarlinCounter = 5;
 
-        private bool lowLevelPerformance = false;// Properties.ListSettings.Default.grblPollIntervalReduce
 
         // Trace, Debug, Info, Warn, Error, Fatal
         private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
@@ -257,12 +251,12 @@ namespace GrblPlotter
                     timerSerial.Stop();
                     connection.CountShutdown = 5;
                     StopStreaming(true);    // isNotStartup = true
-				//	lowLevelPerformance = false;	// hope to reduce shut-down time 2023-03-31
+				//	connection.LowLevelPerformance = false;	// hope to reduce shut-down time 2023-03-31
                     serialPort.DataReceived -= (this.SerialPort1_DataReceived); // stop receiving data
                                                                                 //    JustgrblReset();    // nötig?
                     timerSerial.Interval = 1000;
                     timerSerial.Start();
-                    if (lowLevelPerformance)
+                    if (connection.LowLevelPerformance)
                         Close();
                     DisconnectFromGrbl(null, null);   // ClosePortSerial();
                     reader?.Dispose();
@@ -432,9 +426,9 @@ namespace GrblPlotter
                     {
                         if (connection.IsMarlin)
                         {
-                            if (!isStreaming) { SerialPortDataSend("M114" + lineEndTXmarlin); getMarlinPositionWasSent = true; }    // marlin pos request
+                            if (!isStreaming) { SerialPortDataSend("M114" + connection.LineEndTxMarlin); connection.MarlinPositionRequested = true; }    // marlin pos request
                                                                                                                                     // if isSteaming, insert M114 in PreProcessStreaming
-                            updateMarlinPosition = true;
+                            connection.MarlinPositionDue = true;
                         }
                         else
                         {
@@ -486,7 +480,7 @@ namespace GrblPlotter
                         //   if (!resetProcessed)    // try to get Marlin response - removed 2022-04-08
                         {
                             AddToLog("Correct baud rate? Try Marlin response...");
-                            SerialPortDataSend("M114" + lineEndTXmarlin);       // marlin
+                            SerialPortDataSend("M114" + connection.LineEndTxMarlin);       // marlin
                         }
                     }
                     connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval);
@@ -500,7 +494,7 @@ namespace GrblPlotter
                     { BtnCheckGRBL_Click(sender, e); }			// calculate if grbl-setup is ok (30 kHz pin frequency)
                 }
 
-                if (!resetProcessed && (axisCount > 0))			// to get axis count, a status must be received
+                if (!resetProcessed && (connection.AxisCount > 0))			// to get axis count, a status must be received
                 {
                     //   Logger.Info("Process reset:{0} ", connection.CountStateReset);
                     if (connection.CountStateReset > 0)					// set in StateReset to 10
@@ -553,7 +547,7 @@ namespace GrblPlotter
                     if (!isStreamingRequestPause && !isStreamingPause)
                     { PreProcessStreaming(); }          // TimerSerial_Tick
 
-                    if (!lowLevelPerformance)
+                    if (!connection.LowLevelPerformance)
                         StreamingMonitor();	// ControlSerialFormStreaming.cs
                 }
                 if (!waitForIdle)
@@ -946,7 +940,7 @@ namespace GrblPlotter
                     connection.RxString = string.Empty;
                     connection.RxString = serialPort.ReadTo(lineEndRX).Trim();  //read line from grbl, discard CR LF
                     isDataProcessing = true;
-                    if (!lowLevelPerformance)
+                    if (!connection.LowLevelPerformance)
                         this.BeginInvoke(new EventHandler(ProcessMessages));        //tigger rx process 2020-09-16 change from Invoke to BeginInvoke
                     else
                         this.Invoke(new EventHandler(ProcessMessages));             // 2023-03-29 add option for slow PCs
@@ -1193,42 +1187,36 @@ namespace GrblPlotter
         #endregion
 
         #region override // grbl 0.9	
-        private bool replaceFeedRate = false;
-        private bool replaceSpindleSpeed = false;
-        private string replaceFeedRateCmd = "";
-        private string replaceSpindleSpeedCmd = "";
-        private string replaceFeedRateCmdOld = "";
-        private string replaceSpindleSpeedCmdOld = "";
         // called by MainForm -> get override events from form "StreamingForm" for GRBL 0.9
         public void InjectCode(string cmd, int value, bool enable)
         {
             if (cmd == "F")
             {
-                replaceFeedRate = enable;
-                replaceFeedRateCmd = cmd + value.ToString();
+                connection.ReplaceFeedRate = enable;
+                connection.ReplaceFeedRateCmd = cmd + value.ToString();
                 if (isStreaming)
                 {
                     if (enable)
-                        InjectCodeLine(replaceFeedRateCmd);
+                        InjectCodeLine(connection.ReplaceFeedRateCmd);
                     else
                     {
-                        if (!string.IsNullOrEmpty(replaceFeedRateCmdOld))
-                            InjectCodeLine(replaceFeedRateCmdOld);
+                        if (!string.IsNullOrEmpty(connection.ReplaceFeedRateCmdOld))
+                            InjectCodeLine(connection.ReplaceFeedRateCmdOld);
                     }
                 }
             }
             if (cmd == "S")
             {
-                replaceSpindleSpeed = enable;
-                replaceSpindleSpeedCmd = cmd + value.ToString();
+                connection.ReplaceSpindleSpeed = enable;
+                connection.ReplaceSpindleSpeedCmd = cmd + value.ToString();
                 if (isStreaming)
                 {
                     if (enable)
-                        InjectCodeLine(replaceSpindleSpeedCmd);
+                        InjectCodeLine(connection.ReplaceSpindleSpeedCmd);
                     else
                     {
-                        if (!string.IsNullOrEmpty(replaceSpindleSpeedCmdOld))
-                            InjectCodeLine(replaceSpindleSpeedCmdOld);
+                        if (!string.IsNullOrEmpty(connection.ReplaceSpindleSpeedCmdOld))
+                            InjectCodeLine(connection.ReplaceSpindleSpeedCmdOld);
                     }
                 }
             }

@@ -36,7 +36,7 @@
  * 2022-08-10 lock {sendBuffer.Clear();
  * 2023-01-25 #321 line 757 remove streamingBuffer.LineWasSent();
  * 2023-01-29 line 757 streamingBuffer.Add to increment streamingBuffer.Count
- * 2023-03-29 l:112, 583, 689, 851 add option lowLevelPerformance
+ * 2023-03-29 l:112, 583, 689, 851 add option connection.LowLevelPerformance
  * 2023-03-30 l:309 add "M0" to tool change command (to allow manual tool change on TxM06 command)
  * 2023-04-01 l:200 f:StartStreaming bug fix, subroutine number should be usable with 4 digits
  * 2023-04-07 l:198 f:StartStreaming skip line if starts with "("; l:482 f:FindDouble -> change to TryParse
@@ -101,7 +101,7 @@ namespace GrblPlotter
         ****************************************************************************/
         public void StartStreaming(IList<string> gCodeList, int startAtLine, int stopAtLine, bool check)
         {
-            lowLevelPerformance = SerialSettings.Current.grblPollIntervalReduce;
+            connection.LowLevelPerformance = SerialSettings.Current.grblPollIntervalReduce;
             grblCharacterCounting = SerialSettings.Current.grblStreamingProtocol1 && !connection.IsMarlin;
             Logger.Info("▼▼▼▼▼ Ser:{0} startStreaming at line:{1} to line:{2} ▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼▼", connection.PortNumber, startAtLine, stopAtLine);
             SetToolChangeCommand();
@@ -110,7 +110,7 @@ namespace GrblPlotter
             infoProtocol += grblCharacterCounting ? "Character-Counting" : "Simple Send -Response";
 
             string infoLowPerformance = "RX-mode: ";
-            infoLowPerformance += lowLevelPerformance ? "sync." : "async.";
+            infoLowPerformance += connection.LowLevelPerformance ? "sync." : "async.";
 
             Logger.Info("{0} | {1}", infoProtocol, infoLowPerformance);
 
@@ -120,7 +120,7 @@ namespace GrblPlotter
             grblBufferFree = Grbl.RX_BUFFER_SIZE;
             Logger.Info("Set Buffer Free:{0}  Size:{1}", grblBufferFree, grblBufferSize);
 
-            if (lowLevelPerformance)
+            if (connection.LowLevelPerformance)
             { timerSerial.Interval = Grbl.pollInterval * 2; }
             else
             { timerSerial.Interval = Grbl.pollInterval; }
@@ -171,9 +171,9 @@ namespace GrblPlotter
             else
                 connection.Log("[Start code check]");
             SaveLastPos();
-            if (replaceFeedRate)
+            if (connection.ReplaceFeedRate)
                 connection.Log("!!! Override Feed Rate");
-            if (replaceSpindleSpeed)
+            if (connection.ReplaceSpindleSpeed)
                 connection.Log("!!! Override Spindle Speed");
             isStreamingPause = false;
             isStreamingRequestPause = false;
@@ -625,7 +625,7 @@ namespace GrblPlotter
                 isStreamingCheck = false;
             }
             connection.StateChanged();
-            if (lowLevelPerformance)
+            if (connection.LowLevelPerformance)
             {
                 timerSerial.Interval = Grbl.pollInterval;   // set back original value
                 connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval);
@@ -733,7 +733,7 @@ namespace GrblPlotter
          **********************************************************************************/
         private void PreProcessStreaming()
         {
-            if (!lowLevelPerformance)
+            if (!connection.LowLevelPerformance)
             {
                 int lengthFree = sendBuffer.MissingConfirmationLength();        // 2022-05-27 keep sendBuffer small, for short reaction time on pause request
                 if (lengthFree > grblBufferSize)
@@ -764,19 +764,19 @@ namespace GrblPlotter
 
                     int cmdMNr = Gcode.GetCodeNrFromGCode('M', line);
 
-                    if ((replaceFeedRate) && (!string.IsNullOrEmpty(Gcode.GetStringValue('F', line))))
+                    if ((connection.ReplaceFeedRate) && (!string.IsNullOrEmpty(Gcode.GetStringValue('F', line))))
                     {
                         string old_value = Gcode.GetStringValue('F', line);
-                        replaceFeedRateCmdOld = old_value;
-                        line = line.Replace(old_value, replaceFeedRateCmd);
+                        connection.ReplaceFeedRateCmdOld = old_value;
+                        line = line.Replace(old_value, connection.ReplaceFeedRateCmd);
                         streamingBuffer.SetSentLine(line);
                     }
 
-                    if ((replaceSpindleSpeed) && (!string.IsNullOrEmpty(Gcode.GetStringValue('S', line))))
+                    if ((connection.ReplaceSpindleSpeed) && (!string.IsNullOrEmpty(Gcode.GetStringValue('S', line))))
                     {
                         string old_value = Gcode.GetStringValue('S', line);
-                        line = line.Replace(old_value, replaceSpindleSpeedCmd);
-                        replaceSpindleSpeedCmdOld = old_value;
+                        line = line.Replace(old_value, connection.ReplaceSpindleSpeedCmd);
+                        connection.ReplaceSpindleSpeedCmdOld = old_value;
                         streamingBuffer.SetSentLine(line);
                     }
 
@@ -808,15 +808,15 @@ namespace GrblPlotter
 
                     if (connection.IsMarlin)
                     {	// frequently insert M114 command into sendBuffer
-                        if (updateMarlinPosition)// || (--insertMarlinCounter <= 0))
+                        if (connection.MarlinPositionDue)// || (--insertMarlinCounter <= 0))
                         {
                             sendBuffer.Add("M114", streamingBuffer.GetSentLineNr());
                             streamingBuffer.Add("()", streamingBuffer.Count);      // streamingBuffer.Count will be checked later
-                            getMarlinPositionWasSent = true;
+                            connection.MarlinPositionRequested = true;
                             streamingStateOld = streamingStateNow;
                             //    insertMarlinCounter = insertMarlinCounterReload;
                         }
-                        updateMarlinPosition = false;
+                        connection.MarlinPositionDue = false;
                     }
                     /* remove spaces from line (in echo, there are also no spaces) */
                     sendBuffer.Add(line.Replace(" ", ""), streamingBuffer.GetSentLineNr());
@@ -895,7 +895,7 @@ namespace GrblPlotter
             streamingStateNow = GrblStreaming.finish;
 
             OnRaiseStreamEvent(new StreamEventArgs(streamingBuffer.MaxLineNr, streamingBuffer.MaxLineNr, 100, 0, GrblStreaming.finish));
-            if (lowLevelPerformance)
+            if (connection.LowLevelPerformance)
             {
                 timerSerial.Interval = Grbl.pollInterval;   // set back original value
                 connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval);

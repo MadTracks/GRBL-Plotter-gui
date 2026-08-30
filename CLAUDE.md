@@ -144,10 +144,15 @@ Hâlâ formda duran altı metodu çağırıyor: `ExternalCOMReady`, `GetTimeStam
 dokunmuyor; son ikisi hâlâ `Properties.Settings`'i doğrudan okuyor ama formda
 oldukları için taşındıklarında çözülecek.
 
-Formda tanımlı alanlardan 11 protokol geri sayımı ve 10 loglama anahtarı
-`GrblConnection`a taşındı; geriye 13 kaldı: `timerSerial`, feed/spindle değiştirme,
-eksen sayısı, Marlin bayrakları ve satır sonları. Neredeyse hepsi form ile ayrıştırma arasında PAYLAŞIK, yani taşınmadan
-önce sahibine ayrılmaları gerekiyor - ölçüldü.
+Ayrıştırmanın kullandığı form alanlarının hepsi `GrblConnection`a taşındı - geri
+sayımlar, loglama anahtarları, feed/spindle ezme, eksen sayısı, Marlin bayrakları,
+satır sonları. Geriye tek bir alan kaldı: `timerSerial`.
+
+**Dikkat: iki ayrı `axisCount` var.** Biri formundu (artık `connection.AxisCount`),
+diğeri statik `Grbl.axisCount`. Adları aynı olduğu için nitelikli erişim
+(`Grbl.axisCount`) kelime sınırına dayalı bir yeniden adlandırmada sessizce bozulur -
+bir kez bozuldu, derleyici yakaladı. Yeniden adlandırmadan sonra `.connection.`
+araması bu sınıf hatayı ortaya çıkarıyor.
 
 `GrblConnection.Peer2` / `Peer3` komşu bağlantıyı üç soruya indirgiyor: açık mısın,
 iş alabilir misin, şunu gönder. İkinci GRBL bir

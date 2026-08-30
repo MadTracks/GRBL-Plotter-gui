@@ -163,7 +163,7 @@ namespace GrblPlotter
             {
                 ProcessGrblOkMessage();
                 ProcessOkStreaming();                          // process all other messages
-                if (!getMarlinPositionWasSent)
+                if (!connection.MarlinPositionRequested)
                 {
                     if (!isStreaming || isStreamingPause)
                     {
@@ -172,7 +172,7 @@ namespace GrblPlotter
                     }
                 }
                 //    else
-                getMarlinPositionWasSent = false;
+                connection.MarlinPositionRequested = false;
 
                 if (isStreaming)
                 {
@@ -200,11 +200,11 @@ namespace GrblPlotter
                 {
                     string[] axis = connection.RxString.Split(' ');	// get array["X:0.00","Y:0.00","Z:0.00","E:0.00"]
                     if (axis.Length > 3)					// synthesize grbl message for analysis
-                        axisCount = Grbl.GetPosition(connection.PortNumber, "WPOS:" + axis[0].Substring(2) + "," + axis[1].Substring(2) + "," + axis[2].Substring(2) + "," + axis[3].Substring(2) + " ", ref posWork);
+                        connection.AxisCount = Grbl.GetPosition(connection.PortNumber, "WPOS:" + axis[0].Substring(2) + "," + axis[1].Substring(2) + "," + axis[2].Substring(2) + "," + axis[3].Substring(2) + " ", ref posWork);
                     else if (axis.Length > 2)
-                        axisCount = Grbl.GetPosition(connection.PortNumber, "WPOS:" + axis[0].Substring(2) + "," + axis[1].Substring(2) + "," + axis[2].Substring(2) + " ", ref posWork);
+                        connection.AxisCount = Grbl.GetPosition(connection.PortNumber, "WPOS:" + axis[0].Substring(2) + "," + axis[1].Substring(2) + "," + axis[2].Substring(2) + " ", ref posWork);
                     else if (axis.Length > 1)
-                        axisCount = Grbl.GetPosition(connection.PortNumber, "WPOS:" + axis[0].Substring(2) + "," + axis[1].Substring(2) + " ", ref posWork);
+                        connection.AxisCount = Grbl.GetPosition(connection.PortNumber, "WPOS:" + axis[0].Substring(2) + "," + axis[1].Substring(2) + " ", ref posWork);
                     posMachine = posWork;
                     ProcessGrblPositionUpdate();        // 1st status would be reset
                     connection.State = GrblState.Marlin;
@@ -227,8 +227,8 @@ namespace GrblPlotter
             if (connection.PortNumber == 1) { Grbl.isMarlin = true; }
             connection.Log("Set Marlin mode");
             ProcessWelcomeMessage();
-            connection.SendText("M114" + lineEndTXmarlin);       // marlin
-            getMarlinPositionWasSent = true;
+            connection.SendText("M114" + connection.LineEndTxMarlin);       // marlin
+            connection.MarlinPositionRequested = true;
             EventCollector.SetStreaming("Marlin");
             SendResetEvent();
         }
@@ -458,12 +458,12 @@ namespace GrblPlotter
                 {
                     if (dataField[1].StartsWith("WPos"))
                     {
-                        axisCount = Grbl.GetPosition(connection.PortNumber, dataField[1] + "," + dataField[2] + "," + dataField[3] + " ", ref posWork);
+                        connection.AxisCount = Grbl.GetPosition(connection.PortNumber, dataField[1] + "," + dataField[2] + "," + dataField[3] + " ", ref posWork);
                         posMachine = posWork + posWCO;
                     }
                     else
                     {
-                        axisCount = Grbl.GetPosition(connection.PortNumber, dataField[1] + "," + dataField[2] + "," + dataField[3] + " ", ref posMachine);
+                        connection.AxisCount = Grbl.GetPosition(connection.PortNumber, dataField[1] + "," + dataField[2] + "," + dataField[3] + " ", ref posMachine);
                         posWork = posMachine - posWCO;
                     }
                 }
@@ -482,13 +482,13 @@ namespace GrblPlotter
                     {
                         if (dataField[i].Contains("MPos"))      // Current position as MPos or WPos
                         {
-                            axisCount = Grbl.GetPosition(connection.PortNumber, dataField[1], ref posMachine);
+                            connection.AxisCount = Grbl.GetPosition(connection.PortNumber, dataField[1], ref posMachine);
                             posWork = posMachine - posWCO;
                             continue;
                         }
                         else if (dataField[i].Contains("WPos"))
                         {
-                            axisCount = Grbl.GetPosition(connection.PortNumber, dataField[1], ref posWork);
+                            connection.AxisCount = Grbl.GetPosition(connection.PortNumber, dataField[1], ref posWork);
                             posMachine = posWork + posWCO;
                             continue;
                         }
@@ -673,7 +673,7 @@ namespace GrblPlotter
 
             Logger.Info("RESET_grbl {0}: '{1}'  isGrblVers0:{2}  connection.IsMarlin:{3}", connection.CountStateReset, rxStringTmp, IsGrblVers0, connection.IsMarlin);
 
-            string tmp = "Rst " + GrblVers + " A" + axisCount.ToString();
+            string tmp = "Rst " + GrblVers + " A" + connection.AxisCount.ToString();
             EventCollector.SetStreaming(tmp);       // RstGrbl 1.1f ['$' for help] COM9
 
             if (connection.LogStreamData) connection.Log("* Logging enabled");
@@ -984,7 +984,7 @@ namespace GrblPlotter
 
                         if (tmp == "$X")
                         {
-                            connection.SendText(tmp + lineEndTXgrbl);
+                            connection.SendText(tmp + connection.LineEndTxGrbl);
                             return IsConnectedToGrbl();
                         }
                         lock (sendDataLock)
@@ -1228,7 +1228,7 @@ namespace GrblPlotter
                                 if (isConnected && (grblBufferFree >= sendLength) && (line != "OV") && (!waitForOk))// && !blockSend)
                                 {
                                     /***** Send data to 1st grbl *****************************/
-                                    if (connection.SendText(line + lineEndTXgrbl))         // grbl accepts '\n' or '\r'			
+                                    if (connection.SendText(line + connection.LineEndTxGrbl))         // grbl accepts '\n' or '\r'			
                                     {
                                         grblBufferFree -= sendLength;
                                         if (!grblCharacterCounting)
@@ -1344,9 +1344,9 @@ namespace GrblPlotter
             try
             {
                 if (connection.IsMarlin)
-                    connection.SendText(data + lineEndTXmarlin);         // sendLine single command
+                    connection.SendText(data + connection.LineEndTxMarlin);         // sendLine single command
                 else
-                    connection.SendText(data + lineEndTXgrbl);         // sendLine single command
+                    connection.SendText(data + connection.LineEndTxGrbl);         // sendLine single command
 
                 if (!IsHeightProbing && (!(isStreaming && !isStreamingPause)))// || (connection.ShowStatusReport1 || connection.ShowStatusReport))
                 {
