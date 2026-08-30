@@ -539,7 +539,7 @@ namespace GrblPlotter
                     { connection.PreProcessStreaming(); }          // TimerSerial_Tick
 
                     if (!connection.LowLevelPerformance)
-                        connection.StreamingMonitor();	// ControlSerialFormStreaming.cs
+                        connection.StreamingMonitor();	// GrblConnectionStreaming.cs
                 }
                 if (!connection.waitForIdle)
                 { connection.ProcessSend(); }      // TimerSerial_Tick

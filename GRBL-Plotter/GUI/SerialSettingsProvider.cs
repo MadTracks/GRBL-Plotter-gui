@@ -78,7 +78,7 @@ namespace GrblPlotter
         }
 
         /// <summary>
-        /// Eskiden ControlSerialFormInterface.SaveLastPos() bu yedi ayari dogrudan
+        /// Eskiden GrblConnection.SaveLastPos() bu yedi ayari dogrudan
         /// yazip Save() cagiriyordu. Yuvarlama da buraya geldi: degerin nasil
         /// saklandigi saklayanin isi.
         /// </summary>

@@ -327,17 +327,14 @@
       <DependentUpon>ControlSerialForm.cs</DependentUpon>
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="MachineControl\ControlSerialFormInterface.cs">
-      <DependentUpon>ControlSerialForm.cs</DependentUpon>
-      <SubType>Form</SubType>
+    <Compile Include="MachineControl\GrblConnectionParsing.cs">
+      <DependentUpon>GrblConnection.cs</DependentUpon>
     </Compile>
-    <Compile Include="MachineControl\ControlSerialFormStreaming.cs">
-      <DependentUpon>ControlSerialForm.cs</DependentUpon>
-      <SubType>Form</SubType>
+    <Compile Include="MachineControl\GrblConnectionStreaming.cs">
+      <DependentUpon>GrblConnection.cs</DependentUpon>
     </Compile>
-    <Compile Include="MachineControl\ControlSerialFormToolChange.cs">
-      <DependentUpon>ControlSerialForm.cs</DependentUpon>
-      <SubType>Form</SubType>
+    <Compile Include="MachineControl\GrblConnectionToolChange.cs">
+      <DependentUpon>GrblConnection.cs</DependentUpon>
     </Compile>
     <Compile Include="MachineControl\ControlSetupFormIni.cs" />
     <Compile Include="MachineControl\ControlSetupUseCase.cs">

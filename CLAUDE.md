@@ -62,7 +62,7 @@ geliyordu — yani eski golden'lar kirli durumu dondurmuştu ve o iki test ara s
 kırılıyordu. Artık deterministik.
 
 **Akış sırasında `DoEvents` yeniden girişi.** `ProcessMessages` ayrıştırmanın ortasında
-mesaj döngüsünü pompalıyor (`ControlSerialFormInterface.cs`, artık
+mesaj döngüsünü pompalıyor (`GrblConnectionParsing.cs`, artık
 `connection.YieldToHost()`), yani kendi içine yeniden girebiliyor ve `sendBuffer`
 durumunu uçuş sırasında değiştirebiliyor. Silmek doğru olabilir ama akış zamanlamasını
 değiştirir; golden'lar zamanlamayı **kapsamıyor** ve makine metal kesiyor. Donanımla
@@ -135,10 +135,10 @@ küçültüyor.
 Kancalar `ControlSerialForm` yapıcısında bağlanır. Bağlanmamış varsayılanlar bugünkü
 test davranışını korur — port kapalıyken gönderme zaten başarısız dönüyordu.
 
-**Ayrıştırma artık `GrblConnection`'ın içinde.** `ControlSerialFormInterface.cs`,
-`ControlSerialFormStreaming.cs` ve `ControlSerialFormToolChange.cs` (~2.800 satır) artık
-`ControlSerialForm` değil `GrblConnection` partial'ları. Dosya adları bu yüzden yanıltıcı;
-yeniden adlandırılmaları gerekiyor.
+**Ayrıştırma artık `GrblConnection`'ın içinde.** `GrblConnectionParsing.cs`,
+`GrblConnectionStreaming.cs` ve `GrblConnectionToolChange.cs` (~2.800 satır)
+`GrblConnection` partial'ları; eskiden `ControlSerialForm*` adlarını taşıyorlardı ve
+`ControlSerialForm` partial'ıydılar.
 
 Formda kalan: pencere, seri port ve ethernet taşıması, hata kurtarma, Designer kontrolleri.
 Form bağlantıyı `Connection` özelliğiyle dışarı açıyor — `MainForm` konum ve akış
