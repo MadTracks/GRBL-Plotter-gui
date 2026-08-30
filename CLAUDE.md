@@ -217,3 +217,20 @@ golden'ı alarm metnini birebir içeriyor ve değişmedi — yani içerik gerçe
 Gömülü kaynak adı `RootNamespace` + klasör + dosya, yani `GrblPlotter.Resources.…`;
 `AssemblyName` (`GrblPlotter.Core`) değil. Ad yanlışsa `GrblCodeTables` mevcut kaynakları
 listeleyen bir istisna atıyor.
+
+### Core'a taşınanlar (seri katman)
+
+`GrblRelated.cs` (GRBL modeli: `Grbl`, `GrblState`, `GrblStreaming`, `ModState`,
+`ParsState`, `PosEventArgs`, `StreamEventArgs`) ve `SerialSettings.cs` artık Core'da.
+Sağlayıcı (`SerialSettingsProvider`) uygulamada kalıyor — sınırın doğru tarafı.
+
+`GrblConnection`'ın Core'a girmesine kalan üç bağ:
+
+| Bağ | Ne yapıyor |
+|---|---|
+| `Datapath.LogFiles` | Akış günlüğü dosyalarının klasörü — `AppHost.LogFolder` var |
+| `EventCollector.SetStreaming` | Telemetri — `AppHost`'ta karşılığı yok, eklenmeli |
+| `GuiVariables.variable` | Araç değiştirme betiğindeki `#TOAX` gibi değişkenlerin sözlüğü |
+
+`ControlSerialForm` ve `Settings` bu listede **değil**: birincisi yalnızca yorumlarda
+geçiyor, ikincisi `Grbl.Settings` üyesi — tip adı araması ikisini de yanlış yakalıyor.

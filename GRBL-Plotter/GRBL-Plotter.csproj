@@ -398,8 +398,6 @@
       <DependentUpon>ControlHeightMap.cs</DependentUpon>
     </Compile>
     <Compile Include="MachineControl\GrblConnection.cs" />
-    <Compile Include="MachineControl\SerialSettings.cs" />
-    <Compile Include="MachineControl\GrblRelated.cs" />
     <Compile Include="MachineControl\IniFile.cs" />
     <Compile Include="MachineControl\GCodeVisuAndTransform.cs" />
     <Compile Include="GCodeCreation\CreateFromForm\GCodeFromImage.cs">

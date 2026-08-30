@@ -84,6 +84,8 @@
     <Compile Include="Dimensions.cs" />
     <Compile Include="GcodeDefaultsApplied.cs" />
     <Compile Include="GrblCodeTables.cs" />
+    <Compile Include="GrblRelated.cs" />
+    <Compile Include="SerialSettings.cs" />
     <Compile Include="GcodeGeometry.cs" />
     <Compile Include="Graphic2GCode.cs" />
     <Compile Include="Graphic2GCodeMove.cs" />
