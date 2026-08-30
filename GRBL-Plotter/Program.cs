@@ -58,6 +58,8 @@ namespace GrblPlotter
             AppHost.DataFolder      = () => Datapath.Data;
             AppHost.LogFolder       = () => Datapath.LogFiles;
             AppHost.ResolvePath     = Datapath.MakeAbsolutePath;
+            AppHost.ReportStreamingEvent = EventCollector.SetStreaming;
+            AppHost.GuiVariable = key => GuiVariables.variable.ContainsKey(key) ? GuiVariables.variable[key] : (double?)null;
             AppHost.ToolsFolder        = () => Datapath.Tools;
             AppHost.FontsFolder        = () => Datapath.Fonts;
             AppHost.CanReversePaths = () => !VisuGCode.ContainsG2G3Command() && !VisuGCode.ContainsG91Command() && !VisuGCode.ContainsTangential();

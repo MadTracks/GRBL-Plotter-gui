@@ -327,15 +327,6 @@
       <DependentUpon>ControlSerialForm.cs</DependentUpon>
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="MachineControl\GrblConnectionParsing.cs">
-      <DependentUpon>GrblConnection.cs</DependentUpon>
-    </Compile>
-    <Compile Include="MachineControl\GrblConnectionStreaming.cs">
-      <DependentUpon>GrblConnection.cs</DependentUpon>
-    </Compile>
-    <Compile Include="MachineControl\GrblConnectionToolChange.cs">
-      <DependentUpon>GrblConnection.cs</DependentUpon>
-    </Compile>
     <Compile Include="MachineControl\ControlSetupFormIni.cs" />
     <Compile Include="MachineControl\ControlSetupUseCase.cs">
       <SubType>Form</SubType>
@@ -397,7 +388,6 @@
     <Compile Include="MachineControl\ControlHeightMap.Designer.cs">
       <DependentUpon>ControlHeightMap.cs</DependentUpon>
     </Compile>
-    <Compile Include="MachineControl\GrblConnection.cs" />
     <Compile Include="MachineControl\IniFile.cs" />
     <Compile Include="MachineControl\GCodeVisuAndTransform.cs" />
     <Compile Include="GCodeCreation\CreateFromForm\GCodeFromImage.cs">

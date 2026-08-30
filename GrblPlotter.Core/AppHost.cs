@@ -34,6 +34,19 @@ namespace GrblPlotter
         /// <summary>Yutulan istisnalari raporlar (telemetri).</summary>
         public static Action<string> ReportException { get; set; } = _ => { };
 
+        /// <summary>
+        /// Akis kilometre taslarini raporlar (telemetri): baslama, duraklama, hata, bitis.
+        /// EventCollector uygulama capinda bir gecmis tutuyor - import ve donusumler de
+        /// ayni yere yaziyor - o yuzden kanca, tasima degil.
+        /// </summary>
+        public static Action<string> ReportStreamingEvent { get; set; } = _ => { };
+
+        /// <summary>
+        /// Kullanicinin GUI'da tanimladigi degisken. Arac degistirme betigindeki #KEY
+        /// yerine koymada son care olarak bakiliyor; yoksa null.
+        /// </summary>
+        public static Func<string, double?> GuiVariable { get; set; } = _ => null;
+
         /// <summary>data klasoru - PDN import'u ara goruntuleri buraya yaziyor.</summary>
         public static Func<string> DataFolder { get; set; } = () => "";
 

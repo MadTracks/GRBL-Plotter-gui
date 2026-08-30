@@ -83,6 +83,16 @@
     <Compile Include="DeviceProfile.cs" />
     <Compile Include="Dimensions.cs" />
     <Compile Include="GcodeDefaultsApplied.cs" />
+    <Compile Include="GrblConnection.cs" />
+    <Compile Include="GrblConnectionParsing.cs">
+      <DependentUpon>GrblConnection.cs</DependentUpon>
+    </Compile>
+    <Compile Include="GrblConnectionStreaming.cs">
+      <DependentUpon>GrblConnection.cs</DependentUpon>
+    </Compile>
+    <Compile Include="GrblConnectionToolChange.cs">
+      <DependentUpon>GrblConnection.cs</DependentUpon>
+    </Compile>
     <Compile Include="GrblCodeTables.cs" />
     <Compile Include="GrblRelated.cs" />
     <Compile Include="SerialSettings.cs" />

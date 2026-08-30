@@ -104,7 +104,7 @@ Motor uygulamadan ne alıyorsa kanca üzerinden alıyor. Yenisini eklersen aynı
 |---|---|---|
 | `ImportSettings.Provider` | `ImportSettingsProvider.Install()` | 307 ayarın anlık görüntüsü |
 | `ImportNotifier.Sink` | `Program.cs` | Kullanıcı bildirimi (MessageBox) |
-| `AppHost.*` | `Program.cs` + `TestEnv` | Sürüm, yerelleştirme, telemetri, dosya yolları, makine konumu/ekseni, pano, ayar kalıcılığı, çizici günlüğü, yol ters çevirme |
+| `AppHost.*` | `Program.cs` + `TestEnv` | Sürüm, yerelleştirme, telemetri, dosya yolları, makine konumu/ekseni, pano, ayar kalıcılığı, çizici günlüğü, yol ters çevirme, akış telemetrisi, GUI değişkenleri |
 | `DeviceProfile.SelectionChangedByName` | `Program.cs` | Cihaz sekmesi senkronu (GUI olayı) |
 | `DeviceProfile.BeforeApplyDeviceOptions` | `Program.cs` + `TestEnv` | Çok dosyalı yükleme durumunu sıfırlar |
 | `GcodeDefaultsApplied` | — | Motor yazar, GUI raporu okur |
@@ -218,19 +218,26 @@ Gömülü kaynak adı `RootNamespace` + klasör + dosya, yani `GrblPlotter.Resou
 `AssemblyName` (`GrblPlotter.Core`) değil. Ad yanlışsa `GrblCodeTables` mevcut kaynakları
 listeleyen bir istisna atıyor.
 
-### Core'a taşınanlar (seri katman)
+### Seri katman Core'da
 
-`GrblRelated.cs` (GRBL modeli: `Grbl`, `GrblState`, `GrblStreaming`, `ModState`,
-`ParsState`, `PosEventArgs`, `StreamEventArgs`) ve `SerialSettings.cs` artık Core'da.
-Sağlayıcı (`SerialSettingsProvider`) uygulamada kalıyor — sınırın doğru tarafı.
+`GrblConnection` ve üç partial'ı, `GrblRelated.cs` (GRBL modeli) ve `SerialSettings.cs`
+artık `GrblPlotter.Core`'da. Yani seri protokol katmanının sınırı da **derleyiciyle**
+zorlanıyor: Core'un csproj'unda `System.Windows.Forms` referansı yok.
 
-`GrblConnection`'ın Core'a girmesine kalan üç bağ:
+Uygulamada kalan: `ControlSerialForm` (pencere, seri port ve ethernet taşıması, hata
+kurtarma), `SerialSettingsProvider` ve kancaların kurulumu.
 
-| Bağ | Ne yapıyor |
+Taşımanın son adımında üç bağ kancaya alındı:
+
+| Bağ | Kanca |
 |---|---|
-| `Datapath.LogFiles` | Akış günlüğü dosyalarının klasörü — `AppHost.LogFolder` var |
-| `EventCollector.SetStreaming` | Telemetri — `AppHost`'ta karşılığı yok, eklenmeli |
-| `GuiVariables.variable` | Araç değiştirme betiğindeki `#TOAX` gibi değişkenlerin sözlüğü |
+| `Datapath.LogFiles`, `Datapath.MakeAbsolutePath` | `AppHost.LogFolder`, `AppHost.ResolvePath` (zaten vardı) |
+| `EventCollector.SetStreaming` | `AppHost.ReportStreamingEvent` |
+| `GuiVariables.variable` | `AppHost.GuiVariable` — `#KEY` yerine koymada son çare |
 
-`ControlSerialForm` ve `Settings` bu listede **değil**: birincisi yalnızca yorumlarda
-geçiyor, ikincisi `Grbl.Settings` üyesi — tip adı araması ikisini de yanlış yakalıyor.
+Son engel üç kullanılmayan `using System.Windows.Forms;` satırıydı.
+
+**Ölçüm tuzağı:** tip adına göre arama `ControlSerialForm` ve `Settings`'i engel diye
+gösteriyordu; ikisi de yanlış pozitif — biri yalnızca yorumlarda, diğeri `Grbl.Settings`
+üyesi. Ayrıca `Datapath`'ı `head -4` ile bakınca `MakeAbsolutePath` kullanımı gözden
+kaçmıştı. Derleyici ikisini de kaçırmıyor.

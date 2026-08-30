@@ -69,7 +69,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
-using System.Windows.Forms;
 
 namespace GrblPlotter
 {
@@ -229,7 +228,7 @@ namespace GrblPlotter
             ProcessWelcomeMessage();
             SendText("M114" + LineEndTxMarlin);       // marlin
             MarlinPositionRequested = true;
-            EventCollector.SetStreaming("Marlin");
+            AppHost.ReportStreamingEvent("Marlin");
             SendResetEvent();
         }
 
@@ -674,7 +673,7 @@ namespace GrblPlotter
             Logger.Info("RESET_grbl {0}: '{1}'  isGrblVers0:{2}  IsMarlin:{3}", CountStateReset, rxStringTmp, IsGrblVers0, IsMarlin);
 
             string tmp = "Rst " + GrblVers + " A" + AxisCount.ToString();
-            EventCollector.SetStreaming(tmp);       // RstGrbl 1.1f ['$' for help] COM9
+            AppHost.ReportStreamingEvent(tmp);       // RstGrbl 1.1f ['$' for help] COM9
 
             if (LogStreamData) Log("* Logging enabled");
             Log("* Read grbl settings, hide response from '$$', '$#'");
@@ -796,7 +795,7 @@ namespace GrblPlotter
                     string echo = dataField[1];
                     if (dataField.Length <= 1)
                     { echo = RxString; }
-                    System.IO.File.AppendAllText(Datapath.LogFiles + "\\" + LogFileEcho, echo.Trim() + "\r\n");
+                    System.IO.File.AppendAllText(AppHost.LogFolder() + "\\" + LogFileEcho, echo.Trim() + "\r\n");
                 }
             }
         }
@@ -1396,8 +1395,8 @@ namespace GrblPlotter
                             { myvalueString = string.Format("{0:0.000}", gcodeVariable[mykey]).Replace(",", "."); }
                             else if (gcodeVariableString.ContainsKey(mykey))               // find value in gcode
                             { myvalueString = gcodeVariableString[mykey]; }
-                            else if (GuiVariables.variable.ContainsKey(mykey))  // find value in gui
-                            { myvalueString = string.Format("{0:0.000}", GuiVariables.variable[mykey]).Replace(",", "."); }
+                            else if (AppHost.GuiVariable(mykey) != null)  // find value in gui
+                            { myvalueString = string.Format("{0:0.000}", AppHost.GuiVariable(mykey).Value).Replace(",", "."); }
                             else
                             {
                                 line += " (" + mykey + " not found)";

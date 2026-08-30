@@ -53,7 +53,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Windows.Forms;
 
 namespace GrblPlotter
 {
@@ -356,12 +355,12 @@ namespace GrblPlotter
                 string startText = string.Format("( {0} )\r\n( Start at line:{1} stop:{2} )\r\n( Set ParserState:{3} )\r\n", GetTimeStampString(), startAtLine, stopAtLine, parserStateGC);
                 try
                 {
-                    File.WriteAllText(Datapath.LogFiles + "\\" + LogFileGCode, "( Data to stream from editor )\r\n" + startText); // clear file
-                    File.AppendAllLines(Datapath.LogFiles + "\\" + LogFileGCode, streamingBuffer.Buffer);
+                    File.WriteAllText(AppHost.LogFolder() + "\\" + LogFileGCode, "( Data to stream from editor )\r\n" + startText); // clear file
+                    File.AppendAllLines(AppHost.LogFolder() + "\\" + LogFileGCode, streamingBuffer.Buffer);
                 }
                 catch (Exception err)
                 {
-                    Logger.Error(err, " StartStreaming write to file '{0}'  {1}  ", (Datapath.LogFiles + "\\" + LogFileGCode), startText);
+                    Logger.Error(err, " StartStreaming write to file '{0}'  {1}  ", (AppHost.LogFolder() + "\\" + LogFileGCode), startText);
                 }
             }
 
@@ -369,16 +368,16 @@ namespace GrblPlotter
             {
                 string startText = string.Format("( {0} )\r\n( Start at line:{1} stop:{2} )\r\n( Set ParserState:{3} )\r\n", GetTimeStampString(), startAtLine, stopAtLine, parserStateGC);
                 try
-                { File.WriteAllText(Datapath.LogFiles + "\\" + LogFileSentData, "( Data sent to grbl )\r\n" + startText); } // clear file
+                { File.WriteAllText(AppHost.LogFolder() + "\\" + LogFileSentData, "( Data sent to grbl )\r\n" + startText); } // clear file
                 catch (Exception err)
                 {
-                    Logger.Error(err, " StartStreaming write to file '{0}'  {1}  ", (Datapath.LogFiles + "\\" + LogFileSentData), startText);
+                    Logger.Error(err, " StartStreaming write to file '{0}'  {1}  ", (AppHost.LogFolder() + "\\" + LogFileSentData), startText);
                 }
                 try
-                { File.WriteAllText(Datapath.LogFiles + "\\" + LogFileEcho, "( Data echoed by grbl if #define REPORT_ECHO_LINE_RECEIVED )\r\n" + startText); } // clear file
+                { File.WriteAllText(AppHost.LogFolder() + "\\" + LogFileEcho, "( Data echoed by grbl if #define REPORT_ECHO_LINE_RECEIVED )\r\n" + startText); } // clear file
                 catch (Exception err)
                 {
-                    Logger.Error(err, " StartStreaming write to file '{0}'  {1}  ", (Datapath.LogFiles + "\\" + LogFileEcho), startText);
+                    Logger.Error(err, " StartStreaming write to file '{0}'  {1}  ", (AppHost.LogFolder() + "\\" + LogFileEcho), startText);
                 }
             }
             isStreaming = true;
@@ -438,7 +437,7 @@ namespace GrblPlotter
             if (fileRaw.Length < 3)     // no path at all
                 return;
 
-            string file = Datapath.MakeAbsolutePath(fileRaw);
+            string file = AppHost.ResolvePath(fileRaw);
             Logger.Info("◯◯◯ AddCodeFromFile line:{0}  fileRaw:{1}  file:{2}", linenr, fileRaw, file);
 
             if (Path.GetFileName(file) == string.Empty)         // path but no filename
