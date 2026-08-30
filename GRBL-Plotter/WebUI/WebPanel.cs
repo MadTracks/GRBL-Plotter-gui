@@ -1,0 +1,127 @@
+/*  Bir WebView2 panelini barindiran yeniden kullanilabilir kontrol.
+ *
+ *  NEDEN VAR: arayuz kademeli olarak web adalarina tasiniyor. Her ada icin
+ *  WebView2 kurulumunu, dosya sunumunu ve C# <-> sayfa kopruusunu bastan yazmak
+ *  yerine tek yerde toplaniyor.
+ *
+ *  NEDEN VIRTUAL HOST: sayfalar file:// ile acilirsa tarayici onlari opak kaynak
+ *  sayiyor - fetch, modul import ve localStorage kirilir. SetVirtualHostName-
+ *  ToFolderMapping cikti klasorunu https://grblplotter.local/ altinda sunuyor,
+ *  yani sayfa normal bir origin'de calisiyor.
+ *
+ *  DIKKAT - WebView2 Runtime: hedef makinede kurulu olmali. Windows 11 ile
+ *  geliyor; yoksa EnsureCoreWebView2Async patlar. Bu durum RuntimeMissing ile
+ *  bildiriliyor ki cagiran taraf panel yerine bir aciklama gosterebilsin -
+ *  uygulamanin geri kalani calismaya devam etmeli.
+ */
+
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace GrblPlotter.WebUI
+{
+    internal sealed class WebPanel : UserControl
+    {
+        private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
+
+        /// <summary>Sayfalarin sunuldugu sanal ana bilgisayar adi.</summary>
+        public const string VirtualHost = "grblplotter.local";
+
+        private readonly WebView2 view = new WebView2();
+        private readonly string pageFile;
+        private bool ready;
+
+        /// <summary>
+        /// Sayfadan gelen mesaj. Icerik JSON metni; yorumlamak cagiranin isi.
+        /// </summary>
+        public event EventHandler<string> MessageReceived;
+
+        /// <summary>
+        /// WebView2 Runtime bulunamadi. Panel bos kalir; cagiran taraf kullaniciya
+        /// ne yapmasi gerektigini soyleyebilsin diye ayri bir olay.
+        /// </summary>
+        public event EventHandler<Exception> RuntimeMissing;
+
+        /// <param name="pageFile">
+        /// WebUI klasorune gore sayfa adi, ornegin "settings/index.html".
+        /// </param>
+        public WebPanel(string pageFile)
+        {
+            this.pageFile = pageFile;
+
+            view.Dock = DockStyle.Fill;
+            view.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0xF4, 0xF2, 0xEF);   // tokens.css --bg
+            Controls.Add(view);
+        }
+
+        /// <summary>
+        /// WebView2'yi baslatir ve sayfayi yukler. Yapicida degil ayri bir cagri,
+        /// cunku asenkron ve basarisiz olabilir.
+        /// </summary>
+        public async Task StartAsync()
+        {
+            try
+            {
+                // Kullanici verisi uygulamanin kendi klasorunde kalsin; varsayilan
+                // yer exe'nin yani, ki Program Files altinda yazilamaz.
+                CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(
+                    null, Path.Combine(Datapath.AppDataFolder, "webview2"));
+
+                await view.EnsureCoreWebView2Async(env);
+            }
+            catch (Exception err)
+            {
+                Logger.Error(err, "WebView2 baslatilamadi - Runtime kurulu mu?");
+                RuntimeMissing?.Invoke(this, err);
+                return;
+            }
+
+            CoreWebView2 core = view.CoreWebView2;
+
+            core.SetVirtualHostNameToFolderMapping(
+                VirtualHost, RootFolder, CoreWebView2HostResourceAccessKind.Allow);
+
+            // Bunlar bir arayuz paneli icin gereksiz ve kaza kaynagi.
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.Settings.IsStatusBarEnabled = false;
+            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            core.Settings.IsSwipeNavigationEnabled = false;
+
+            core.WebMessageReceived += (s, e) =>
+                MessageReceived?.Invoke(this, e.TryGetWebMessageAsString());
+
+            ready = true;
+            core.Navigate("https://" + VirtualHost + "/" + pageFile.Replace('\\', '/'));
+        }
+
+        /// <summary>Sayfaya JSON gonderir. Panel hazir degilse sessizce yutulur.</summary>
+        public void Post(string json)
+        {
+            if (!ready) return;
+            view.CoreWebView2.PostWebMessageAsString(json);
+        }
+
+        /// <summary>
+        /// Sayfalarin bulundugu klasor. Derleme ciktisinin yaninda duruyor, cunku
+        /// WebUI/** iceriGi csproj tarafindan cikti klasorune kopyalaniyor.
+        /// </summary>
+        internal static string RootFolder
+        {
+            get
+            {
+                return Path.Combine(
+                    Path.GetDirectoryName(Application.ExecutablePath) ?? ".", "WebUI");
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) view.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+}

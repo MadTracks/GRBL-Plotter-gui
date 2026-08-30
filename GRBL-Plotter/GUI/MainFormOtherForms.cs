@@ -859,6 +859,39 @@ namespace GrblPlotter
             Form frmAbout = new AboutForm();
             frmAbout.ShowDialog();
         }
+
+        #region webui
+        /* Faz 4 baslangici: web arayuz adalari once ayri pencerede dogrulaniyor.
+         * Menu ogesi Designer yerine kodla ekleniyor - uretilmis dosyaya ve resx e
+         * dokunmadan, tek satirla geri alinabilsin diye. */
+
+        private WebUI.WebPanelForm _webui_form;
+
+        private void InstallWebUiMenu()
+        {
+            ToolStripItemCollection menu = setupToolStripMenuItem1.Owner.Items;
+            int at = menu.IndexOf(setupToolStripMenuItem1);
+            ToolStripMenuItem item = new ToolStripMenuItem("Web arayüzü (tanı)");
+            item.Click += FormOpenWebUiProbe;
+            menu.Insert(at + 1, item);
+        }
+
+        private void FormOpenWebUiProbe(object sender, EventArgs e)
+        {
+            if (_webui_form == null)
+            {
+                _webui_form = new WebUI.WebPanelForm("Web arayüzü — tanı", "probe/index.html");
+                _webui_form.FormClosed += (s, a) => _webui_form = null;
+                _webui_form.MessageReceived += (s, json) =>
+                {
+                    Logger.Info("WebUI mesaji: {0}", json);
+                    _webui_form.Post("{\"ok\":true,\"echo\":" + json + "}");
+                };
+                _webui_form.Show(this);
+            }
+            else { _webui_form.Visible = true; _webui_form.WindowState = FormWindowState.Normal; }
+        }
+        #endregion
         #endregion
     }
 }

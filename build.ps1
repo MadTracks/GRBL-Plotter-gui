@@ -29,6 +29,13 @@ if (-not $vsPath) { throw "MSBuild içeren bir Visual Studio kurulumu bulunamad�
 $msbuild = Join-Path $vsPath "MSBuild\Current\Bin\MSBuild.exe"
 if (-not (Test-Path $msbuild)) { throw "MSBuild.exe bulunamadı: $msbuild" }
 
+# packages/ git'te yok sayiliyor, yani temiz bir klonda paketler eksik olur.
+# packages.config tarzi projeler icin restore ayri bir cagri: -t:restore tek basina
+# yalnizca PackageReference'i geri yukluyor.
+Write-Host "==> Restoring packages" -ForegroundColor Cyan
+& $msbuild "$root\GRBL-Plotter.sln" -t:restore -p:RestorePackagesConfig=true -v:quiet -nologo
+if ($LASTEXITCODE -ne 0) { throw "Paket geri yukleme basarisiz." }
+
 Write-Host "==> Building main project ($Configuration)" -ForegroundColor Cyan
 & $msbuild "$root\GRBL-Plotter.sln" -p:Configuration=$Configuration -p:Platform="Any CPU" -v:minimal -nologo -m
 if ($LASTEXITCODE -ne 0) { throw "Ana proje derlemesi başarısız." }

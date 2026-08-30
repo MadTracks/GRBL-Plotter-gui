@@ -1,0 +1,150 @@
+/*  Yön C'nin tasarım dili — tek kaynak.
+ *
+ *  Değerler design/*.dc.html mockup'larından birebir alındı. Yeni bir renk ya da
+ *  aralık uydurmadan önce buraya bak: burada yoksa muhtemelen gerekmiyor.
+ *
+ *  Yazı tipi notu: IBM Plex henüz gömülü değil, yedek yığına düşüyor. Görünümün
+ *  mockup'la birebir olması için gömülmesi gerekiyor — internetsiz makinede
+ *  Google Fonts çalışmaz.
+ */
+
+:root {
+  /* yüzeyler */
+  --bg:            #f4f2ef;
+  --panel:         #ffffff;
+  --panel-alt:     #fbfaf8;
+  --surface:       #eeeae4;
+
+  /* metin */
+  --ink:           #1c1a17;
+  --muted:         #6b655d;
+  --muted-2:       #9b948a;
+  --faint:         #c9c2b8;
+
+  /* çizgiler */
+  --line:          #ddd8d0;
+  --line-soft:     #f0ece5;
+
+  /* anlam taşıyan renkler */
+  --accent:        #a2540b;   /* eylem, çalışıyor */
+  --accent-tint:   #fdf6ee;
+  --ok:            #3f6b4f;   /* bağlı, boşta */
+  --alarm:         #9a2f2f;   /* durdur, alarm */
+
+  /* kalem renkleri — katman listesi ve 2B önizleme */
+  --pen-blue:      #2f6f9e;
+  --pen-red:       #b33b3b;
+  --pen-green:     #5c8a4a;
+
+  /* tipografi */
+  --font:          'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-mono:     'IBM Plex Mono', 'Cascadia Mono', Consolas, monospace;
+  --fs-label:      11px;   /* büyük harf başlıklar, mono göstergeler */
+  --fs-body:       13px;
+  --fs-title:      15px;
+  --fs-readout:    26px;   /* Çalıştırma modundaki konum */
+
+  /* geometri */
+  --radius:        3px;
+  --radius-group:  4px;    /* segment denetiminin dış kabı */
+  --gap:           12px;
+  --pad-panel:     14px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  /* WebView2 içinde metin seçimi ve sürükleme bir arayüz panelinde kaza kaynağı */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Girdi alanlarında seçim geri açılıyor */
+input, textarea, [contenteditable] { user-select: text; -webkit-user-select: text; }
+
+a { color: var(--accent); }
+a:hover { color: #7d400a; }
+
+/*  Sık kullanılan parçalar — mockup'taki ölçülerle.  */
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.panel-head {
+  padding: 11px var(--pad-panel);
+  border-bottom: 1px solid var(--line);
+  font-weight: 500;
+}
+
+.label {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+}
+
+.mono { font-family: var(--font-mono); }
+
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-alt);
+  font-weight: 500;
+}
+
+.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.chip.running .dot { background: var(--accent); }
+.chip.alarm .dot { background: var(--alarm); }
+
+.btn {
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.btn:hover { background: var(--panel-alt); }
+
+.btn-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.btn-primary:hover { background: #8d4809; }
+
+.btn-danger {
+  border-color: var(--alarm);
+  background: var(--alarm);
+  color: #ffffff;
+  font-weight: 500;
+}

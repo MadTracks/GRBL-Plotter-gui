@@ -233,6 +233,7 @@ namespace GrblPlotter
             // Use the Constructor in a Windows Form for ensuring that initialization is done properly.
             // Use load event: code that requires the window size and location to be known.
             SetGUISize();               // resize GUI arcodring last size and check if within display in MainFormUpdate.cs
+            InstallWebUiMenu();         // Faz 4: web arayuz adasi menu ogesi
 
             if (Properties.Settings.Default.guiCheckUpdate)
             {
