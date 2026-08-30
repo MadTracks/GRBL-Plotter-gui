@@ -9,30 +9,30 @@
     {
       "id": "yon-a",
       "x": 0,
-      "y": -190,
-      "w": 460,
-      "text": "YÖN A · AKIŞ\nEksen: sıralı rehberlik.\n\nSol rayda işin dört adımı var; her an yalnızca bir adımın denetimleri görünüyor. 30 pencere dörde iniyor, geri kalanı 'Araçlar' altında.\n\nEn az kafa karıştıran seçenek — yeni kullanıcı ne yapacağını okuyor.\n\nBedeli: ileri kullanıcı sürekli adım değiştiriyor. Ölçeği bir kez daha kurcalamak için 2. adıma dönmek gerekiyor."
+      "y": -300,
+      "w": 640,
+      "text": "YÖN A · AKIŞ\nEksen: sıralı rehberlik.\n\nSol rayda işin dört adımı var; her an yalnızca bir adımın denetimleri görünüyor. 30 pencere dörde iniyor, geri kalanı 'Araçlar' altında.\n\nEn az kafa karıştıran seçenek — yeni kullanıcı ne yapacağını okuyor.\n\nBedeli: ileri düzey kullanıcı sürekli adım değiştiriyor. Ölçeği bir kez daha kurcalamak için 2. adıma dönmek gerekiyor."
     },
     {
       "id": "yon-b",
       "x": 1560,
-      "y": -190,
-      "w": 460,
+      "y": -300,
+      "w": 640,
       "text": "YÖN B · TUVAL\nEksen: nesne merkezli, tuval her şey.\n\n2B görünüm tüm pencere. Sağdaki inceleyici seçilen şeye göre değişiyor. G-code çekmecede, jog yüzen kart.\n\nGörsel iş için en akıcısı; Figma/Fusion alışkanlığı olan için tanıdık.\n\nBedeli: G-code metni ikinci sınıf vatandaş oluyor. Kodu okuyarak çalışanlar bunu kayıp sayar. Koyu tema atölyede iyi, ekran okuma için tartışmalı."
     },
     {
       "id": "yon-c",
       "x": 0,
-      "y": 1010,
-      "w": 460,
-      "text": "YÖN C · İKİ MOD  (şu an öndeki)\nEksen: bağlama göre ayrım.\n\nTek anahtar: Hazırlık (masada) / Çalıştırma (makine başında). Her mod yalnızca o an gereken şeyi gösteriyor — 192 etiket ikiye bölünüyor.\n\nÇalıştırma modunda konum büyük ve uzaktan okunuyor; bu gerçek bir güvenlik faydası.\n\nBedeli: bazı şeyler iki modda da lazım (jog hem kurulumda hem akışta). Sınırı yanlış çizersek mod değiştirme yorucu olur.\n\nNot: artboard iki modu üst üste gösteriyor; gerçekte ikisi de tam ekran."
+      "y": 950,
+      "w": 640,
+      "text": "YÖN C · İKİ MOD  (şu an öndeki)\nEksen: bağlama göre ayrım.\n\nTek anahtar: Hazırlık (masada) / Çalıştırma (makine başında). Her mod yalnızca o an gereken şeyi gösteriyor — 192 etiket ikiye bölünüyor.\n\nÇalıştırma modunda konum büyük ve uzaktan okunuyor; bu gerçek bir güvenlik faydası.\n\nBedeli: bazı şeyler iki modda da lazım (jog hem kurulumda hem akışta). Sınırı yanlış çizersek mod değiştirme yorucu olur.\n\nNot: bu çerçeve iki modu üst üste gösteriyor; gerçekte ikisi de tam ekran."
     },
     {
       "id": "yon-d",
       "x": 1560,
-      "y": 1010,
-      "w": 460,
-      "text": "YÖN D · KLASİK+\nEksen: tanıdıklığı koru, yalnızca düzelt.\n\nBugünkü üç bölge duruyor (metin | 2B | sekmeler). Değişen: tek tip aralık ve tipografi, ve 30 yüzen pencerenin sağ dokta liste haline gelmesi.\n\nEn düşük risk. Mevcut kullanıcı hiçbir şey kaybetmiyor, kas hafızası duruyor.\n\nBedeli: temel sorunu çözmüyor. Üç iş hâlâ aynı anda ekranda; 'sade' hedefine en uzak seçenek."
+      "y": 950,
+      "w": 640,
+      "text": "YÖN D · KLASİK+\nEksen: tanıdıklığı koru, yalnızca düzelt.\n\nBugünkü üç bölge duruyor (metin | 2B | sekmeler). Değişen: tek tip aralık ve tipografi, bir de 30 yüzen pencerenin sağ dokta liste haline gelmesi.\n\nEn düşük risk. Mevcut kullanıcı hiçbir şey kaybetmiyor, kas hafızası duruyor.\n\nBedeli: temel sorunu çözmüyor. Üç iş hâlâ aynı anda ekranda; 'sade' hedefine en uzak seçenek."
     }
   ],
   "launch": { "view": "canvas" }
