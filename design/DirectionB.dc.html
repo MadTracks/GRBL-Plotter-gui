@@ -1,0 +1,168 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+  <style>
+    body { margin: 0; }
+    a { color: #a2540b; } a:hover { color: #7d400a; }
+  </style>
+</helmet>
+
+<div style="width: 1440px; height: 900px; position: relative; background: #171614; color: #eceae6; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; font-size: 13px; overflow: hidden;">
+
+  <!-- tuval -->
+  <svg width="1440" height="900" viewBox="0 0 1440 900" style="position: absolute; inset: 0;">
+    <defs>
+      <pattern id="gB" width="40" height="40" patternUnits="userSpaceOnUse">
+        <path d="M40 0H0V40" fill="none" stroke="#211f1c" stroke-width="1"/>
+      </pattern>
+    </defs>
+    <rect width="1440" height="900" fill="url(#gB)"/>
+    <rect x="430" y="200" width="600" height="470" fill="none" stroke="#33302b" stroke-width="1" stroke-dasharray="5 5"/>
+    <path d="M510 610 L510 320 Q510 292 538 292 L922 292 Q950 292 950 320 L950 610 Z" fill="none" stroke="#eceae6" stroke-width="1.8"/>
+    <circle cx="640" cy="400" r="44" fill="none" stroke="#eceae6" stroke-width="1.8"/>
+    <circle cx="810" cy="400" r="44" fill="none" stroke="#a2540b" stroke-width="2.4"/>
+    <path d="M570 500 L890 500" stroke="#eceae6" stroke-width="1.8"/>
+    <path d="M570 545 L740 545" stroke="#eceae6" stroke-width="1.8"/>
+    <path d="M950 610 L1030 660" stroke="#4a453e" stroke-width="1" stroke-dasharray="4 4"/>
+    <!-- seçim tutamakları -->
+    <rect x="762" y="352" width="96" height="96" fill="none" stroke="#a2540b" stroke-width="1" stroke-dasharray="3 3"/>
+    <rect x="758" y="348" width="7" height="7" fill="#a2540b"/>
+    <rect x="855" y="348" width="7" height="7" fill="#a2540b"/>
+    <rect x="758" y="445" width="7" height="7" fill="#a2540b"/>
+    <rect x="855" y="445" width="7" height="7" fill="#a2540b"/>
+  </svg>
+
+  <!-- üst araç şeridi -->
+  <div style="position: absolute; top: 16px; left: 16px; right: 16px; height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: rgba(30,28,25,0.94); border: 1px solid #33302b; border-radius: 4px;">
+    <div style="font-weight: 600; font-size: 13px; padding-right: 6px;">GRBL-Plotter</div>
+    <div style="width: 1px; height: 18px; background: #33302b;"></div>
+    <div style="display: flex; gap: 2px;">
+      <div style="padding: 6px 10px; border-radius: 3px; color: #b4aea4;">Dosya</div>
+      <div style="padding: 6px 10px; border-radius: 3px; color: #b4aea4;">Düzenle</div>
+      <div style="padding: 6px 10px; border-radius: 3px; color: #b4aea4;">Görünüm</div>
+      <div style="padding: 6px 10px; border-radius: 3px; color: #b4aea4;">Makine</div>
+    </div>
+    <div style="width: 1px; height: 18px; background: #33302b;"></div>
+    <div style="display: flex; gap: 4px;">
+      <div style="width: 30px; height: 30px; border-radius: 3px; background: #2a2724; display: flex; align-items: center; justify-content: center;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#eceae6" stroke-width="1.6"><path d="M3 3l7 17 2.5-7.5L20 10z"/></svg>
+      </div>
+      <div style="width: 30px; height: 30px; border-radius: 3px; display: flex; align-items: center; justify-content: center;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b4aea4" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="1"/></svg>
+      </div>
+      <div style="width: 30px; height: 30px; border-radius: 3px; display: flex; align-items: center; justify-content: center;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b4aea4" stroke-width="1.6"><circle cx="12" cy="12" r="8"/></svg>
+      </div>
+      <div style="width: 30px; height: 30px; border-radius: 3px; display: flex; align-items: center; justify-content: center;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b4aea4" stroke-width="1.6"><path d="M4 20 L20 4"/><path d="M4 12 L12 4"/></svg>
+      </div>
+    </div>
+    <div style="flex-grow: 1;"></div>
+    <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #8f8880;">kapak-plakasi.svg</div>
+    <div style="width: 1px; height: 18px; background: #33302b;"></div>
+    <div style="display: flex; align-items: center; gap: 8px; padding: 5px 11px; border: 1px solid #33302b; border-radius: 3px;">
+      <span style="width: 7px; height: 7px; border-radius: 50%; background: #6aa87f;"></span>
+      <span style="font-weight: 500;">COM3 · Idle</span>
+    </div>
+  </div>
+
+  <!-- sağ inceleyici -->
+  <div style="position: absolute; top: 78px; right: 16px; width: 300px; bottom: 16px; background: rgba(30,28,25,0.94); border: 1px solid #33302b; border-radius: 4px; display: flex; flex-direction: column;">
+    <div style="padding: 14px 16px; border-bottom: 1px solid #33302b; display: flex; align-items: center; gap: 9px;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a2540b" stroke-width="1.8"><circle cx="12" cy="12" r="8"/></svg>
+      <span style="font-weight: 600;">Seçili yol</span>
+      <div style="flex-grow: 1;"></div>
+      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #8f8880;">#id 27</span>
+    </div>
+
+    <div style="padding: 16px; display: flex; flex-direction: column; gap: 18px;">
+
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: #8f8880;">Geometri</div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; background: #232120; border: 1px solid #33302b; border-radius: 3px; font-family: 'IBM Plex Mono', monospace; font-size: 12px;"><span style="color: #8f8880;">X</span><span>62.40</span></div>
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; background: #232120; border: 1px solid #33302b; border-radius: 3px; font-family: 'IBM Plex Mono', monospace; font-size: 12px;"><span style="color: #8f8880;">Y</span><span>41.10</span></div>
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; background: #232120; border: 1px solid #33302b; border-radius: 3px; font-family: 'IBM Plex Mono', monospace; font-size: 12px;"><span style="color: #8f8880;">Ø</span><span>17.60</span></div>
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; background: #232120; border: 1px solid #33302b; border-radius: 3px; font-family: 'IBM Plex Mono', monospace; font-size: 12px;"><span style="color: #8f8880;">°</span><span>0.00</span></div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: #8f8880;">Kalem</div>
+        <div style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: #232120; border: 1px solid #33302b; border-radius: 3px;">
+          <span style="width: 15px; height: 15px; border-radius: 2px; background: #2f6f9e;"></span>
+          <span>Mavi 0.5</span>
+          <div style="flex-grow: 1;"></div>
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #8f8880;">1.230 mm</span>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: #8f8880;">İşlemler</div>
+        <div style="display: flex; flex-direction: column; gap: 5px;">
+          <div style="padding: 8px 11px; background: #232120; border: 1px solid #33302b; border-radius: 3px;">Yolu ters çevir</div>
+          <div style="padding: 8px 11px; background: #232120; border: 1px solid #33302b; border-radius: 3px;">Yolu kopyala</div>
+          <div style="padding: 8px 11px; background: #232120; border: 1px solid #33302b; border-radius: 3px;">İlk noktayı işaretle</div>
+        </div>
+      </div>
+
+    </div>
+
+    <div style="flex-grow: 1;"></div>
+
+    <div style="padding: 14px 16px; border-top: 1px solid #33302b; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #8f8880; display: flex; flex-direction: column; gap: 5px;">
+      <div style="display: flex; justify-content: space-between;"><span>Toplam</span><span style="color: #eceae6;">146.2 × 103.4 mm</span></div>
+      <div style="display: flex; justify-content: space-between;"><span>Satır</span><span style="color: #eceae6;">1 240</span></div>
+    </div>
+  </div>
+
+  <!-- sol alt: G-code çekmecesi (kapalı) -->
+  <div style="position: absolute; left: 16px; bottom: 16px; width: 300px; background: rgba(30,28,25,0.94); border: 1px solid #33302b; border-radius: 4px;">
+    <div style="padding: 11px 14px; display: flex; align-items: center; gap: 9px;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b4aea4" stroke-width="1.8"><path d="M6 15l6-6 6 6"/></svg>
+      <span style="font-weight: 500;">G-code</span>
+      <div style="flex-grow: 1;"></div>
+      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #8f8880;">1 240 satır</span>
+    </div>
+  </div>
+
+  <!-- sağ alt üstünde: jog kartı -->
+  <div style="position: absolute; right: 332px; bottom: 16px; width: 216px; background: rgba(30,28,25,0.94); border: 1px solid #33302b; border-radius: 4px; padding: 14px; display: flex; flex-direction: column; gap: 12px;">
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <span style="font-weight: 500;">Jog</span>
+      <div style="flex-grow: 1;"></div>
+      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #8f8880;">1.0 mm</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px;">
+      <div></div>
+      <div style="height: 40px; background: #232120; border: 1px solid #33302b; border-radius: 3px; display: flex; align-items: center; justify-content: center;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#eceae6" stroke-width="1.8"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></div>
+      <div></div>
+      <div style="height: 40px; background: #232120; border: 1px solid #33302b; border-radius: 3px; display: flex; align-items: center; justify-content: center;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#eceae6" stroke-width="1.8"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></div>
+      <div style="height: 40px; background: #232120; border: 1px solid #33302b; border-radius: 3px; display: flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #8f8880;">0,0</div>
+      <div style="height: 40px; background: #232120; border: 1px solid #33302b; border-radius: 3px; display: flex; align-items: center; justify-content: center;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#eceae6" stroke-width="1.8"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg></div>
+      <div></div>
+      <div style="height: 40px; background: #232120; border: 1px solid #33302b; border-radius: 3px; display: flex; align-items: center; justify-content: center;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#eceae6" stroke-width="1.8"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></svg></div>
+      <div></div>
+    </div>
+  </div>
+
+  <!-- alt orta: konum -->
+  <div style="position: absolute; left: 332px; bottom: 16px; right: 564px; height: 42px; display: flex; align-items: center; gap: 22px; padding: 0 16px; background: rgba(30,28,25,0.94); border: 1px solid #33302b; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #8f8880;">
+    <span>WPos <span style="color: #eceae6;">0.000  0.000  0.000</span></span>
+    <span>F <span style="color: #eceae6;">0</span></span>
+    <span>S <span style="color: #eceae6;">0</span></span>
+    <div style="flex-grow: 1;"></div>
+    <div style="padding: 5px 13px; border-radius: 3px; background: #a2540b; color: #ffffff; font-family: 'IBM Plex Sans', sans-serif; font-weight: 500; font-size: 12px;">Çalıştır</div>
+  </div>
+
+</div>
+</x-dc>
+</body>
+</html>

@@ -266,3 +266,8 @@ _Gemini*_files/
 
 # PDN-json import'unun yazdigi ara goruntuler (GCodeFromPDNJson.cs:78)
 GRBL-Plotter/data/_imageProcessing/
+
+# Tasarim tuvalinin paketlenmis ciktisi (~2.5 MB, buyugu editor kodu).
+# Kaynak design/*.dc.html + canvas.json; cikti onlardan yeniden uretiliyor.
+design/*.html
+!design/*.dc.html
