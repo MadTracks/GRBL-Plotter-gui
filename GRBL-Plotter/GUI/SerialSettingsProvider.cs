@@ -46,6 +46,8 @@ namespace GrblPlotter
         public override bool grblStreamingProtocol1 => Properties.Settings.Default.grblStreamingProtocol1;
         public override bool guiDisableProgramPause => Properties.Settings.Default.guiDisableProgramPause;
 
+        public override bool grblTranslateMessage => Properties.Settings.Default.grblTranslateMessage;
+
         /* Loglama girdileri */
         public override uint importLoggerSettings => Properties.Settings.Default.importLoggerSettings;
         public override bool guiExtendedLoggingEnabled => Properties.Settings.Default.guiExtendedLoggingEnabled;

@@ -202,3 +202,18 @@ hesaplanıp **önbelleğe alınıyor**, canlı okunmuyor: sıcak yolda her alın
 olurdu. Eskiden `static`'lerdi, artık bağlantı başına — yani bir portta "logu temizle"ye
 basmak diğer portun bayraklarını da tazelemiyor. Fark yalnızca tanılama ayrıntı düzeyinde
 ve statik durum iki portu karıştırdığı için zaten istenmiyordu.
+
+### GRBL kod tabloları
+
+Alarm, hata ve ayar kodu tabloları (`ALARM:1` → "Hard limit has been triggered…")
+uygulamanın `Resources.resx`'inde `ResXFileRef` olarak duruyordu; motor tabloyu görmek
+için uygulamaya bağımlıydı.
+
+Kanca **eklemedik**: kuralı uyguladık — bilgi Core'a aitse tipi taşı. Üç CSV artık
+Core'da gömülü kaynak, `GrblCodeTables` okuyor. Hepsi saf ASCII (ölçüldü), o yüzden eski
+Windows-1252 okuması ile UTF-8 okuması aynı sonucu veriyor. `serial-status-alarm.txt`
+golden'ı alarm metnini birebir içeriyor ve değişmedi — yani içerik gerçekten aynı.
+
+Gömülü kaynak adı `RootNamespace` + klasör + dosya, yani `GrblPlotter.Resources.…`;
+`AssemblyName` (`GrblPlotter.Core`) değil. Ad yanlışsa `GrblCodeTables` mevcut kaynakları
+listeleyen bir istisna atıyor.

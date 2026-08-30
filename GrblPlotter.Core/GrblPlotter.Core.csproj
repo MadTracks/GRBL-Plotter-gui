@@ -83,6 +83,7 @@
     <Compile Include="DeviceProfile.cs" />
     <Compile Include="Dimensions.cs" />
     <Compile Include="GcodeDefaultsApplied.cs" />
+    <Compile Include="GrblCodeTables.cs" />
     <Compile Include="GcodeGeometry.cs" />
     <Compile Include="Graphic2GCode.cs" />
     <Compile Include="Graphic2GCodeMove.cs" />
@@ -124,6 +125,13 @@
     <Compile Include="XML.cs" />
     <Compile Include="XmlMarker.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- GRBL kod tablolari: protokol verisi, motorun bilgisi. Eskiden uygulamanin
+         Resources.resx dosyasindaydi. -->
+    <EmbeddedResource Include="Resources\alarm_codes_en_US.csv" />
+    <EmbeddedResource Include="Resources\error_codes_en_US.csv" />
+    <EmbeddedResource Include="Resources\setting_codes_en_US.csv" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

@@ -1633,9 +1633,6 @@
     <Content Include="data\examples\heightmap_lens.map">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <None Include="Resources\alarm_codes_en_US.csv" />
-    <None Include="Resources\error_codes_en_US.csv" />
-    <None Include="Resources\setting_codes_en_US.csv" />
     <Content Include="data\examples\heightmap_pfennig.map">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

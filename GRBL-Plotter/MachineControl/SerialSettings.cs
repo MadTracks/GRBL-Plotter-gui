@@ -50,6 +50,9 @@ namespace GrblPlotter
         public virtual bool grblStreamingProtocol1 => false;
         public virtual bool guiDisableProgramPause => false;
 
+        /// <summary>Denetleyici mesajlarini yerellestir mi.</summary>
+        public virtual bool grblTranslateMessage => false;
+
         /* Loglama girdileri - turetilmis bayraklari GrblConnection.RefreshLogging
          * hesapliyor. */
         public virtual uint importLoggerSettings => 0;

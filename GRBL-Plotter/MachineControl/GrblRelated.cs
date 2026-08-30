@@ -111,21 +111,21 @@ namespace GrblPlotter
 
         public static void Init()   // initialize lists
         {
-            SetMessageString(ref messageAlarmCodes, Properties.Resources.alarm_codes_en_US);
-            SetMessageString(ref messageErrorCodes, Properties.Resources.error_codes_en_US);
-            SetMessageString(ref messageSettingCodes, Properties.Resources.setting_codes_en_US);
+            SetMessageString(ref messageAlarmCodes, GrblCodeTables.Alarm);
+            SetMessageString(ref messageErrorCodes, GrblCodeTables.Error);
+            SetMessageString(ref messageSettingCodes, GrblCodeTables.Setting);
 
             //    public enum grblState { idle, run, hold, jog, alarm, door, check, home, sleep, probe, unknown };
-            statusConvert[0].msg = "Idle"; statusConvert[0].text = Localization.GetString("grblIdle"); statusConvert[0].state = GrblState.idle; statusConvert[0].color = Color.Lime;
-            statusConvert[1].msg = "Run"; statusConvert[1].text = Localization.GetString("grblRun"); statusConvert[1].state = GrblState.run; statusConvert[1].color = Color.Yellow;
-            statusConvert[2].msg = "Hold"; statusConvert[2].text = Localization.GetString("grblHold"); statusConvert[2].state = GrblState.hold; statusConvert[2].color = Color.YellowGreen;
-            statusConvert[3].msg = "Jog"; statusConvert[3].text = Localization.GetString("grblJog"); statusConvert[3].state = GrblState.jog; statusConvert[3].color = Color.LightGreen;
-            statusConvert[4].msg = "Alarm"; statusConvert[4].text = Localization.GetString("grblAlarm"); statusConvert[4].state = GrblState.alarm; statusConvert[4].color = Color.Red;
-            statusConvert[5].msg = "Door"; statusConvert[5].text = Localization.GetString("grblDoor"); statusConvert[5].state = GrblState.door; statusConvert[5].color = Color.Orange;
-            statusConvert[6].msg = "Check"; statusConvert[6].text = Localization.GetString("grblCheck"); statusConvert[6].state = GrblState.check; statusConvert[6].color = Color.Orange;
-            statusConvert[7].msg = "Home"; statusConvert[7].text = Localization.GetString("grblHome"); statusConvert[7].state = GrblState.home; statusConvert[7].color = Color.Magenta;
-            statusConvert[8].msg = "Sleep"; statusConvert[8].text = Localization.GetString("grblSleep"); statusConvert[8].state = GrblState.sleep; statusConvert[8].color = Color.Yellow;
-            statusConvert[9].msg = "Probe"; statusConvert[9].text = Localization.GetString("grblProbe"); statusConvert[9].state = GrblState.probe; statusConvert[9].color = Color.LightBlue;
+            statusConvert[0].msg = "Idle"; statusConvert[0].text = AppHost.Localize("grblIdle"); statusConvert[0].state = GrblState.idle; statusConvert[0].color = Color.Lime;
+            statusConvert[1].msg = "Run"; statusConvert[1].text = AppHost.Localize("grblRun"); statusConvert[1].state = GrblState.run; statusConvert[1].color = Color.Yellow;
+            statusConvert[2].msg = "Hold"; statusConvert[2].text = AppHost.Localize("grblHold"); statusConvert[2].state = GrblState.hold; statusConvert[2].color = Color.YellowGreen;
+            statusConvert[3].msg = "Jog"; statusConvert[3].text = AppHost.Localize("grblJog"); statusConvert[3].state = GrblState.jog; statusConvert[3].color = Color.LightGreen;
+            statusConvert[4].msg = "Alarm"; statusConvert[4].text = AppHost.Localize("grblAlarm"); statusConvert[4].state = GrblState.alarm; statusConvert[4].color = Color.Red;
+            statusConvert[5].msg = "Door"; statusConvert[5].text = AppHost.Localize("grblDoor"); statusConvert[5].state = GrblState.door; statusConvert[5].color = Color.Orange;
+            statusConvert[6].msg = "Check"; statusConvert[6].text = AppHost.Localize("grblCheck"); statusConvert[6].state = GrblState.check; statusConvert[6].color = Color.Orange;
+            statusConvert[7].msg = "Home"; statusConvert[7].text = AppHost.Localize("grblHome"); statusConvert[7].state = GrblState.home; statusConvert[7].color = Color.Magenta;
+            statusConvert[8].msg = "Sleep"; statusConvert[8].text = AppHost.Localize("grblSleep"); statusConvert[8].state = GrblState.sleep; statusConvert[8].color = Color.Yellow;
+            statusConvert[9].msg = "Probe"; statusConvert[9].text = AppHost.Localize("grblProbe"); statusConvert[9].state = GrblState.probe; statusConvert[9].color = Color.LightBlue;
             statusConvert[10].msg = "Marlin"; statusConvert[10].text = "Marlin mode"; statusConvert[10].state = GrblState.Marlin; statusConvert[10].color = Color.Yellow;
 
             settings.Clear();
@@ -367,7 +367,7 @@ namespace GrblPlotter
             {
                 if (state == statusConvert[i].state)
                 {
-                    if (Properties.Settings.Default.grblTranslateMessage)
+                    if (SerialSettings.Current.grblTranslateMessage)
                         return statusConvert[i].text;
                     else
                         return statusConvert[i].state.ToString();
