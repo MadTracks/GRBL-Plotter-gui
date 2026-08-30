@@ -34,7 +34,7 @@ namespace GrblPlotter
             if (disposing && (components != null))
             {
 				components.Dispose();
-				timerSerial.Dispose();
+				connection?.Dispose();
             //    reader.Dispose();		// dispose in ControlSerialForm.cs line 270
             //    ClientEthernet.Close();
             }

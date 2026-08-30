@@ -12,7 +12,7 @@ Studio'nun full MSBuild'i ile derleniyor. SDK tarzı test projesi ise `dotnet` i
 Bu makinedeki VS'de .NET SDK bileşeni kurulu değil. `build.ps1` sırayı garanti eder;
 atlarsan testler bayat bir binary'ye karşı koşar.
 
-- `.\build.ps1` — Core + ana proje + 96 test (~2 dk)
+- `.\build.ps1` — Core + ana proje + 117 test (~2 dk)
 - `.\build.ps1 -SkipTests` — yalnız derleme
 - `.\build.ps1 -UpdateGolden` — golden dosyaları yeniden üret
 
@@ -139,14 +139,20 @@ kontrolüne ve hiçbir WinForms API'sine dokunmuyor — bu ölçüldü, tahmin d
 de kalmadı: `UpdateControls` (~15 kontrol) ve `RenderMachineState` (9 etiket) kancaya
 alındı.
 
-Hâlâ formda duran altı metodu çağırıyor: `ExternalCOMReady`, `GetTimeStampString`,
-`LogError`, `SendResetEvent`, `ListAccessoryStateRunTime`, `UpdateLogging`. Hiçbiri UI'a
-dokunmuyor; son ikisi hâlâ `Properties.Settings`'i doğrudan okuyor ama formda
-oldukları için taşındıklarında çözülecek.
+Hâlâ formda duran beş metodu çağırıyor: `ExternalCOMReady`, `GetTimeStampString`,
+`LogError`, `SendResetEvent`, `ListAccessoryStateRunTime`. Hiçbiri UI'a dokunmuyor;
+sonuncusu hâlâ `Properties.Settings`'i doğrudan okuyor ama formda olduğu için
+taşındığında çözülecek.
 
 Ayrıştırmanın kullandığı form alanlarının hepsi `GrblConnection`a taşındı - geri
 sayımlar, loglama anahtarları, feed/spindle ezme, eksen sayısı, Marlin bayrakları,
-satır sonları. Geriye tek bir alan kaldı: `timerSerial`.
+satır sonları ve yoklama zamanlayıcısı. Geriye `Logger` (NLog statiği) ve `connection`ın
+kendisi kaldı.
+
+Zamanlayıcı `GrblConnection`da çünkü "her N ms bir `?` gönder" protokol davranışı;
+`System.Timers.Timer`'ın UI bağımlılığı yok. Vuruş işleyicisi hâlâ formda, o yüzden form
+`connection.Tick`'e abone oluyor ve `Dispose` bağlantıya devredildi. Ayrıştırma yalnızca
+`PollInterval` okuyor - geri sayımların kaç vuruş süreceğini ondan hesaplıyor.
 
 **Dikkat: iki ayrı `axisCount` var.** Biri formundu (artık `connection.AxisCount`),
 diğeri statik `Grbl.axisCount`. Adları aynı olduğu için nitelikli erişim

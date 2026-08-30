@@ -210,7 +210,7 @@ namespace GrblPlotter
                     connection.State = GrblState.Marlin;
                     rtsrResponse--;
                     if (connection.ShowStatusReport) connection.Log(connection.RxString);
-                    //                    timerSerial.Interval = 250;
+                    //                    connection.PollInterval = 250;
                 }
                 else
                     connection.Log(connection.RxString);
@@ -391,7 +391,7 @@ namespace GrblPlotter
                 mParserState.changed = false;
             }
             if (isHoming)
-            { isHoming = false; rtsrResponse = 0; connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval); }
+            { isHoming = false; rtsrResponse = 0; connection.CountMissingStatusReport = (int)(10000 / connection.PollInterval); }
 
             if (!waitForOk)
             {
@@ -713,7 +713,7 @@ namespace GrblPlotter
             connection.Machine.A = "";
             connection.MachineStateChanged();
             connection.LastError = "";
-            timerSerial.Enabled = true;
+            connection.PollingEnabled = true;
         }
 
         public void ReadSettings()
@@ -880,8 +880,8 @@ namespace GrblPlotter
         /***** process $$ *****/
         private void ProcessGrblUserQuery(string rxStringTmp)	// see also FeedBackSettings
         {
-            timerSerial.Interval = Grbl.pollInterval;
-            connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval);
+            connection.PollInterval = Grbl.pollInterval;
+            connection.CountMissingStatusReport = (int)(10000 / connection.PollInterval);
 
             try
             {
@@ -1173,7 +1173,7 @@ namespace GrblPlotter
                                 sendBuffer.LineWasSent();		// mark as sent
                                 sendBuffer.LineWasReceived();   // mark as received, because will not get 'ok'
                             }
-                            connection.CountPreventIdle = (int)(1000 / timerSerial.Interval); // wait 1 sec, give 2nd grbl a chance to change from IDLE to run
+                            connection.CountPreventIdle = (int)(1000 / connection.PollInterval); // wait 1 sec, give 2nd grbl a chance to change from IDLE to run
                             connection.Peer2.Busy = false;
                         }
                         // If connected and command is for 3rd serial com 					
@@ -1208,7 +1208,7 @@ namespace GrblPlotter
                                 sendBuffer.LineWasSent();		// mark as sent
                                 sendBuffer.LineWasReceived();   // mark as received, because will not get 'ok'
                             }
-                            connection.CountPreventIdle = (int)(1000 / timerSerial.Interval); // wait 1 sec, give 3rd com a chance to change from IDLE to busy
+                            connection.CountPreventIdle = (int)(1000 / connection.PollInterval); // wait 1 sec, give 3rd com a chance to change from IDLE to busy
                             connection.Peer3.Busy = false;
                         }
                         // If one grbl, or 2 grbl and command is for 1st						
@@ -1281,7 +1281,7 @@ namespace GrblPlotter
 
                             // wait 1 sec, give 1st grbl a chance to change from IDLE
                             //                   if (connection.Peer2.InUse || connection.Peer3.InUse)
-                            //                      connection.CountPreventIdle2nd = (int)(1000/timerSerial.Interval); // wait 1 sec
+                            //                      connection.CountPreventIdle2nd = (int)(1000/connection.PollInterval); // wait 1 sec
                         }
                         if ((connection.Peer2.InUse && !connection.Peer2.IsReady())
                             || (connection.Peer3.InUse && !connection.Peer3.IsReady()))
@@ -1429,8 +1429,8 @@ namespace GrblPlotter
                 Grbl.RX_BUFFER_SIZE = (int)SerialSettings.Current.grblBufferSize;
             grblBufferSize = Grbl.RX_BUFFER_SIZE;  //rx bufer size of grbl on arduino 127
             grblBufferFree = Grbl.RX_BUFFER_SIZE;
-            timerSerial.Interval = Grbl.pollInterval;
-            connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval);
+            connection.PollInterval = Grbl.pollInterval;
+            connection.CountMissingStatusReport = (int)(10000 / connection.PollInterval);
         }
 
         private void ResetVariables(bool resetToolCoord = false)

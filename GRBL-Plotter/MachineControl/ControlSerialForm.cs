@@ -98,7 +98,6 @@ namespace GrblPlotter
         private bool SerialPortOpenLast = false;
         private bool serialPortError = false;
 
-        private readonly System.Timers.Timer timerSerial = new System.Timers.Timer();
 
         //		private int idleInterval = 500;		// timer intervall in IDLE state
 
@@ -166,8 +165,8 @@ namespace GrblPlotter
             this.Icon = Properties.Resources.Icon;
             this.Invalidate();
 
-            timerSerial.Elapsed += TimerSerial_Tick;
-            timerSerial.Interval = 1000;
+            connection.Tick += TimerSerial_Tick;
+            connection.PollInterval = 1000;
         }
         public void Set2ndSerial(ControlSerialForm handle)
         {
@@ -234,8 +233,8 @@ namespace GrblPlotter
             if (Properties.Settings.Default.serialMinimize)
                 AddToLog("\nForm will be reduced after connecting");
 
-            timerSerial.Enabled = true;
-            timerSerial.Start();
+            connection.PollingEnabled = true;
+            connection.StartPolling();
         }
 
         private void SerialForm_FormClosing(object sender, FormClosingEventArgs e)
@@ -248,14 +247,14 @@ namespace GrblPlotter
 
                 if (connection.CountShutdown == 0)
                 {
-                    timerSerial.Stop();
+                    connection.StopPolling();
                     connection.CountShutdown = 5;
                     StopStreaming(true);    // isNotStartup = true
 				//	connection.LowLevelPerformance = false;	// hope to reduce shut-down time 2023-03-31
                     serialPort.DataReceived -= (this.SerialPort1_DataReceived); // stop receiving data
                                                                                 //    JustgrblReset();    // nötig?
-                    timerSerial.Interval = 1000;
-                    timerSerial.Start();
+                    connection.PollInterval = 1000;
+                    connection.StartPolling();
                     if (connection.LowLevelPerformance)
                         Close();
                     DisconnectFromGrbl(null, null);   // ClosePortSerial();
@@ -367,7 +366,7 @@ namespace GrblPlotter
         }
 
         /**************************************************************************
-         * Timer to retry sending data   timerSerial.Interval = grbl.pollInterval;
+         * Timer to retry sending data   connection.PollInterval = grbl.pollInterval;
          **************************************************************************/
         private void TimerSerial_Tick(object sender, EventArgs e)
         {
@@ -468,8 +467,8 @@ namespace GrblPlotter
                 {
                     if (Math.Abs(rtsrResponse) > 10)
                     {
-                        if (resetProcessed) connection.LastError = string.Format("Missing {0} Real-time Status Reports per 10 seconds. Interval:{1}", rtsrResponse, timerSerial.Interval);
-                        timerSerial.Interval += 200;    // reduce polling frequency
+                        if (resetProcessed) connection.LastError = string.Format("Missing {0} Real-time Status Reports per 10 seconds. Interval:{1}", rtsrResponse, connection.PollInterval);
+                        connection.PollInterval += 200;    // reduce polling frequency
 
                         if (connection.PortNumber == 1)
                             Grbl.lastMessage = connection.LastError;
@@ -483,7 +482,7 @@ namespace GrblPlotter
                             SerialPortDataSend("M114" + connection.LineEndTxMarlin);       // marlin
                         }
                     }
-                    connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval);
+                    connection.CountMissingStatusReport = (int)(10000 / connection.PollInterval);
                     rtsrResponse = 0;
                 }
 
@@ -543,7 +542,7 @@ namespace GrblPlotter
                 if (isStreaming)
                 {
                     if (connection.CountLoggerUpdate-- <= 0)
-                    { connection.CountLoggerUpdate = (int)(10000 / timerSerial.Interval); }
+                    { connection.CountLoggerUpdate = (int)(10000 / connection.PollInterval); }
                     if (!isStreamingRequestPause && !isStreamingPause)
                     { PreProcessStreaming(); }          // TimerSerial_Tick
 
@@ -771,7 +770,7 @@ namespace GrblPlotter
                     AddToLog("\r* Close " + actualPort + "\r");
                     UpdateControls();
                 }
-                timerSerial.Interval = 1000;
+                connection.PollInterval = 1000;
             }
             catch (Exception err)
             {
@@ -779,7 +778,7 @@ namespace GrblPlotter
                 LogError("! Closing port", err);
                 if (!flag_closeForm)
                 { UpdateControls(); }
-                timerSerial.Enabled = false;
+                connection.PollingEnabled = false;
             }
         }
         #endregion
@@ -805,7 +804,7 @@ namespace GrblPlotter
                         Logger.Error(err, "Ser:{0} Error sending reset (Ctrl-X)", connection.PortNumber);
                         ResetStreaming();
                         serialPortError = true;
-                        timerSerial.Enabled = false;
+                        connection.PollingEnabled = false;
                         DisconnectFromGrbl(null, null);   // ClosePortSerial();
                         cbPort.Text = "COM1";
                         LogError("! Error sending reset (Ctrl-X)", err);
@@ -816,7 +815,7 @@ namespace GrblPlotter
                         LogError("! Closing port", err);
                         if (!flag_closeForm)
                         { UpdateControls(); }
-                        timerSerial.Enabled = false;
+                        connection.PollingEnabled = false;
                     }
                 }
                 else
@@ -841,9 +840,9 @@ namespace GrblPlotter
             if (savePos)
             { SaveLastPos(); }
             connection.CountStateReset = 10;
-            timerSerial.Interval = Grbl.pollInterval;
+            connection.PollInterval = Grbl.pollInterval;
             UpdateGrblBufferSettings();
-            connection.CountMissingStatusReport = (int)(2000 / timerSerial.Interval);
+            connection.CountMissingStatusReport = (int)(2000 / connection.PollInterval);
             waitForIdle = false;
             waitForOk = false;
             //    rtbLog.Clear();
@@ -892,7 +891,7 @@ namespace GrblPlotter
             {
                 try
                 {
-                    timerSerial.Enabled = false;
+                    connection.PollingEnabled = false;
                     serialPort.DtrEnable = true;
                     StateReset(savePos);
                     serialPort.DiscardInBuffer();

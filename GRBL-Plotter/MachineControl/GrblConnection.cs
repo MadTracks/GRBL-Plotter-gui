@@ -14,10 +14,11 @@
  */
 
 using System;
+using System.Timers;
 
 namespace GrblPlotter
 {
-    internal sealed class GrblConnection
+    internal sealed class GrblConnection : IDisposable
     {
         private readonly Action<string> logSink;
 
@@ -249,6 +250,44 @@ namespace GrblPlotter
         /// <summary>Ucuncu port - duz bir seri cihaz, GRBL degil.</summary>
         public PeerConnection Peer3 { get; } = new PeerConnection();
 
+
+        /* Yoklama zamanlayicisi.
+         *
+         * NEDEN BURADA: "her N ms'de bir ? gonder" protokol davranisi, pencere
+         * davranisi degil. System.Timers.Timer'in UI bagimliligi yok - ayristirma
+         * tasindiginda bu da Core'a girebilir.
+         *
+         * Vurus isleyicisi hala formda (TimerSerial_Tick), o yuzden form Tick'e
+         * abone oluyor. Ayristirma yalnizca PollInterval okuyor: geri sayimlarin
+         * kac vurus surecegini ondan hesapliyor.
+         */
+        private readonly Timer pollTimer = new Timer();
+
+        /// <summary>Zamanlayicinin her vurusu.</summary>
+        public event ElapsedEventHandler Tick
+        {
+            add { pollTimer.Elapsed += value; }
+            remove { pollTimer.Elapsed -= value; }
+        }
+
+        /// <summary>Yoklama araligi (ms).</summary>
+        public double PollInterval
+        {
+            get { return pollTimer.Interval; }
+            set { pollTimer.Interval = value; }
+        }
+
+        /// <summary>Yoklama calisiyor mu.</summary>
+        public bool PollingEnabled
+        {
+            get { return pollTimer.Enabled; }
+            set { pollTimer.Enabled = value; }
+        }
+
+        public void StartPolling() { pollTimer.Start(); }
+        public void StopPolling() { pollTimer.Stop(); }
+
+        public void Dispose() { pollTimer.Dispose(); }
         public void Log(string text)
         {
             logSink?.Invoke(text);

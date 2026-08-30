@@ -121,11 +121,11 @@ namespace GrblPlotter
             Logger.Info("Set Buffer Free:{0}  Size:{1}", grblBufferFree, grblBufferSize);
 
             if (connection.LowLevelPerformance)
-            { timerSerial.Interval = Grbl.pollInterval * 2; }
+            { connection.PollInterval = Grbl.pollInterval * 2; }
             else
-            { timerSerial.Interval = Grbl.pollInterval; }
-            connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval);
-            Logger.Info("Poll frequency:{0}  max. missing reports:{1}", 1000 / timerSerial.Interval, connection.CountMissingStatusReport);
+            { connection.PollInterval = Grbl.pollInterval; }
+            connection.CountMissingStatusReport = (int)(10000 / connection.PollInterval);
+            Logger.Info("Poll frequency:{0}  max. missing reports:{1}", 1000 / connection.PollInterval, connection.CountMissingStatusReport);
 
             skipM30 = false;
             connection.LastError = "";
@@ -187,9 +187,9 @@ namespace GrblPlotter
                 SendLine("$C");         // startStreaming check
                 grblBufferSize = 100;   // reduce size to avoid fake errors
             }
-            connection.CountLoggerUpdate = (int)(10000 / timerSerial.Interval);
+            connection.CountLoggerUpdate = (int)(10000 / connection.PollInterval);
 
-            timerSerial.Stop();
+            connection.StopPolling();
 
             /***** collect subroutines, without resolving variables *****/
             #region subroutines
@@ -349,7 +349,7 @@ namespace GrblPlotter
                 streamingBuffer.Add("($END)", stopAtLine);        // add gcode line to list to send
                                                                   //    streamingBuffer.Add("()", stopAtLine);            // add gcode line to list to send
             }   // lock
-            timerSerial.Start();
+            connection.StartPolling();
 
             if (connection.LogStreamData || useSubroutine)
             {
@@ -540,7 +540,7 @@ namespace GrblPlotter
             else
             {   //if ((posPause.X != posWork.X) || (posPause.Y != posWork.Y) || (posPause.Z != posWork.Z))
                 connection.Log("++++++++++++++++++++++++++++++++++++");
-                timerSerial.Interval = Grbl.pollInterval;
+                connection.PollInterval = Grbl.pollInterval;
                 if (parserStateGC.Contains("F0"))
                 {
                     parserStateGC = parserStateGC.Replace("F0", "F100");            // Avoid missing feed rate
@@ -627,8 +627,8 @@ namespace GrblPlotter
             connection.StateChanged();
             if (connection.LowLevelPerformance)
             {
-                timerSerial.Interval = Grbl.pollInterval;   // set back original value
-                connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval);
+                connection.PollInterval = Grbl.pollInterval;   // set back original value
+                connection.CountMissingStatusReport = (int)(10000 / connection.PollInterval);
             }
         }
 
@@ -897,8 +897,8 @@ namespace GrblPlotter
             OnRaiseStreamEvent(new StreamEventArgs(streamingBuffer.MaxLineNr, streamingBuffer.MaxLineNr, 100, 0, GrblStreaming.finish));
             if (connection.LowLevelPerformance)
             {
-                timerSerial.Interval = Grbl.pollInterval;   // set back original value
-                connection.CountMissingStatusReport = (int)(10000 / timerSerial.Interval);
+                connection.PollInterval = Grbl.pollInterval;   // set back original value
+                connection.CountMissingStatusReport = (int)(10000 / connection.PollInterval);
             }
             ResetStreaming();       // sendBuffer.Clear(); streamingBuffer.Clear();
             connection.StateChanged();
@@ -941,13 +941,13 @@ namespace GrblPlotter
                 if (countDownMonitor-- > 0)
                     return;
 
-                countDownMonitor = (uint)(10 * 1000 / timerSerial.Interval); // update 10 sec.
+                countDownMonitor = (uint)(10 * 1000 / connection.PollInterval); // update 10 sec.
 
                 if (isStreamingRequestPause || isStreamingPause)
                 {
                     if (isStreamingPause)
-                        countDownMonitor = (uint)(60000 / timerSerial.Interval);     // update after one minute
-                    Logger.Info("⏱ StreamingMonitor isStreamingPause:{0} request:{1}  counter:{2}   interval:{3} ms", isStreamingPause, isStreamingRequestPause, countDownMonitor, timerSerial.Interval);
+                        countDownMonitor = (uint)(60000 / connection.PollInterval);     // update after one minute
+                    Logger.Info("⏱ StreamingMonitor isStreamingPause:{0} request:{1}  counter:{2}   interval:{3} ms", isStreamingPause, isStreamingRequestPause, countDownMonitor, connection.PollInterval);
                     return;
                 }
 

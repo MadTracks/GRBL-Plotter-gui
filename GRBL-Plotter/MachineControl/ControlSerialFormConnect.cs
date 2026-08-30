@@ -80,8 +80,8 @@ namespace GrblPlotter
                     Logger.Info("==== Connecting to {0}:{1} ====", TbEthernetIP.Text, TbEthernetPort.Text);
                     AddToLog("\nTry to connect via Ethernet - Telnet\nConnect to " + TbEthernetIP.Text + ":" + TbEthernetPort.Text + "\nIf fails, it takes up to 20 sec. to response!");
                     EventCollector.SetCommunication("CEther");
-                    timerSerial.Interval = 1000;
-                    timerSerial.Start();
+                    connection.PollInterval = 1000;
+                    connection.StartPolling();
 
                     if (int.TryParse(TbEthernetPort.Text, out int port))
                     {
@@ -109,7 +109,7 @@ namespace GrblPlotter
 
                                 ConnectionSucceed("Connect to Ethernet " + TbEthernetIP.Text + ":" + TbEthernetPort.Text);
 
-                                timerSerial.Interval = 500;             // timerReload;
+                                connection.PollInterval = 500;             // timerReload;
 
                                 CbEthernetUse.Enabled = false;
                                 BtnOpenPortEthernet.Enabled = true;
@@ -189,7 +189,7 @@ namespace GrblPlotter
                     ClientEthernet.Close();
                     AddToLog("==== Disconnected from Ethernet ====");
                 }
-                timerSerial.Interval = 1000;
+                connection.PollInterval = 1000;
                 //SaveSettings();
                 Connection = null;
                 CbEthernetUse.Enabled = true;
@@ -212,13 +212,13 @@ namespace GrblPlotter
                 Grbl.Clear();           // reset internal grbl variables
             }
 
-            timerSerial.Interval = Grbl.pollInterval;               // timerReload;
-            connection.CountMissingStatusReport = (int)(2000 / timerSerial.Interval);
+            connection.PollInterval = Grbl.pollInterval;               // timerReload;
+            connection.CountMissingStatusReport = (int)(2000 / connection.PollInterval);
 
             if (Properties.Settings.Default.serialMinimize)
-                countMinimizeForm = (int)(2000 / timerSerial.Interval);     // minimize window after 3 sec.
+                countMinimizeForm = (int)(2000 / connection.PollInterval);     // minimize window after 3 sec.
 
-            timerSerial.Enabled = true;
+            connection.PollingEnabled = true;
             serialPortError = false;
 
             connection.CountPreventOutput = 0; connection.CountPreventEvent = 0;
