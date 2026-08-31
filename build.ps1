@@ -38,10 +38,6 @@ Write-Host "==> Restoring packages" -ForegroundColor Cyan
 & $msbuild "$root\GRBL-Plotter.sln" -t:restore -p:RestorePackagesConfig=true -v:quiet -nologo
 if ($LASTEXITCODE -ne 0) { throw "Paket geri yukleme basarisiz." }
 
-# Upstream'de RunCodeAnalysis=true ve FxCop analizorleri (3.3.2) acik: tam bir
-# derleme ~615 CA uyarisi basiyor, hepsi mevcut kodda. O duvarin icinde YENI bir
-# uyari gorunmuyor - bu yuzden CA uyarilari varsayilan olarak eleniyor.
-# Derleyici uyarilari (CS) ve butun hatalar HER ZAMAN gosteriliyor.
 Write-Host "==> Building main project ($Configuration)" -ForegroundColor Cyan
 $buildOutput = & $msbuild "$root\GRBL-Plotter.sln" -p:Configuration=$Configuration -p:Platform="Any CPU" -v:minimal -nologo -m 2>&1
 $buildFailed = $LASTEXITCODE -ne 0

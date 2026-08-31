@@ -90,10 +90,24 @@
   .toggle input:checked + span::after { transform: translateX(16px); }
   .toggle input:focus-visible + span { border-color: var(--ink); }
 
-  .flag {
-    font-size: var(--fs-label); color: var(--muted-2);
-    border: 1px dashed var(--line); border-radius: var(--radius); padding: 0 5px;
+  .row .value { display: flex; align-items: center; gap: 8px; }
+  .row .value > *:first-child { flex-grow: 1; }
+  .row .value > .toggle { flex-grow: 0; }
+
+  /* Varsayılandan sapan satır: solda ince bir şerit ve geri alma düğmesi.
+     Düğme yalnızca sapmışsa görünür - 492 satırda sürekli duran bir simge
+     gürültüden başka bir şey olmaz. */
+  .row.changed { box-shadow: inset 3px 0 0 var(--accent); }
+  .reset {
+    flex-shrink: 0; width: 24px; height: 24px; padding: 0; border: 0;
+    background: none; color: var(--muted-2); font-size: 15px; line-height: 1;
+    border-radius: var(--radius); cursor: pointer; visibility: hidden;
   }
+  .row.changed .reset { visibility: visible; }
+  .reset:hover { background: var(--surface); color: var(--ink); }
+
+  #changed { border: 1px solid var(--line); cursor: pointer; }
+  #changed[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); }
 
   footer {
     flex-shrink: 0; height: 52px; display: flex; align-items: center; gap: 12px;
@@ -126,6 +140,10 @@
     <input id="q" type="search" placeholder="Ayar ara — ad, etiket ya da anahtar" autocomplete="off">
   </div>
   <div style="flex-grow:1"></div>
+  <button class="chip" id="changed" type="button" aria-pressed="false" hidden>
+    <span class="dot" style="background: var(--accent)"></span>
+    <span id="changedCount">0</span> ayar varsayılandan farklı
+  </button>
   <span id="hits" class="mono" style="color: var(--muted-2); font-size: var(--fs-label);"></span>
 </header>
 
@@ -147,6 +165,7 @@ let schema = null;      // schema.json
 let values = {};        // C#'tan gelen anlık değerler
 let current = null;     // seçili sekme (null = hepsi / arama)
 let query = '';
+let onlyChanged = false;  // "varsayılandan farklı olanlar" süzgeci
 
 /* ---- C# köprüsü ---- */
 function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
@@ -200,16 +219,57 @@ function buildNav() {
 
 /* ---- arama: ad, etiket ve anahtar üzerinde ---- */
 function matches(s) {
+  if (onlyChanged) return !isDefault(s);
   if (!query) return current === null || (s.tabLabelTr || s.tabLabel || '(gruplanmamış)') === current;
   const hay = [s.setting, s.label, s.labelTr, s.groupLabel, s.groupLabelTr, s.tabLabel, s.tabLabelTr]
     .filter(Boolean).join(' ').toLocaleLowerCase('tr');
   return hay.includes(query);
 }
 
+/* ---- varsayılandan sapma ----
+ *
+ * NEDEN GEREKLİ: arama 492 ayardan herhangi birini saniyeler içinde
+ * değiştirilebilir yapıyor, ama geri dönüş yolu yoktu. Şemada her ayarın
+ * varsayılanı zaten var.
+ *
+ * Karşılaştırma dikkatli olmalı: varsayılan tasarımcı özniteliğinden METİN
+ * olarak geliyor ("0.1", "True"), değer ise JSON'dan tipli. Ham karşılaştırma
+ * her ayarı "değiştirilmiş" gösterirdi. */
+function isDefault(s) {
+  const d = s.default;
+  const v = values[s.setting];
+  if (d === null || d === undefined) return true;      // varsayılanı bilinmiyorsa iddia etme
+  if (v === undefined) return true;                     // değer henüz gelmedi
+
+  if (s.clrType === 'bool') {
+    return (v === true || v === 'True') === (String(d).toLowerCase() === 'true');
+  }
+  if (s.clrType === 'string') return String(v ?? '') === String(d);
+
+  const a = parseFloat(String(v).replace(',', '.'));
+  const b = parseFloat(String(d).replace(',', '.'));
+  if (Number.isNaN(a) || Number.isNaN(b)) return String(v) === String(d);
+  return Math.abs(a - b) < 1e-9;
+}
+
+function changedCount() {
+  return schema.ayarlar.reduce((n, s) => n + (isDefault(s) ? 0 : 1), 0);
+}
+
+/** Üstteki "varsayılandan farklı" rozetini tazeler. */
+function updateCounts() {
+  const n = changedCount();
+  const chip = $('#changed');
+  $('#changedCount').textContent = n;
+  chip.hidden = n === 0 && !onlyChanged;
+  chip.setAttribute('aria-pressed', String(onlyChanged));
+}
+
 /* ---- bir ayar satırı ---- */
 function row(s) {
   const el = document.createElement('div');
   el.className = 'row';
+  el.dataset.key = s.setting;
 
   const name = document.createElement('div');
   name.className = 'name';
@@ -221,8 +281,34 @@ function row(s) {
     + '<span class="k">' + esc(s.setting) + '</span>';
   el.appendChild(name);
 
-  el.appendChild(control(s));
+  const right = document.createElement('div');
+  right.className = 'value';
+  right.appendChild(control(s));
+
+  // Varsayılandan sapmışsa geri dönüş yolu göster - yoksa 492 ayar arasında
+  // yanlışlıkla değiştirilen bir şeyi bulmak imkânsız.
+  const reset = document.createElement('button');
+  reset.className = 'reset';
+  reset.type = 'button';
+  reset.title = 'Varsayılana dön (' + s.default + ')';
+  reset.textContent = '↺';
+  reset.onclick = () => {
+    const d = s.clrType === 'bool' ? String(s.default).toLowerCase() === 'true'
+            : s.clrType === 'string' ? s.default
+            : Number(s.default);
+    send(s.setting, d);
+    render();
+  };
+  right.appendChild(reset);
+
+  el.appendChild(right);
+  markRow(el, s);
   return el;
+}
+
+/** Satırın "değiştirilmiş" işaretini tazeler. */
+function markRow(el, s) {
+  el.classList.toggle('changed', !isDefault(s));
 }
 
 function control(s) {
@@ -275,6 +361,13 @@ function send(key, value) {
   values[key] = value;
   post({ type: 'set', key, value });
   status('Değiştirildi: ' + key);
+
+  // Satırın işaretini ve üstteki sayacı tazele - tüm listeyi yeniden çizmek
+  // kaydırma konumunu ve odağı kaybettiriyor.
+  const el = document.querySelector('.row[data-key="' + key + '"]');
+  const s = schema.ayarlar.find(x => x.setting === key);
+  if (el && s) markRow(el, s);
+  updateCounts();
 }
 
 /* ---- çizim ---- */
@@ -283,6 +376,7 @@ function render() {
   const shown = schema.ayarlar.filter(matches);
 
   $('#hits').textContent = shown.length + ' / ' + schema.ayarlar.length;
+  updateCounts();
   for (const b of $('#nav').children) {
     b.setAttribute('aria-current', String(!query && (b.dataset.value || null) === current));
   }
@@ -321,6 +415,14 @@ $('#q').addEventListener('input', (e) => {
   render();
 });
 $('#save').onclick = () => { post({ type: 'save' }); status('Kaydediliyor…'); };
+
+// "Varsayılandan farklı olanlar" süzgeci: bir şey ters gittiğinde
+// "stoktan neyi değiştirdim?" sorusunun cevabı.
+$('#changed').onclick = () => {
+  onlyChanged = !onlyChanged;
+  if (onlyChanged) { query = ''; $('#q').value = ''; current = null; }
+  render();
+};
 </script>
 
 </body>
