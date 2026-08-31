@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WebView2 tanı</title>
+<link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/tokens.css">
 <style>
   body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
@@ -59,8 +60,17 @@
 
   // Ortam
   $('dpr').textContent = window.devicePixelRatio + '×';
-  $('font').textContent = fontStatus('IBM Plex Sans') + ' · ' + fontStatus('IBM Plex Mono')
-                        + '   [' + apiTrust() + ']';
+
+  /* Yazı tipi ölçümleri gömülü dosyalar YÜKLENDİKTEN sonra yapılmalı. Betik
+   * çalışırken ölçersek henüz yedek geçerlidir ve "kurulu değil" gibi görünür -
+   * yanlış negatif, ve tam da az önce iki tur kovaladığımız türden bir hata. */
+  $('font').textContent = 'ölçülüyor…';
+  document.fonts.ready.then(() => {
+    $('font').textContent =
+        fontStatus('IBM Plex Sans') + ' · ' + fontStatus('IBM Plex Mono')
+      + (weightsDiffer('IBM Plex Sans') ? ' · ağırlıklar ✓' : ' · ağırlıklar ✗ hepsi aynı')
+      + '   [' + apiTrust() + ']';
+  });
 
   /* Bir yazı tipinin gerçekten kullanılıp kullanılmadığını GENİŞLİK ölçerek bulur.
    *
@@ -87,6 +97,22 @@
    * yedekle çizilebildiği sürece "evet" diyor). Var olmayan bir ada da true
    * derse API'nin cevabı hiçbir şey ifade etmiyor demektir; bunu tahmin etmek
    * yerine ölçüyoruz. */
+  /* Ağırlıklar gerçekten farklı çiziliyor mu?
+   *
+   * IBM Plex Sans DEĞİŞKEN yazı tipi olarak geliyor: 400, 500 ve 600 aynı dosyayı
+   * gösteriyor (md5'leri aynı), tarayıcının onu bildirilen ağırlıkta örneklemesi
+   * bekleniyor. Örnekleme çalışmazsa hepsi 400 çizilir ve tasarım yassılaşır -
+   * sessizce. O yüzden ölçülüyor: aynı metin 400 ve 600 ile çizilip genişlikler
+   * karşılaştırılıyor. */
+  function weightsDiffer(name) {
+    const c = document.createElement('canvas').getContext('2d');
+    const probe = 'Hazırlık Çalıştırma mimimi';
+    c.font = '400 72px "' + name + '", monospace';
+    const w400 = c.measureText(probe).width;
+    c.font = '600 72px "' + name + '", monospace';
+    return Math.abs(c.measureText(probe).width - w400) > 0.5;
+  }
+
   function apiTrust() {
     if (!document.fonts || !document.fonts.check) return 'fonts.check yok';
     const fake = 'Zzqx Bulunmayan Yazitipi';

@@ -3,9 +3,10 @@
  *  Değerler design/*.dc.html mockup'larından birebir alındı. Yeni bir renk ya da
  *  aralık uydurmadan önce buraya bak: burada yoksa muhtemelen gerekmiyor.
  *
- *  Yazı tipi notu: IBM Plex henüz gömülü değil, yedek yığına düşüyor. Görünümün
- *  mockup'la birebir olması için gömülmesi gerekiyor — internetsiz makinede
- *  Google Fonts çalışmaz.
+ *  Yazı tipi: IBM Plex gömülü — fonts.css ve fonts/ klasörü. Tanı paneli bu
+ *  makinede kurulu OLMADIĞINI ölçtü, yani gömmeden önce sayfa Segoe UI ile
+ *  çiziliyordu. Google Fonts'a bağlanmak seçenek değil: atölye makinesinde
+ *  internet olmayabilir.
  */
 
 :root {
