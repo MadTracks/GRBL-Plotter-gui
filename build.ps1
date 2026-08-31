@@ -45,7 +45,14 @@ if ($LASTEXITCODE -ne 0) { throw "Paket geri yukleme basarisiz." }
 Write-Host "==> Building main project ($Configuration)" -ForegroundColor Cyan
 $buildOutput = & $msbuild "$root\GRBL-Plotter.sln" -p:Configuration=$Configuration -p:Platform="Any CPU" -v:minimal -nologo -m 2>&1
 $buildFailed = $LASTEXITCODE -ne 0
-
+# Upstream'de RunCodeAnalysis=true ve FxCop analizorleri (3.3.2) acik: tam bir
+# derleme ~615 CA uyarisi basiyor, hepsi mevcut kodda. O duvarin icinde YENI bir
+# uyari gorunmuyor - bu yuzden CA uyarilari eleniyor.
+#
+# Derleyici uyarilari (CS) ve butun hatalar HER ZAMAN gosteriliyor. Bir ara
+# "uyari sayisini bir temelle karsilastir" denedim; artimli derleme daha az
+# uyari bastigi icin temel anlamsizlasiyor ve yeni bir uyari temelin altinda
+# gizlenebiliyordu - yani tam da onlemek istedigim sey.
 if ($ShowWarnings) {
     $buildOutput | Write-Host
 }

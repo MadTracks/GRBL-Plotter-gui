@@ -866,14 +866,50 @@ namespace GrblPlotter
          * dokunmadan, tek satirla geri alinabilsin diye. */
 
         private WebUI.WebPanelForm _webui_form;
+        private WebUI.WebPanelForm _websettings_form;
 
         private void InstallWebUiMenu()
         {
             ToolStripItemCollection menu = setupToolStripMenuItem1.Owner.Items;
             int at = menu.IndexOf(setupToolStripMenuItem1);
-            ToolStripMenuItem item = new ToolStripMenuItem("Web arayüzü (tanı)");
-            item.Click += FormOpenWebUiProbe;
-            menu.Insert(at + 1, item);
+
+            ToolStripMenuItem settings = new ToolStripMenuItem("Ayarlar (yeni arayüz)");
+            settings.Click += FormOpenWebSettings;
+            menu.Insert(at + 1, settings);
+
+            ToolStripMenuItem probe = new ToolStripMenuItem("Web arayüzü (tanı)");
+            probe.Click += FormOpenWebUiProbe;
+            menu.Insert(at + 2, probe);
+        }
+
+        /// <summary>
+        /// Faz 4 pilotu: ayar ekraninin web surumu. Eski ControlSetupForm duruyor -
+        /// ikisi ayni Properties.Settings'i yaziyor, yani yan yana kullanilabilirler
+        /// ve yeni ekranin dogru davrandigi eskisine bakarak dogrulanabilir.
+        /// </summary>
+        private void FormOpenWebSettings(object sender, EventArgs e)
+        {
+            if (_websettings_form == null)
+            {
+                _websettings_form = new WebUI.WebPanelForm("Ayarlar", "settings/index.html");
+                _websettings_form.FormClosed += (s, a) =>
+                {
+                    // Eski form da kapanista diske yaziyor; ayni davranis.
+                    WebUI.SettingsBridge.Persist();
+                    _websettings_form = null;
+                };
+                _websettings_form.MessageReceived += (s, json) =>
+                {
+                    string reply = WebUI.SettingsBridge.Handle(json);
+                    if (reply != null) _websettings_form?.Post(reply);
+                };
+                _websettings_form.Show(this);
+            }
+            else
+            {
+                _websettings_form.Visible = true;
+                _websettings_form.WindowState = FormWindowState.Normal;
+            }
         }
 
         private void FormOpenWebUiProbe(object sender, EventArgs e)

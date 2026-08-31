@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ayarlar</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<style>
+  body { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+
+  header {
+    flex-shrink: 0; height: 56px; display: flex; align-items: center; gap: 14px;
+    padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  header h1 { margin: 0; font-size: 14px; font-weight: 600; }
+
+  .search { position: relative; flex-grow: 1; max-width: 380px; }
+  .search input {
+    width: 100%; padding: 7px 11px 7px 32px; font: inherit;
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+  }
+  .search input:focus { outline: none; border-color: var(--accent); }
+  .search svg { position: absolute; left: 9px; top: 8px; }
+
+  main { flex-grow: 1; display: flex; min-height: 0; }
+
+  nav {
+    width: 232px; flex-shrink: 0; background: var(--panel);
+    border-right: 1px solid var(--line); overflow-y: auto; padding: 10px 0;
+  }
+  nav button {
+    display: flex; width: 100%; align-items: center; gap: 9px; padding: 8px 20px;
+    border: 0; border-left: 3px solid transparent; background: none;
+    font: inherit; color: var(--muted); text-align: left; cursor: pointer;
+  }
+  nav button:hover { background: var(--panel-alt); }
+  nav button[aria-current="true"] {
+    border-left-color: var(--accent); background: var(--accent-tint);
+    color: var(--ink); font-weight: 600;
+  }
+  nav .count { margin-left: auto; font-family: var(--font-mono); font-size: var(--fs-label); color: var(--muted-2); }
+
+  section#list { flex-grow: 1; overflow-y: auto; padding: 16px 20px 40px; min-width: 0; }
+
+  .group { margin-bottom: 22px; }
+  .group > h2 {
+    margin: 0 0 8px; font-size: var(--fs-label); font-weight: 600;
+    letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted-2);
+  }
+
+  .row {
+    display: grid; grid-template-columns: minmax(0, 1fr) 200px;
+    gap: 16px; align-items: center;
+    padding: 9px 12px; background: var(--panel);
+    border: 1px solid var(--line); border-top-width: 0;
+  }
+  .group .row:first-of-type { border-top-width: 1px; border-radius: var(--radius) var(--radius) 0 0; }
+  .group .row:last-of-type  { border-radius: 0 0 var(--radius) var(--radius); }
+  .row:hover { background: var(--panel-alt); }
+
+  .row .name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .row .name .t { overflow-wrap: anywhere; }
+  .row .name .k {
+    font-family: var(--font-mono); font-size: var(--fs-label); color: var(--muted-2);
+    overflow-wrap: anywhere;
+  }
+  .row .name .col { font-size: var(--fs-label); color: var(--muted); }
+
+  .row input[type=text], .row input[type=number], .row select {
+    width: 100%; padding: 6px 9px; font: inherit; font-family: var(--font-mono); font-size: 12px;
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+  }
+  .row input:focus, .row select:focus { outline: none; border-color: var(--accent); }
+  .row .toggle { justify-self: start; }
+
+  /* Anahtar: onay kutusu yerine, uzaktan okunur bir durum */
+  .toggle { position: relative; width: 38px; height: 22px; flex-shrink: 0; }
+  .toggle input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .toggle span {
+    position: absolute; inset: 0; border-radius: 11px;
+    background: var(--surface); border: 1px solid var(--line); transition: background .12s;
+  }
+  .toggle span::after {
+    content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+    border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgba(0,0,0,.2);
+    transition: transform .12s;
+  }
+  .toggle input:checked + span { background: var(--accent); border-color: var(--accent); }
+  .toggle input:checked + span::after { transform: translateX(16px); }
+  .toggle input:focus-visible + span { border-color: var(--ink); }
+
+  .flag {
+    font-size: var(--fs-label); color: var(--muted-2);
+    border: 1px dashed var(--line); border-radius: var(--radius); padding: 0 5px;
+  }
+
+  footer {
+    flex-shrink: 0; height: 52px; display: flex; align-items: center; gap: 12px;
+    padding: 0 20px; background: var(--panel); border-top: 1px solid var(--line);
+  }
+  #status { color: var(--muted); }
+  #status.err { color: var(--alarm); }
+
+  .empty { padding: 40px 4px; color: var(--muted); }
+
+  /*  Responsive: masaustu genislikleri. Kirilma noktalari uygulamanin gercek
+      olculerinden - varsayilan 1264x631, en kucuk 800x670.  */
+  @media (max-width: 1200px) { .row { grid-template-columns: minmax(0, 1fr) 160px; } }
+  @media (max-width: 900px) {
+    nav { width: 168px; }
+    nav button { padding: 8px 12px; }
+    .row { grid-template-columns: minmax(0, 1fr) 130px; gap: 10px; }
+    .row .name .k { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Ayarlar</h1>
+  <div class="search">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9b948a" stroke-width="1.8">
+      <circle cx="11" cy="11" r="7"/><path d="M20 20l-4.5-4.5"/>
+    </svg>
+    <input id="q" type="search" placeholder="Ayar ara — ad, etiket ya da anahtar" autocomplete="off">
+  </div>
+  <div style="flex-grow:1"></div>
+  <span id="hits" class="mono" style="color: var(--muted-2); font-size: var(--fs-label);"></span>
+</header>
+
+<main>
+  <nav id="nav"></nav>
+  <section id="list"><div class="empty">Yükleniyor…</div></section>
+</main>
+
+<footer>
+  <button class="btn btn-primary" id="save">Kaydet</button>
+  <span id="status">Değişiklikler anında uygulanıyor; “Kaydet” diske yazar.</span>
+</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const bridge = window.chrome && window.chrome.webview;
+
+let schema = null;      // schema.json
+let values = {};        // C#'tan gelen anlık değerler
+let current = null;     // seçili sekme (null = hepsi / arama)
+let query = '';
+
+/* ---- C# köprüsü ---- */
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+function status(text, isError) {
+  const el = $('#status');
+  el.textContent = text;
+  el.classList.toggle('err', !!isError);
+}
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type === 'values') { values = msg.values || {}; render(); }
+    else if (msg.type === 'saved') { status('Kaydedildi.'); }
+    else if (msg.type === 'error') {
+      status('“' + msg.key + '” yazılamadı: ' + msg.message, true);
+    }
+  });
+}
+
+/* ---- şema + değerler ---- */
+fetch('/settings/schema.json')
+  .then(r => r.json())
+  .then(s => { schema = s; buildNav(); post({ type: 'load' }); if (!bridge) render(); })
+  .catch(err => { $('#list').innerHTML = '<div class="empty">Şema okunamadı: ' + err + '</div>'; });
+
+/* ---- gezinme ---- */
+function tabs() {
+  const seen = new Map();
+  for (const s of schema.ayarlar) {
+    const t = s.tabLabelTr || s.tabLabel || '(gruplanmamış)';
+    seen.set(t, (seen.get(t) || 0) + 1);
+  }
+  return [...seen.entries()].sort((a, b) => a[0].localeCompare(b[0], 'tr'));
+}
+
+function buildNav() {
+  const nav = $('#nav');
+  nav.innerHTML = '';
+  const add = (label, count, value) => {
+    const b = document.createElement('button');
+    b.innerHTML = '<span>' + label + '</span><span class="count">' + count + '</span>';
+    b.onclick = () => { current = value; query = ''; $('#q').value = ''; render(); };
+    b.dataset.value = value ?? '';
+    nav.appendChild(b);
+  };
+  add('Tümü', schema.ayarlar.length, null);
+  for (const [name, count] of tabs()) add(name, count, name);
+}
+
+/* ---- arama: ad, etiket ve anahtar üzerinde ---- */
+function matches(s) {
+  if (!query) return current === null || (s.tabLabelTr || s.tabLabel || '(gruplanmamış)') === current;
+  const hay = [s.setting, s.label, s.labelTr, s.groupLabel, s.groupLabelTr, s.tabLabel, s.tabLabelTr]
+    .filter(Boolean).join(' ').toLocaleLowerCase('tr');
+  return hay.includes(query);
+}
+
+/* ---- bir ayar satırı ---- */
+function row(s) {
+  const el = document.createElement('div');
+  el.className = 'row';
+
+  const name = document.createElement('div');
+  name.className = 'name';
+  const title = s.labelTr || s.label || s.setting;
+  name.innerHTML =
+      '<span class="t">' + esc(title) + '</span>'
+    + (s.ustBaslikTr || s.ustBaslik
+        ? '<span class="col">' + esc(s.ustBaslikTr || s.ustBaslik) + '</span>' : '')
+    + '<span class="k">' + esc(s.setting) + '</span>';
+  el.appendChild(name);
+
+  el.appendChild(control(s));
+  return el;
+}
+
+function control(s) {
+  const v = values[s.setting];
+
+  if (s.clrType === 'bool') {
+    const wrap = document.createElement('label');
+    wrap.className = 'toggle';
+    const inp = document.createElement('input');
+    inp.type = 'checkbox';
+    inp.checked = v === true || v === 'True';
+    inp.onchange = () => send(s.setting, inp.checked);
+    wrap.append(inp, document.createElement('span'));
+    return wrap;
+  }
+
+  if (s.options && s.options.length) {
+    const sel = document.createElement('select');
+    for (const o of s.options) {
+      const opt = document.createElement('option');
+      opt.value = o; opt.textContent = o;
+      sel.appendChild(opt);
+    }
+    sel.value = v ?? '';
+    sel.onchange = () => send(s.setting, sel.value);
+    return sel;
+  }
+
+  if (s.clrType === 'string') {
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.value = v ?? '';
+    inp.onchange = () => send(s.setting, inp.value);
+    return inp;
+  }
+
+  // sayısal: sınırlar tasarımcıdan geliyor, uydurulmuyor
+  const inp = document.createElement('input');
+  inp.type = 'number';
+  const n = s.numeric || {};
+  if (n.minimum !== undefined) inp.min = n.minimum;
+  if (n.maximum !== undefined) inp.max = n.maximum;
+  inp.step = n.decimals ? Math.pow(10, -n.decimals).toFixed(n.decimals) : (n.increment ?? 1);
+  inp.value = v ?? '';
+  inp.onchange = () => send(s.setting, inp.value === '' ? 0 : Number(inp.value));
+  return inp;
+}
+
+function send(key, value) {
+  values[key] = value;
+  post({ type: 'set', key, value });
+  status('Değiştirildi: ' + key);
+}
+
+/* ---- çizim ---- */
+function render() {
+  const list = $('#list');
+  const shown = schema.ayarlar.filter(matches);
+
+  $('#hits').textContent = shown.length + ' / ' + schema.ayarlar.length;
+  for (const b of $('#nav').children) {
+    b.setAttribute('aria-current', String(!query && (b.dataset.value || null) === current));
+  }
+
+  if (!shown.length) { list.innerHTML = '<div class="empty">Eşleşen ayar yok.</div>'; return; }
+
+  // grup başlıklarına göre kümele
+  const groups = new Map();
+  for (const s of shown) {
+    const g = s.groupLabelTr || s.groupLabel || s.tabLabelTr || s.tabLabel || '—';
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(s);
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const [g, items] of groups) {
+    const box = document.createElement('div');
+    box.className = 'group';
+    const h = document.createElement('h2');
+    h.textContent = g;
+    box.appendChild(h);
+    for (const s of items) box.appendChild(row(s));
+    frag.appendChild(box);
+  }
+  list.innerHTML = '';
+  list.appendChild(frag);
+}
+
+function esc(t) {
+  return String(t).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+}
+
+/* ---- olaylar ---- */
+$('#q').addEventListener('input', (e) => {
+  query = e.target.value.trim().toLocaleLowerCase('tr');
+  render();
+});
+$('#save').onclick = () => { post({ type: 'save' }); status('Kaydediliyor…'); };
+</script>
+
+</body>
+</html>
