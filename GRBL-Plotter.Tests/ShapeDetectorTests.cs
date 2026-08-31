@@ -49,9 +49,20 @@ namespace GrblPlotter.Tests
         }
 
         /// <summary>
-        /// Uygulamanın GERÇEK varsayılanları (MainForm.Designer.cs): aralık
-        /// 0-64 ve FillOutsideRange=false — aralıktaki koyu pikseller siyaha
-        /// boyanıyor, parlak olanlar blob olarak kalıyor.
+        /// Uygulamanın GERÇEK varsayılanları: aralık 0-64 ve
+        /// FillOutsideRange=false (MainForm.Designer.cs), bozulma eşikleri
+        /// camShapeDist=0.5 ve camShapeDistMax=0.03 (Settings.settings).
+        /// Aralıktaki koyu pikseller siyaha boyanıyor, parlak olanlar blob
+        /// olarak kalıyor.
+        ///
+        /// İlk yazışta RelativeDistortionLimit 0.1 yazmıştım — uydurmaydı ve
+        /// gerçeğin üç katı gevşekti. Gevşek eşik daha ÇOK şeyi daire sayar:
+        /// testler yine geçer ama uygulamanın çalıştığı ayardan başka bir şeyi
+        /// dondururlar. Karakterizasyon testinin tek işi bugünkü davranışı
+        /// dondurmak, o yüzden ayarın gerçek değeri önemli.
+        ///
+        /// Boyut sınırları burada YOK: onlar mm cinsinden ve zoom ile kamera
+        /// ölçeğiyle çarpılıyor, yani piksel karşılığı montaj biçimine bağlı.
         /// </summary>
         private static ShapeDetectorRequest Request(bool circle = true, bool rect = false)
         {
@@ -67,7 +78,7 @@ namespace GrblPlotter.Tests
                 MinSize = 20,
                 MaxSize = 300,
                 MinAcceptableDistortion = 0.5f,
-                RelativeDistortionLimit = 0.1f,
+                RelativeDistortionLimit = 0.03f,
                 DetectCircle = circle,
                 DetectRectangle = rect
             };

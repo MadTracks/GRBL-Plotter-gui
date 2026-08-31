@@ -141,6 +141,53 @@ namespace GrblPlotter
             Thread.CurrentThread.CurrentCulture = ci;
             Thread.CurrentThread.CurrentUICulture = ci;
             InitializeComponent();
+
+            /*  Kare isleyicisi AForge'un ARKA PLAN ipliginde calisiyor ve oradan
+             *  onay kutusu okumak yasak. Durumlari burada aynalayip isleyicinin
+             *  yalnizca alan okumasini sagliyoruz. */
+            shapeDetectionOn = cBShapeDetection.Checked;
+            showFilteredOn = cBShapeShowFilter.Checked;
+            cBShapeDetection.CheckedChanged += (s, e) => shapeDetectionOn = cBShapeDetection.Checked;
+            cBShapeShowFilter.CheckedChanged += (s, e) => showFilteredOn = cBShapeShowFilter.Checked;
+        }
+
+        /*  Kamera goruntusunun iplik disiplini.
+         *
+         *  SORUN: VideoSource_NewFrame AForge'un ipliginde cagriliyor ama dogrudan
+         *  pictureBoxVideo.Image'a yaziyor ve cBShapeDetection.Checked okuyordu.
+         *  WinForms kontrollerine olusturuldugu iplik disindan dokunmak tanimsiz
+         *  davranis: donma, titreme, ya da "Object is currently in use elsewhere".
+         *  1.483 satirlik dosyada Invoke yalnizca 2 kez geciyordu.
+         *
+         *  COZUM: onay kutulari alanlara aynalaniyor (yukarida), goruntu atamasi
+         *  ShowFrame uzerinden UI ipligine marsal ediliyor.
+         *
+         *  Bir de sizinti: her karede yeni Bitmap atanip eskisi hic birakilmiyordu.
+         *  ShowFrame onceki kareyi tutup BIR SONRAKI takasta birakiyor - hemen
+         *  birakmak, kuyrukta bekleyen bir boyama o goruntuye hala bakiyorsa
+         *  patlayabilirdi.  */
+
+        private volatile bool shapeDetectionOn;
+        private volatile bool showFilteredOn;
+        private Image shownFrame;       // su an PictureBox'ta olan
+        private Image previousFrame;    // bir onceki; guvenle birakilabilir
+
+        /// <summary>Kareyi UI ipliginde gosterir ve onceki kareyi birakir.</summary>
+        internal void ShowFrame(Image frame)
+        {
+            if (frame == null) return;
+
+            if (pictureBoxVideo.InvokeRequired)
+            {
+                try { pictureBoxVideo.BeginInvoke((Action<Image>)ShowFrame, frame); }
+                catch (InvalidOperationException) { frame.Dispose(); }   // form kapaniyor
+                return;
+            }
+
+            previousFrame?.Dispose();
+            previousFrame = shownFrame;
+            shownFrame = frame;
+            pictureBoxVideo.Image = frame;
         }
 
         // load settings, get list of video-sources, set video-source
@@ -324,10 +371,10 @@ namespace GrblPlotter
                 frameCounter++;
                 if (frameCounter > frameCounterMax)
                 {
-                    if (cBShapeDetection.Checked || fiducialDetection)
+                    if (shapeDetectionOn || fiducialDetection)
                         ProcessShapeDetection((Bitmap)ProcessImage((Bitmap)eventArgs.Frame.Clone(), (float)cameraRotation, cameraZoom));
                     else
-                        pictureBoxVideo.Image = ProcessImage((Bitmap)eventArgs.Frame.Clone(), (float)cameraRotation, cameraZoom);
+                        ShowFrame(ProcessImage((Bitmap)eventArgs.Frame.Clone(), (float)cameraRotation, cameraZoom));
                     //        pictureBoxVideo.BackgroundImage = ProcessImage((Bitmap)eventArgs.Frame.Clone(), (float)cameraRotation, cameraZoom);
                     frameCounter = 0;
                 }
@@ -363,10 +410,10 @@ namespace GrblPlotter
                     useFreezFrame = false;
                     return;
                 }
-                if (cBShapeDetection.Checked || fiducialDetection)
+                if (shapeDetectionOn || fiducialDetection)
                     ProcessShapeDetection((Bitmap)ProcessImage((Bitmap)exampleFrame.Clone(), (float)cameraRotation, cameraZoom));
                 else
-                    pictureBoxVideo.Image = ProcessImage((Bitmap)exampleFrame.Clone(), (float)cameraRotation, cameraZoom);
+                    ShowFrame(ProcessImage((Bitmap)exampleFrame.Clone(), (float)cameraRotation, cameraZoom));
             }
         }
         public static System.Drawing.Image ProcessImage(System.Drawing.Image img, float rotationAngle, float zoom)

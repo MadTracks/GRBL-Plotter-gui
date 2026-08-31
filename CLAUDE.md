@@ -201,8 +201,36 @@ farklı doldurulmalı.
   `UpdatePathPositions()` her raporda `PathBackground`'ı dönüştürüyor — WCO
   değişmese bile bütün noktaları geziyor, yani arka plan yüklüyse boşa O(n).
 
-- **.NET 9 ertelendi.** Faz 3'te AForge değişimiyle birlikte yeniden değerlendirilecek;
-  AForge hem en büyük engel hem de kamera için zaten değiştirilmesi gereken şey.
+- **.NET 9 ertelendi. Ama "AForge engel" iddiası ÖLÇÜLDÜ ve desteklenmedi
+  (2026-09-09).** Buradaki eski not "AForge hem en büyük engel hem de kamera için
+  zaten değiştirilmesi gereken şey" diyordu. Beş DLL'in referans yüzeyi okundu
+  (`ReflectionOnlyLoadFrom` + `GetReferencedAssemblies`):
+
+  | DLL | Bağımlılıkları |
+  |---|---|
+  | `AForge` | `mscorlib` |
+  | `AForge.Math` | `AForge`, `mscorlib`, `System` |
+  | `AForge.Imaging` | + `System.Drawing` |
+  | `AForge.Video` | `AForge`, `mscorlib`, `System`, `System.Drawing` |
+  | `AForge.Video.DirectShow` | + `System.Windows.Forms` |
+
+  Hepsi .NET 9 Windows'ta var (`System.Drawing.Common` + WindowsDesktop). IL'de
+  kaldırılmış API izi de yok: `BinaryFormatter`, `GetActiveObject`, `Thread.Abort`,
+  `Remoting` geçmiyor. Geçen ikisi engel değil — `SecurityPermission` modern .NET'te
+  sessizce yok sayılıyor, `Type.GetTypeFromCLSID` **Windows'ta** destekleniyor.
+  Assembly'ler .NET 2.0 (`v2.0.50727`) hedefli; modern yükleyici bunu tip
+  yönlendirmesiyle çözüyor, sürüm damgasına bakıp reddetmiyor.
+
+  **Sınır: bu bir bağımlılık yüzeyi ölçümü, çalıştırma denemesi DEĞİL.** Gerçekten
+  .NET 9 altında koşup koşmadığı denenmedi — karar vermeden önce denenmeli. Ama
+  "AForge yüzünden geçemiyoruz" cümlesi elimizdeki ölçüme dayanmıyor; başka bir engel
+  varsa adı konmalı (aday: `packages.config`, WinForms `.resx`, 12 vendored DLL'in
+  geri kalanı).
+
+  Yani AForge'u değiştirmenin gerekçesi **.NET 9 değil**: 2013'ten beri sürüm yok
+  (2.2.5) ve kamera yakalama tarafı modern cihazlarla sınanmadı. Bu gerçek bir
+  gerekçe ama aciliyeti farklı — tanıma katmanı `ShapeDetector` seam'inin arkasında
+  ve 7 karakterizasyon testiyle donmuş durumda, yani bekleyebilir.
 - **Diller:** yalnız İngilizce + Türkçe. Diğer 12 dilin resx'leri silindi.
 
 ## Sınır katmanı

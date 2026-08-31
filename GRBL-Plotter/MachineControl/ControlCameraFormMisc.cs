@@ -658,7 +658,7 @@ namespace GrblPlotter
             RectangleF cloneRect = new RectangleF(0, 0, bitmap.Width, bitmap.Height);
             original = bitmap.Clone(cloneRect, bitmap.PixelFormat);
 
-            bool showFiltered = cBShapeShowFilter.Checked;
+            bool showFiltered = showFilteredOn;   // arka plan ipliginden kontrol okunamaz
 
             double blobScaling = cameraScalingFix;
             if (CameraMount == CameraMounting.MoveXY)
@@ -690,7 +690,7 @@ namespace GrblPlotter
                 /* Goruntu YINE DE gosterilmeli: eski kod burada return ediyordu
                  * ve ekranda bir onceki kare kaliyordu. Filtre ayarlanirken
                  * "hicbir sey bulunamadi" hali de gorulebilmeli. */
-                pictureBoxVideo.Image = showFiltered ? bitmap : original;
+                ShowFrame(showFiltered ? bitmap : original);
                 return;
             }
 
@@ -758,7 +758,7 @@ namespace GrblPlotter
             redPen.Dispose();
             g.Dispose();
 
-            pictureBoxVideo.Image = showFiltered ? bitmap : original;
+            ShowFrame(showFiltered ? bitmap : original);
         }
         // Convert list of AForge.NET's points to array of .NET points
         private static System.Drawing.Point[] ToPointsArray(List<IntPoint> points)
