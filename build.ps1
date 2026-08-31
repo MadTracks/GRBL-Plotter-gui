@@ -1,4 +1,4 @@
-<#
+﻿<#
     GRBL-Plotter derleme + test betiği.
 
     Neden iki adım: ana proje eski tarz csproj (packages.config, WinForms .resx) ve
@@ -7,13 +7,15 @@
     binary'ye karşı çalışmasın.
 
     Kullanım:
-      .\build.ps1                # ana proje + testler
-      .\build.ps1 -UpdateGolden  # golden dosyaları yeniden üret
-      .\build.ps1 -SkipTests     # yalnız ana proje
+      .\build.ps1                 # ana proje + testler
+      .\build.ps1 -UpdateGolden   # golden dosyaları yeniden üret
+      .\build.ps1 -SkipTests      # yalnız ana proje
+      .\build.ps1 -ShowWarnings   # elenen kod analizi uyarılarını da göster
 #>
 param(
     [switch]$UpdateGolden,
     [switch]$SkipTests,
+    [switch]$ShowWarnings,
     [string]$Configuration = "Debug"
 )
 
@@ -36,9 +38,26 @@ Write-Host "==> Restoring packages" -ForegroundColor Cyan
 & $msbuild "$root\GRBL-Plotter.sln" -t:restore -p:RestorePackagesConfig=true -v:quiet -nologo
 if ($LASTEXITCODE -ne 0) { throw "Paket geri yukleme basarisiz." }
 
+# Upstream'de RunCodeAnalysis=true ve FxCop analizorleri (3.3.2) acik: tam bir
+# derleme ~615 CA uyarisi basiyor, hepsi mevcut kodda. O duvarin icinde YENI bir
+# uyari gorunmuyor - bu yuzden CA uyarilari varsayilan olarak eleniyor.
+# Derleyici uyarilari (CS) ve butun hatalar HER ZAMAN gosteriliyor.
 Write-Host "==> Building main project ($Configuration)" -ForegroundColor Cyan
-& $msbuild "$root\GRBL-Plotter.sln" -p:Configuration=$Configuration -p:Platform="Any CPU" -v:minimal -nologo -m
-if ($LASTEXITCODE -ne 0) { throw "Ana proje derlemesi başarısız." }
+$buildOutput = & $msbuild "$root\GRBL-Plotter.sln" -p:Configuration=$Configuration -p:Platform="Any CPU" -v:minimal -nologo -m 2>&1
+$buildFailed = $LASTEXITCODE -ne 0
+
+if ($ShowWarnings) {
+    $buildOutput | Write-Host
+}
+else {
+    $buildOutput | Where-Object { $_ -notmatch 'warning CA[0-9]' } | Write-Host
+    $hidden = @($buildOutput | Where-Object { $_ -match 'warning CA[0-9]' }).Count
+    if ($hidden -gt 0) {
+        Write-Host "    ($hidden kod analizi uyarisi elendi - hepsi icin: -ShowWarnings)" -ForegroundColor DarkGray
+    }
+}
+
+if ($buildFailed) { throw "Ana proje derlemesi başarısız." }
 
 if ($SkipTests) { Write-Host "Tests skipped." -ForegroundColor Yellow; exit 0 }
 
