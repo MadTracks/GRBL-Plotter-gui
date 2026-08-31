@@ -59,31 +59,40 @@
 
   // Ortam
   $('dpr').textContent = window.devicePixelRatio + '×';
-  $('font').textContent = fontStatus('IBM Plex Sans') + ' · ' + fontStatus('IBM Plex Mono');
+  $('font').textContent = fontStatus('IBM Plex Sans') + ' · ' + fontStatus('IBM Plex Mono')
+                        + '   [' + apiTrust() + ']';
 
-  /* Bir yazı tipinin GERÇEKTEN kullanılıp kullanılmadığını ölçer.
+  /* Bir yazı tipinin gerçekten kullanılıp kullanılmadığını GENİŞLİK ölçerek bulur.
    *
-   * getComputedStyle().fontFamily bunu SÖYLEMİYOR - bildirilen yığını döndürüyor,
-   * yani kurulu olmasa da adı görünür. İki bağımsız ölçüm yapılıyor:
-   *   1. document.fonts.check - tarayıcının kendi yanıtı
-   *   2. genişlik karşılaştırması - aynı metin, hedef yazı tipiyle ve yalnızca
-   *      yedekle çizilip ölçülüyor; genişlikler aynıysa hedef kullanılmamış.
-   * İkisi çelişirse bunu görmek istiyoruz, o yüzden ikisi de gösteriliyor. */
-  function fontStatus(name) {
-    const api = document.fonts && document.fonts.check
-      ? document.fonts.check('16px "' + name + '"') : null;
-
+   * Aynı metin iki kez çiziliyor: hedef yazı tipi + yedek, ve yalnızca yedek.
+   * Genişlikler aynıysa hedef kullanılmamış demektir. Bu ölçüm, çizilen şeye
+   * bakıyor - bildirilene değil. */
+  function usesFont(name) {
     const c = document.createElement('canvas').getContext('2d');
     const probe = 'AWjgil0123 mimimi';
     c.font = '72px monospace';
     const base = c.measureText(probe).width;
     c.font = '72px "' + name + '", monospace';
-    const withFont = c.measureText(probe).width;
-    const differs = Math.abs(withFont - base) > 0.5;
+    return Math.abs(c.measureText(probe).width - base) > 0.5;
+  }
 
+  function fontStatus(name) {
     const short = name.replace('IBM Plex ', '');
-    if (api === differs) return short + (differs ? ' ✓' : ' ✗ (yedek)');
-    return short + ' ? (api:' + api + ' ölçüm:' + differs + ')';
+    return short + (usesFont(name) ? ' ✓' : ' ✗ yedek');
+  }
+
+  /* document.fonts.check GÜVENİLİR Mİ - kontrol testi.
+   *
+   * Chromium'da bu API kurulu olmayan adlar için de true dönebiliyor (metin
+   * yedekle çizilebildiği sürece "evet" diyor). Var olmayan bir ada da true
+   * derse API'nin cevabı hiçbir şey ifade etmiyor demektir; bunu tahmin etmek
+   * yerine ölçüyoruz. */
+  function apiTrust() {
+    if (!document.fonts || !document.fonts.check) return 'fonts.check yok';
+    const fake = 'Zzqx Bulunmayan Yazitipi';
+    const saysYesToFake = document.fonts.check('16px "' + fake + '"');
+    return saysYesToFake ? 'fonts.check güvenilmez: sahte ada da evet diyor'
+                         : 'fonts.check güvenilir';
   }
   $('ua').textContent = (navigator.userAgent.match(/Chrome\/([\d.]+)/) || [, '?'])[1];
 
