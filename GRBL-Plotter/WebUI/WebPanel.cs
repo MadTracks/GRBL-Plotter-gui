@@ -31,6 +31,9 @@ namespace GrblPlotter.WebUI
         /// <summary>Sayfalarin sunuldugu sanal ana bilgisayar adi.</summary>
         public const string VirtualHost = "grblplotter.local";
 
+        /// <summary>URL yol ayraci - Windows ayracini buna cevirmek icin.</summary>
+        private const char UrlSeparator = '/';
+
         private readonly WebView2 view = new WebView2();
         private readonly string pageFile;
         private bool ready;
@@ -95,7 +98,31 @@ namespace GrblPlotter.WebUI
                 MessageReceived?.Invoke(this, e.TryGetWebMessageAsString());
 
             ready = true;
-            core.Navigate("https://" + VirtualHost + "/" + pageFile.Replace('\\', '/'));
+            core.Navigate("https://" + VirtualHost + "/"
+                          + pageFile.Replace(Path.DirectorySeparatorChar, UrlSeparator)
+                          + "?v=" + BuildStamp);
+        }
+
+        /// <summary>
+        /// Onbellek kirici. WebView2 sanal host icerigini onbellege aliyor, yani
+        /// yeniden derledikten sonra ESKI sayfa acilabiliyor - sessizce, ve bu
+        /// gelistirirken saatler yiyen turden bir sey.
+        ///
+        /// Anahtar exe'nin yazilma zamani: uygulama calisirken sabit (onbellek
+        /// calisiyor), yeniden derleyince degisiyor (onbellek atlaniyor).
+        /// </summary>
+        private static string BuildStamp
+        {
+            get
+            {
+                try
+                {
+                    return File.GetLastWriteTimeUtc(Application.ExecutablePath)
+                               .ToString("yyyyMMddHHmmss",
+                                   System.Globalization.CultureInfo.InvariantCulture);
+                }
+                catch { return "0"; }
+            }
         }
 
         /// <summary>Sayfaya JSON gonderir. Panel hazir degilse sessizce yutulur.</summary>
