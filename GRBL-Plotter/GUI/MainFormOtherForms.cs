@@ -867,6 +867,8 @@ namespace GrblPlotter
 
         private WebUI.WebPanelForm _webui_form;
         private WebUI.WebPanelForm _websettings_form;
+        private WebUI.WebPanelForm _webtext_form;
+        private WebUI.TextBridge _webtext_bridge;
 
         private void InstallWebUiMenu()
         {
@@ -877,9 +879,13 @@ namespace GrblPlotter
             settings.Click += FormOpenWebSettings;
             menu.Insert(at + 1, settings);
 
+            ToolStripMenuItem text = new ToolStripMenuItem("Metin (yeni arayüz)");
+            text.Click += FormOpenWebText;
+            menu.Insert(at + 2, text);
+
             ToolStripMenuItem probe = new ToolStripMenuItem("Web arayüzü (tanı)");
             probe.Click += FormOpenWebUiProbe;
-            menu.Insert(at + 2, probe);
+            menu.Insert(at + 3, probe);
         }
 
         /// <summary>
@@ -909,6 +915,49 @@ namespace GrblPlotter
             {
                 _websettings_form.Visible = true;
                 _websettings_form.WindowState = FormWindowState.Normal;
+            }
+        }
+
+        /// <summary>
+        /// Faz 5.2: metin ureteci ekraninin web surumu. Eski GCodeFromText duruyor -
+        /// ikisi ayni TextGenerator'i cagiriyor ve ayni ayarlari yaziyor, yani yan
+        /// yana kullanilip karsilastirilabilirler.
+        ///
+        /// DIKKAT: uretim sonucunu MainForm'a eklemek icin eski formla AYNI isleyici
+        /// kullaniliyor (GetGCodeFromText). Ekleme, sayac ve AfterImport yolu tek
+        /// yerde kaliyor - iki arayuz icin iki insert mantigi olmuyor.
+        /// </summary>
+        private void FormOpenWebText(object sender, EventArgs e)
+        {
+            if (_webtext_form == null)
+            {
+                _webtext_bridge = new WebUI.TextBridge
+                {
+                    ActiveDevice = TC_RouterPlotterLaserLastSelected
+                };
+                _webtext_bridge.Generated += GetGCodeFromText;
+
+                _webtext_form = new WebUI.WebPanelForm("Metin", "text/index.html");
+                _webtext_form.FormClosed += (s, a) =>
+                {
+                    Properties.Settings.Default.Save();
+                    _webtext_bridge = null;
+                    _webtext_form = null;
+                };
+                _webtext_form.MessageReceived += (s, json) =>
+                {
+                    string reply = _webtext_bridge?.Handle(json);
+                    if (reply != null) _webtext_form?.Post(reply);
+                };
+                _webtext_form.Show(this);
+            }
+            else
+            {
+                // Cihaz sekmesi bu arada degismis olabilir - ekran her acilista tazelenir.
+                if (_webtext_bridge != null)
+                    _webtext_bridge.ActiveDevice = TC_RouterPlotterLaserLastSelected;
+                _webtext_form.Visible = true;
+                _webtext_form.WindowState = FormWindowState.Normal;
             }
         }
 

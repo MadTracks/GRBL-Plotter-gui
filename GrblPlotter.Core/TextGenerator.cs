@@ -151,6 +151,45 @@ namespace GrblPlotter
         }
 
         /// <summary>
+        /// Metindeki, secili fontun cizemeyecegi karakterler (tekrarsiz, sirali).
+        /// Bos dizi "hepsi cizilir" demek.
+        ///
+        /// NEDEN VAR: gomulu vektor fontlari karakteri (char - 32) ile indeksliyor,
+        /// yani yalnizca ASCII 32..126 var. Turkce harfler bu araligin disinda ve
+        /// SESSIZCE dusuyorlar - kullanici bos ya da eksik bir sayfa aliyor, hicbir
+        /// uyari gormeden. Olculdu: "CGISOU cgisou" hic yol uretmiyor.
+        ///
+        /// DOSYA TABANLI FONTLAR icin iddia ETMIYORUZ. .lff/.svg fontlari karakteri
+        /// dogrudan indeksliyor (GCodeFromFont.cs:299) ve icerikleri dosyaya gore
+        /// degisiyor; dosyayi acmadan bilinemez, o yuzden bos donuyor. Bilmedigimizi
+        /// "sorun yok" diye raporlamak uyariyi degersizlestirirdi.
+        /// </summary>
+        public static char[] UnsupportedCharacters(string fontName, string text)
+        {
+            if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(fontName))
+                return new char[0];
+
+            if (!GCodeFromFont.HersheyFonts.ContainsKey(fontName))
+                return new char[0];              // dosya tabanli font - bilinmiyor
+
+            string[] glyphs = GCodeFromFont.HersheyFonts[fontName];
+            System.Collections.Generic.SortedSet<char> missing = new System.Collections.Generic.SortedSet<char>();
+
+            foreach (char c in text)
+            {
+                if (c == '\r' || c == '\n' || c == '\t') continue;
+
+                int index = c - 32;
+                if (index < 0 || index > 95 || index >= glyphs.Length)
+                    missing.Add(c);
+            }
+
+            char[] result = new char[missing.Count];
+            missing.CopyTo(result);
+            return result;
+        }
+
+        /// <summary>
         /// Vektor font yolu. Satir mesafesi FontSize'a BOLUNUYOR: GCodeFromFont
         /// mesafeyi yukseklik katsayisi olarak bekliyor, arayuz ise mutlak mm
         /// olarak tutuyor.

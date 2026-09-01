@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metin</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<style>
+  body { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+
+  header {
+    flex-shrink: 0; height: 56px; display: flex; align-items: center; gap: 14px;
+    padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  header h1 { margin: 0; font-size: 14px; font-weight: 600; }
+  header .spacer { flex-grow: 1; }
+
+  main {
+    flex-grow: 1; min-height: 0; display: grid; gap: var(--gap);
+    grid-template-columns: minmax(0, 1fr) 330px; padding: var(--gap);
+  }
+  /* Dar panelde iki sütun sığmıyor - parametreler metnin altına iniyor.
+     Metin kutusu her zaman en büyük parça kalıyor, yazılan şey burası. */
+  @media (max-width: 900px) {
+    main { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+    .side { max-height: none; }
+  }
+
+  .col { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
+  .side { overflow-y: auto; }
+
+  .panel { display: flex; flex-direction: column; min-height: 0; }
+  .panel-body { padding: var(--pad-panel); display: flex; flex-direction: column; gap: 10px; }
+
+  #text {
+    flex-grow: 1; width: 100%; min-height: 140px; resize: none;
+    padding: 12px 14px; font: inherit; font-size: 15px; line-height: 1.5;
+    border: 0; background: none; color: var(--ink);
+  }
+  #text:focus { outline: none; }
+
+  .row { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+  .row > label:first-child { color: var(--muted); flex-shrink: 0; }
+  .row input[type=number], .row select, .row input[type=text] {
+    width: 130px; padding: 6px 9px; font: inherit;
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+    color: var(--ink);
+  }
+  .row select { width: 100%; }
+  .row input:focus, .row select:focus { outline: none; border-color: var(--accent); }
+
+  .check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .check input { margin: 0; }
+
+  .segmented { display: flex; gap: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .segmented button {
+    flex: 1; padding: 7px 4px; border: 0; background: var(--panel);
+    font: inherit; color: var(--muted); cursor: pointer;
+  }
+  .segmented button[aria-pressed="true"] { background: var(--accent-tint); color: var(--ink); font-weight: 600; }
+
+  .hint { color: var(--muted-2); font-size: 12px; line-height: 1.45; }
+
+  /* Uyarı - sessiz başarısızlığın panzehiri. Hershey fontlarında Türkçe harf
+     yok; eskiden kullanıcı bunu ancak boş çıktıya bakarak anlıyordu. */
+  .warn {
+    display: none; gap: 9px; padding: 10px 12px; border-radius: var(--radius);
+    background: #fdf3e3; border: 1px solid #e8d5ae; color: #6b4c14;
+    font-size: 12px; line-height: 1.5;
+  }
+  .warn.on { display: flex; }
+  .warn b { font-family: var(--font-mono); }
+
+  footer {
+    flex-shrink: 0; display: flex; align-items: center; gap: 14px;
+    padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line);
+  }
+  #status { color: var(--muted); font-size: 12px; }
+  #status.err { color: var(--alarm); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Metin</h1>
+  <span class="spacer"></span>
+  <span class="chip"><span class="dot"></span><span id="device">—</span></span>
+</header>
+
+<main>
+  <div class="col">
+    <div class="panel" style="flex-grow: 1;">
+      <div class="panel-head">Yazı</div>
+      <textarea id="text" spellcheck="false" placeholder="Çizilecek metni yazın…"></textarea>
+    </div>
+
+    <div class="warn" id="warn">
+      <span>⚠</span>
+      <span>
+        Seçili vektör fontunda şu karakterler <b id="warnChars"></b> <b>yok</b> —
+        çizimde görünmeyecekler. Türkçe harfler için <b>sistem fontu</b>na geçin.
+      </span>
+    </div>
+  </div>
+
+  <div class="col side">
+    <div class="panel">
+      <div class="panel-head">Font</div>
+      <div class="panel-body">
+        <div class="segmented">
+          <button id="modeVector" aria-pressed="true">Vektör</button>
+          <button id="modeSystem" aria-pressed="false">Sistem fontu</button>
+        </div>
+        <div class="row"><select id="font"></select></div>
+        <p class="hint" id="modeHint"></p>
+
+        <div class="row"><label for="size">Yükseklik</label><input type="number" id="size" step="0.1" min="0.1"></div>
+        <div class="row"><label for="letter">Harf aralığı</label><input type="number" id="letter" step="0.1"></div>
+        <div class="row" id="lineRow"><label for="line">Satır aralığı</label><input type="number" id="line" step="0.1"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">Yerleşim</div>
+      <div class="panel-body">
+        <div class="segmented">
+          <button data-align="left" aria-pressed="true">Sol</button>
+          <button data-align="center" aria-pressed="false">Orta</button>
+          <button data-align="right" aria-pressed="false">Sağ</button>
+        </div>
+        <label class="check"><input type="checkbox" id="lineBreakEnabled"> Otomatik satır kesme</label>
+        <div class="row"><label for="lineBreak">Kesme genişliği</label><input type="number" id="lineBreak" step="1" min="1"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">Çizim</div>
+      <div class="panel-body">
+        <label class="check"><input type="checkbox" id="outline" checked> Anahat çiz</label>
+        <label class="check"><input type="checkbox" id="hatchFill"> Taranmış dolgu</label>
+        <label class="check"><input type="checkbox" id="connectLetter"> Harfleri birleştir</label>
+        <label class="check"><input type="checkbox" id="smoothPath"> Yolu yumuşat</label>
+        <div class="row"><label for="color">Kalem rengi</label><input type="text" id="color" class="mono" placeholder="#000000"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">Duraklama</div>
+      <div class="panel-body">
+        <label class="check"><input type="checkbox" id="pauseChar"> Her karakterden önce</label>
+        <label class="check"><input type="checkbox" id="pauseWord"> Her kelimeden önce</label>
+        <label class="check"><input type="checkbox" id="pauseLine"> Her satırdan önce</label>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <button class="btn btn-primary" id="apply">G-code üret</button>
+  <span id="status">Metni yazın ve üretin — sonuç ana pencereye eklenir.</span>
+</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const bridge = window.chrome && window.chrome.webview;
+
+let useHershey = true;
+let alignment = 'left';
+let hersheyFonts = [];
+let fileFonts = [];
+let systemFonts = [];
+
+/* ---- C# köprüsü ---- */
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+function status(text, isError) {
+  const el = $('#status');
+  el.textContent = text;
+  el.classList.toggle('err', !!isError);
+}
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+
+    if (msg.type === 'state') {
+      hersheyFonts = msg.hersheyFonts || [];
+      fileFonts = msg.fileFonts || [];
+      systemFonts = msg.systemFonts || [];
+      applyState(msg);
+    }
+    else if (msg.type === 'check') { showWarning(msg.missing || ''); }
+    else if (msg.type === 'generated') {
+      if (msg.ok) {
+        status(msg.lines + ' satır G-code üretildi ve ana pencereye eklendi.');
+        showWarning(msg.missing || '');
+      } else {
+        status('Üretilemedi: ' + (msg.reason || 'bilinmeyen sebep'), true);
+      }
+    }
+  });
+}
+
+post({ type: 'load' });
+
+/* ---- durumu ekrana bas ---- */
+function applyState(msg) {
+  const v = msg.values || {};
+  const d = msg.device || {};
+
+  $('#device').textContent = d.isDevice
+    ? (d.name || 'cihaz') + ' · uç ' + Number(d.toolDiameter || 0).toFixed(2) + ' mm'
+    : 'kod ayarları elle';
+
+  $('#text').value = v.text || '';
+  $('#size').value = v.fontSize;
+  $('#letter').value = v.letterDistance;
+  $('#line').value = v.lineDistance;
+  $('#lineBreak').value = v.lineBreak;
+  $('#lineBreakEnabled').checked = !!v.lineBreakEnabled;
+  $('#hatchFill').checked = !!v.hatchFill;
+  $('#color').value = v.colorHtml || '#000000';
+
+  setAlignment(v.alignment || 'left');
+  setMode(v.useHershey !== false, v.fontName, v.systemFontName);
+  check();
+}
+
+/* ---- font kipi ---- */
+function setMode(vector, hersheyName, systemName) {
+  useHershey = vector;
+  $('#modeVector').setAttribute('aria-pressed', String(vector));
+  $('#modeSystem').setAttribute('aria-pressed', String(!vector));
+
+  const select = $('#font');
+  select.innerHTML = '';
+
+  if (vector) {
+    /* Gömülü diziler ve dosya fontları ayrı gruplarda: ilkinde yalnızca ASCII
+       var, ikincisinde dosyaya göre değişiyor. Kullanıcının ayırt edebilmesi
+       lazım, çünkü uyarıyı yalnızca ilki için verebiliyoruz. */
+    addGroup(select, 'Gömülü', hersheyFonts);
+    if (fileFonts.length) addGroup(select, 'Dosyadan', fileFonts);
+    if (hersheyName) select.value = hersheyName;
+    $('#modeHint').textContent =
+      'Tek çizgili vektör fontları — kalemle çizim için. Yalnızca ASCII karakter içerirler.';
+  } else {
+    addGroup(select, 'Kurulu fontlar', systemFonts);
+    if (systemName) select.value = systemName;
+    $('#modeHint').textContent =
+      'Windows fontu; harflerin dış hattı çizilir. Türkçe karakterler buradan çıkar.';
+  }
+
+  // Satır aralığı yalnızca vektör yolunda kullanılıyor.
+  $('#lineRow').style.opacity = vector ? '1' : '0.4';
+  $('#line').disabled = !vector;
+}
+
+function addGroup(select, label, names) {
+  if (!names.length) return;
+  const group = document.createElement('optgroup');
+  group.label = label;
+  for (const name of names) {
+    const option = document.createElement('option');
+    option.value = option.textContent = name;
+    group.appendChild(option);
+  }
+  select.appendChild(group);
+}
+
+$('#modeVector').onclick = () => { setMode(true, $('#font').value, null); check(); };
+$('#modeSystem').onclick = () => { setMode(false, null, $('#font').value); check(); };
+
+/* ---- hizalama ---- */
+function setAlignment(value) {
+  alignment = value;
+  for (const b of document.querySelectorAll('[data-align]'))
+    b.setAttribute('aria-pressed', String(b.dataset.align === value));
+}
+for (const b of document.querySelectorAll('[data-align]'))
+  b.onclick = () => setAlignment(b.dataset.align);
+
+/* ---- eksik karakter uyarısı ----
+ *
+ * Yazarken sorulur, üretimden ÖNCE. Eski formda bu bilgi hiç yoktu: Türkçe
+ * yazan kullanıcı boş bir sayfa alıyor ve sebebini göremiyordu. */
+let checkTimer = null;
+function check() {
+  clearTimeout(checkTimer);
+  checkTimer = setTimeout(() => {
+    if (!useHershey) { showWarning(''); return; }
+    post({ type: 'check', font: $('#font').value, text: $('#text').value });
+  }, 200);
+}
+
+function showWarning(missing) {
+  const box = $('#warn');
+  if (!missing) { box.classList.remove('on'); return; }
+  $('#warnChars').textContent = [...missing].join(' ');
+  box.classList.add('on');
+}
+
+$('#text').addEventListener('input', check);
+$('#font').addEventListener('change', check);
+
+/* ---- üret ---- */
+function num(id) {
+  const value = parseFloat($(id).value);
+  return isFinite(value) ? value : 0;
+}
+
+$('#apply').onclick = () => {
+  const request = {
+    useHershey: useHershey,
+    text: $('#text').value,
+    alignment: alignment,
+    fontSize: num('#size'),
+    letterDistance: num('#letter'),
+    lineDistance: num('#line'),
+    lineBreakEnabled: $('#lineBreakEnabled').checked,
+    lineBreak: num('#lineBreak'),
+    outline: $('#outline').checked,
+    hatchFill: $('#hatchFill').checked,
+    connectLetter: $('#connectLetter').checked,
+    smoothPath: $('#smoothPath').checked,
+    colorHtml: $('#color').value || '#000000',
+    pauseChar: $('#pauseChar').checked,
+    pauseWord: $('#pauseWord').checked,
+    pauseLine: $('#pauseLine').checked
+  };
+
+  if (useHershey) request.fontName = $('#font').value;
+  else { request.systemFontName = $('#font').value; request.systemFontSize = num('#size'); }
+
+  status('Üretiliyor…');
+  post({ type: 'generate', request: request });
+};
+</script>
+
+</body>
+</html>

@@ -247,6 +247,7 @@
     <Compile Include="WebUI\WebPanel.cs" />
     <Compile Include="WebUI\WebPanelForm.cs" />
     <Compile Include="WebUI\SettingsBridge.cs" />
+    <Compile Include="WebUI\TextBridge.cs" />
     <Content Include="WebUI\tokens.css">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -266,6 +267,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="WebUI\settings\index.html">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebUI\text\index.html">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Compile Include="GUI\MainFormProcessAutomation.cs">
