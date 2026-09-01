@@ -1,0 +1,18 @@
+( Use case: Device Laser )
+( Text import by GRBL-Plotter <VERSION> )
+( !!! No Pen up/down translation !!! )
+(<Header >)
+( G-Code lines      : 5 )
+( Pen Down/Up PD/PU : 0 times )
+( Path length PD    : 0.0 mm )
+( Path length PU    : 0.0 mm )
+( Duration ca.      : 00:00:03 h:m:s )
+( Conv. time        : <ELAPSED> )
+( Font from array: Sans 1-stroke)
+( ⚠⚠⚠⚠⚠ No graphics path to export! ⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠)
+(</Header >)
+G54 (Setup - GCode-Header)
+G90
+M04 S0 (PU)(laser off)
+( ⚠⚠⚠⚠⚠ No graphics path to export! ⚠⚠⚠⚠⚠⚠⚠⚠⚠⚠)
+M30

@@ -1,4 +1,4 @@
-﻿/*  GRBL-Plotter. Another GCode sender for GRBL.
+/*  GRBL-Plotter. Another GCode sender for GRBL.
     This file is part of the GRBL-Plotter application.
    
     Copyright (C) 2015-2026 Sven Hasemann contact: svenhb@web.de
@@ -272,36 +272,13 @@ namespace GrblPlotter
 
 
         /********************************************************************/
+        /* Uretim TextGenerator'a tasindi. Burada kalan iki is FORMUN isi:
+         * font secilmemisse kullaniciya soylemek, ve pencere/font/renk
+         * tercihlerini kaydetmek. Motor bunlarin hicbirini bilmiyor.            */
         public void CreateText()
         {
-            ImportVisuals.PathBackground.Reset();
-            Graphic.CleanUp();
-            Graphic.Init(Graphic.SourceType.Text, "", null, null);
-            if (!isDevice)
+            if (RbFont1.Checked)        // Hershey
             {
-                Graphic.graphicInformation.ApplyHatchFillSVG = CbHatchFill.Checked;
-                Graphic.graphicInformation.OptionNodesOnly = false;
-                Graphic.graphicInformation.OptionCodeSortDistance = Properties.Settings.Default.importGraphicSortDistance; //false;
-                                                                                                                           //            Graphic.graphicInformation.OptionZFromWidth = false;
-
-                Graphic.graphicInformation.FigureEnable = true;
-                Graphic.graphicInformation.GroupEnable = true;
-                Graphic.graphicInformation.GroupOption = Graphic.GroupOption.ByType;
-            }
-
-            Graphic.maxObjectCountBeforeReducingXML = 0;   // no limit
-
-            Graphic.SetType("Text");
-
-
-            if (CbOutline.Checked || isDevice)
-                Graphic.SetPenColor(ColorTranslator.ToHtml(tBText.ForeColor));//tBText.ForeColor.ToKnownColor().ToString());
-            else
-                Graphic.SetPenColor("none");
-            Graphic.SetPenFill(ColorTranslator.ToHtml(tBText.ForeColor));//tBText.ForeColor.ToKnownColor().ToString());
-
-            if (RbFont1.Checked)    // Hershey
-            { /* "Get values from tool table" (importGCToolDefNr and importGCToolDefNrUse) will be processed in "Graphic2GCode.cs" */
                 if (cBFont.SelectedIndex < 0)
                 {
                     MessageBox.Show("Please select a font", "Error");
@@ -309,45 +286,56 @@ namespace GrblPlotter
                 }
                 Logger.Trace(culture, " createText()	");
                 SaveSettings();
-                GCodeFromFont.Reset();
-                GCodeFromFont.GCText = tBText.Text;
-                GCodeFromFont.GCFontName = cBFont.Text;// cBFont.Items[cBFont.SelectedIndex].ToString();
-                Logger.Trace("cbfont via index: '{0}'  name: '{1}'", GCodeFromFont.GCFontName, cBFont.Text);
-
-
-                GCodeFromFont.GCHeight = (double)NudFontSize.Value;
-                GCodeFromFont.GCFontDistance = (double)nUDFontDistance.Value;
-                GCodeFromFont.GCLineDistance = (double)(nUDFontLine.Value / NudFontSize.Value);
-                GCodeFromFont.GCSpacing = (double)(nUDFontLine.Value / NudFontSize.Value) / 1.5;
-                GCodeFromFont.GCPauseChar = cBPauseChar.Checked;
-                GCodeFromFont.GCPauseWord = cBPauseWord.Checked;
-                GCodeFromFont.GCPauseLine = cBPauseLine.Checked;
-                GCodeFromFont.GCConnectLetter = cBConnectLetter.Checked;
-                GCodeFromFont.GCSmoothPath = CbSmoothPath.Checked;
-
-                if (Properties.Settings.Default.createTextHersheyLineBreakEnable)
-                    GCodeFromFont.GetCode((double)nUDLineBreak.Value);      // do automatic page break
-                else
-                    GCodeFromFont.GetCode(0);   // no page break
-
-                if (RbAlign2.Checked)
-                    Graphic.AlignLines(1);      // 0=left, 1=center, 2=right
-                else if (RbAlign3.Checked)
-                    Graphic.AlignLines(2);		// 0=left, 1=center, 2=right
             }
-            else           // windows font
+
+            TextGenerator.Create(BuildRequest());
+        }
+
+        /// <summary>
+        /// Kontrollerden motorun istek nesnesini kurar. Kontrol okuma BURADA
+        /// bitiyor - motora bir daha WinForms degeri gecmiyor.
+        /// </summary>
+        private TextGeneratorRequest BuildRequest()
+        {
+            TextGeneratorRequest request = new TextGeneratorRequest
             {
-                Graphic.SetFont(tBText.Font, cBPauseChar.Checked);      // CreateText
-                Logger.Trace("CreateText  fontsize:{0}  size:{1}", textFont.Size, tBText.Font.Size);
+                IsDevice = isDevice,
+                HatchFill = CbHatchFill.Checked,
+                Outline = CbOutline.Checked,
+                PenColorHtml = ColorTranslator.ToHtml(tBText.ForeColor),
+                UseHersheyFont = RbFont1.Checked,
+                PauseChar = cBPauseChar.Checked,
+                Alignment = RbAlign2.Checked ? TextAlign.Center
+                          : RbAlign3.Checked ? TextAlign.Right
+                          : TextAlign.Left
+            };
 
-                StringAlignment alignment = StringAlignment.Near;
-                if (RbAlign2.Checked) { alignment = StringAlignment.Center; }
-                else if (RbAlign3.Checked) { alignment = StringAlignment.Far; }
-
-                Graphic.AddText(GetWrappedText(), alignment);
+            if (request.UseHersheyFont)
+            {
+                request.Text = tBText.Text;
+                request.HersheyFontName = cBFont.Text;
+                request.FontSize = (double)NudFontSize.Value;
+                request.LetterDistance = (double)nUDFontDistance.Value;
+                request.LineDistance = (double)nUDFontLine.Value;
+                request.PauseWord = cBPauseWord.Checked;
+                request.PauseLine = cBPauseLine.Checked;
+                request.ConnectLetter = cBConnectLetter.Checked;
+                request.SmoothPath = CbSmoothPath.Checked;
+                request.LineBreakEnabled = Properties.Settings.Default.createTextHersheyLineBreakEnable;
+                request.LineBreak = (double)nUDLineBreak.Value;
+                Logger.Trace("cbfont via index: '{0}'  name: '{1}'", request.HersheyFontName, cBFont.Text);
             }
-            Logger.Trace("●●●● Create Text");
-            Graphic.CreateGCode();      	// result is saved as stringbuilder in Graphic.GCode;
+            else
+            {
+                request.SystemFont = tBText.Font;
+                /* GetWrappedText yalnizca kontrol okumuyor, nUDLineBreak'i de
+                 * guncelliyor. Yan etki eskiden de vardi; motorun disinda kaldigi
+                 * icin sirasi onemsiz - uretime girdi olarak yalnizca sonucu gidiyor. */
+                request.WrappedText = GetWrappedText();
+                Logger.Trace("CreateText  fontsize:{0}  size:{1}", textFont.Size, tBText.Font.Size);
+            }
+
+            return request;
         }
 
         private string GetWrappedText()

@@ -126,6 +126,7 @@
     <Compile Include="ImportSettings.cs" />
     <Compile Include="ImportVisuals.cs" />
     <Compile Include="SharedTypes.cs" />
+    <Compile Include="TextGenerator.cs" />
     <Compile Include="ToolChanger.cs" />
     <Compile Include="ToolList.cs" />
     <Compile Include="ToolTable.cs" />
