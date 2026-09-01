@@ -234,6 +234,7 @@ namespace GrblPlotter
             // Use load event: code that requires the window size and location to be known.
             SetGUISize();               // resize GUI arcodring last size and check if within display in MainFormUpdate.cs
             InstallWebUiMenu();         // Faz 4: web arayuz adasi menu ogesi
+            InstallModeSwitch();        // Faz 6: Hazirlik / Calistirma kipleri
 
             if (Properties.Settings.Default.guiCheckUpdate)
             {

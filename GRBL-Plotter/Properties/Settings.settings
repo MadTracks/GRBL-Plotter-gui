@@ -314,6 +314,9 @@
     <Setting Name="createShapeY" Type="System.Decimal" Scope="User">
       <Value Profile="(Default)">20</Value>
     </Setting>
+    <Setting Name="guiMainMode" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">0</Value>
+    </Setting>
     <Setting Name="createTextAlignment" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">1</Value>
     </Setting>

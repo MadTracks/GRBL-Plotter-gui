@@ -244,6 +244,7 @@
       <DependentUpon>MainForm.cs</DependentUpon>
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="GUI\MainFormModes.cs" />
     <Compile Include="WebUI\WebPanel.cs" />
     <Compile Include="WebUI\WebPanelForm.cs" />
     <Compile Include="WebUI\SettingsBridge.cs" />
