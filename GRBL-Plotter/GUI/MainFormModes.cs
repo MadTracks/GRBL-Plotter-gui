@@ -125,10 +125,16 @@ namespace GrblPlotter
                 ucSetCoordinateSystem.Visible = run;
                 ucMoveToGraphic.Visible = prepare;
 
-                /* --- arac listesi ve cihaz profili: hazirlik isi --- */
-                ucToolList.Visible = prepare;
-                GbCustomButtons.Visible = prepare;
-                tC_RouterPlotterLaser.Visible = prepare;
+                /* --- arac listesi: hazirlik isi ---
+                 *
+                 * Panel1Collapsed kullaniliyor, Visible DEGIL. Icerigi gizlemek
+                 * yetmiyor: kap yerinde kaliyor ve ust bantta iki bos gri kutu
+                 * birakiyor (goruldu). Collapse ise alani komsu panele DEVREDIYOR,
+                 * yani cihaz sekmeleri bandi dolduruyor ve bosluk kalmiyor.
+                 *
+                 * Cihaz sekmeleri her iki kipte de duruyor - is calisirken de
+                 * ilgili (mil hizi, lazer gucu) ve ust bandi dolduran sey onlar. */
+                splitContainer2.Panel1Collapsed = !prepare;
 
                 foreach (ToolStripItem item in modeStrip.Items)
                 {
