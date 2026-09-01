@@ -125,16 +125,21 @@ namespace GrblPlotter
                 ucSetCoordinateSystem.Visible = run;
                 ucMoveToGraphic.Visible = prepare;
 
-                /* --- arac listesi: hazirlik isi ---
+                /* --- UST BANDA DOKUNULMUYOR: arac listesi, ozel dugmeler, cihaz
+                 * sekmeleri her iki kipte de duruyor.
                  *
-                 * Panel1Collapsed kullaniliyor, Visible DEGIL. Icerigi gizlemek
-                 * yetmiyor: kap yerinde kaliyor ve ust bantta iki bos gri kutu
-                 * birakiyor (goruldu). Collapse ise alani komsu panele DEVREDIYOR,
-                 * yani cihaz sekmeleri bandi dolduruyor ve bosluk kalmiyor.
+                 * Iki yol denendi, ikisi de kotu gorundu. Icerigi gizlemek: kap
+                 * yerinde kaliyor, iki bos gri kutu. Panel1Collapsed: bosluk gidiyor
+                 * ama cihaz sekmeleri tum bant boyunca geriliyor ve ortasi bos
+                 * kaliyor - kullanici hakli olarak "cirkin" dedi.
                  *
-                 * Cihaz sekmeleri her iki kipte de duruyor - is calisirken de
-                 * ilgili (mil hizi, lazer gucu) ve ust bandi dolduran sey onlar. */
-                splitContainer2.Panel1Collapsed = !prepare;
+                 * SEBEP, gizlemenin yontemi degil: tLPRechts'in ust satiri sabit
+                 * 182 px (MainForm.resx) ve Calistirma kipinde orayi dolduracak
+                 * kadar icerik YOK. Duzgun gorunmesi icin bandin kendisinin yeniden
+                 * kurulmasi gerekiyor; onu buradan uydurmak yerine ayri bir ise
+                 * birakiyoruz. O zamana kadar bant bugunku halinde - arac listesi
+                 * is calisirken de bilgi veriyor (hangi kalem/renk kullaniliyor),
+                 * yani durmasi zaten savunulabilir. */
 
                 foreach (ToolStripItem item in modeStrip.Items)
                 {
