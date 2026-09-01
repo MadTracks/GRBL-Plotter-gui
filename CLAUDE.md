@@ -92,6 +92,31 @@ farklı doldurulmalı.
 - **UI yönü:** WPF'e tam geçiş **yok**. WinForms kabuğu kalıyor, paneller tek tek
   WebView2/React adalarıyla değiştirilecek. Kamera, jog ve streaming native kalacak —
   canlı video köprüden geçmez, jog gecikmesi güvenlik riski.
+- **2D görünüm native kalıyor — PixiJS'e gerek yok.** Ölçüldü, tahmin edilmedi.
+  Yoklama 200 ms (`Grbl.pollInterval`), yani saniyede 5 konum raporu ve her birinde
+  `pictureBox1.Invalidate()` → tüm takım yolu yeniden çiziliyor
+  (`MainFormInterface.cs:85`). Kulağa kötü geliyor; ölçünce değil:
+
+  | segment | gerçekçi yol (kısa, yerel) | seyrek yol (tuvale yayılmış) |
+  |---|---|---|
+  | 14.000 (en büyük örnek dosya) | 1,5 ms → %0,7 CPU | 34 ms → %17 CPU |
+  | 50.000 (`largeDataAmount` eşiği) | 4,8 ms → %2,4 CPU | 120 ms → %60 CPU |
+  | 200.000 (vektörleştirilmiş foto) | 20 ms → %10 CPU | 512 ms → **yetişemiyor** |
+
+  Yani darboğaz oluşturan şey segment sayısı değil, yolun tuvale **yayılması**.
+  Tipik iş yükünde GDI+ zaten yeterli; WebGL'in çözeceği bir sorun yok ve 2D
+  görünümü köprüden geçirmenin riski karşılığını vermiyor.
+
+  Sınır durum için çözüm de native: takım yolu akış sırasında **değişmiyor**,
+  yalnızca imleç oynuyor. Yolu bir kez bitmap'e çizip her raporda blit etmek
+  ölçüldü — segment sayısından bağımsız ~1,6 ms. 50.000'in üstünde işe yarıyor,
+  altında zaten gereksiz.
+
+  **Ölçümün kapsamadığı:** yalnızca `DrawPath` maliyeti. Gerçek `Paint` bunun
+  üstüne cetvel, bilgi kutuları ve arka plan görüntüsü çiziyor. Ayrıca
+  `UpdatePathPositions()` her raporda `PathBackground`'ı dönüştürüyor — WCO
+  değişmese bile bütün noktaları geziyor, yani arka plan yüklüyse boşa O(n).
+
 - **.NET 9 ertelendi.** Faz 3'te AForge değişimiyle birlikte yeniden değerlendirilecek;
   AForge hem en büyük engel hem de kamera için zaten değiştirilmesi gereken şey.
 - **Diller:** yalnız İngilizce + Türkçe. Diğer 12 dilin resx'leri silindi.
