@@ -145,83 +145,22 @@ namespace GrblPlotter
             }
         }
 
+        /* Uretim BarcodeGenerator'a tasindi. Kodlanmis bit dizisi disaridan
+         * geliyor (kodlayici vendored kod, uygulamada kaliyor); form yalnizca
+         * ayarlari toplayip olculen genisligi gosteriyor.                      */
         private void GenerateGCode1D(string code, string type, double height)
         {
-            Graphic.CleanUp();
-            Graphic.Init(Graphic.SourceType.Barcode, "", null, null);
-            Graphic.graphicInformation.ResetOptions(false);
-            Graphic.graphicInformation.SetGroup(Graphic.GroupOption.ByType, Graphic.SortOption.none);
-
-            Graphic.SetHeaderInfo(string.Format(culture, " Barcode type :{0} ", type));
-            Graphic.SetHeaderInfo(string.Format(culture, " Barcode text :{0} ", textBox1.Text));
-
-
-            double scanGap = (double)Properties.Settings.Default.importBarcode1DScanGap;	// 100 DPI = 3.94 DPmm
-            int xwidth = (int)Properties.Settings.Default.importBarcode1DLines;
-            bool last1 = false;
-            bool lastUp = false;
-            double overall = code.Length * scanGap * xwidth;
-
-            Logger.Trace(culture, "generateGCode1D scanGap:{0} factor:{1} code.Length:{2} overall-width:{3}", scanGap, xwidth, code.Length, overall);
-
-            lblWidth1D.Text = (scanGap * xwidth * code.Length).ToString(culture);
-
-            Graphic.SetHeaderInfo(string.Format(culture, " Barcode width:{0} height:{1}", lblWidth1D.Text, height));
-            Graphic.SetType("Barcode");
-            Graphic.SetLayer(textBox1.Text);
-            Graphic.SetPenColor("black");
-            Graphic.SetPenWidth(scanGap.ToString(culture).Replace(',', '.'));
-
-            Graphic.SetGeometry(type);
-
-            double xpos = 0;
-            for (int pos = 0; pos < code.Length; pos++)
+            double width = BarcodeGenerator.Create1D(new Barcode1DRequest
             {
-                if (code[pos] == '1')
-                {
-                    if (!last1)
-                    {
-                        if (!lastUp)
-                            Graphic.StartPath(new System.Windows.Point(xpos, 0));			// start new on bottom
-                        else
-                            Graphic.StartPath(new System.Windows.Point(xpos, height));          // start new on bottom
-                    }
-                    else
-                    {
-                        if (!lastUp)
-                            Graphic.AddLine(new System.Windows.Point(xpos, 0));		// start new on top
-                        else
-                            Graphic.AddLine(new System.Windows.Point(xpos, height));		// start new on top
+                EncodedBits = code,
+                BarcodeType = type,
+                Text = textBox1.Text,
+                Height = height,
+                ScanGap = (double)Properties.Settings.Default.importBarcode1DScanGap,
+                LineWidth = (int)Properties.Settings.Default.importBarcode1DLines
+            });
 
-                    }
-                    for (int i = 0; i < xwidth; i++)
-                    {
-                        if (i > 0)
-                        {
-                            if (!lastUp)
-                                Graphic.AddLine(new System.Windows.Point(xpos, 0));            // connect verticals on bottom
-                            else
-                                Graphic.AddLine(new System.Windows.Point(xpos, height));   // connect verticals on top
-                        }
-                        if (!lastUp)
-                            Graphic.AddLine(new System.Windows.Point(xpos, height));   // move up
-                        else
-                            Graphic.AddLine(new System.Windows.Point(xpos, 0));            // move down
-
-                        xpos += scanGap;
-                        lastUp = !lastUp;
-                    }
-                    last1 = true;
-                }
-                else
-                {
-                    if (last1)
-                        Graphic.StopPath();
-                    xpos += scanGap * xwidth;
-                    last1 = false;
-                }
-            }
-            Graphic.CreateGCode();      // result is saved as stringbuilder in Graphic.GCode;
+            lblWidth1D.Text = width.ToString(culture);
         }
 
         private void BtnCheckBarcode2D_Click(object sender, EventArgs e)
@@ -278,86 +217,22 @@ namespace GrblPlotter
             btnClipboardBarcode2D.Visible = true;
         }
 
+        /* Uretim BarcodeGenerator'a tasindi. Burada kalan: QR gorselini uretmek
+         * (kutuphane vendored, tasinmiyor), imleci degistirmek ve olculen
+         * genisligi kullaniciya gostermek - hepsi formun isi.                  */
         public void GenerateGCode2D()
         {
             Cursor.Current = Cursors.WaitCursor;
-            Graphic.CleanUp();
-            Graphic.Init(Graphic.SourceType.Barcode, "", null, null);
-            Graphic.graphicInformation.ResetOptions(false);
-            Graphic.graphicInformation.SetGroup(Graphic.GroupOption.ByType, Graphic.SortOption.none);
 
-            Graphic.SetHeaderInfo(string.Format(culture, " QR-Code text :{0} ", tBQRText.Text));
-
-            lastWasBlack = false;
-            int xwidth = (int)nUDLines2D.Value;
-            double scanGap = (double)nUDScanGap2D.Value;	// 100 DPI = 3.94 DPmm
-            Logger.Trace("generateGCode2D scanGap:{0} factor:{1} QR width:{2}", scanGap, xwidth, qrCodeImage.Width);
-
-            lblWidth2D.Text = (scanGap * qrCodeImage.Width).ToString(culture);
-
-            Graphic.SetHeaderInfo(string.Format(culture, " Barcode width:{0} ", lblWidth2D.Text));
-            Graphic.SetType("QR-Code");
-            Graphic.SetLayer(tBQRText.Text);
-            Graphic.SetPenColor("black");
-            Graphic.SetPenWidth(scanGap.ToString(culture).Replace(',', '.'));
-            Graphic.SetGeometry("QR-Code");
-
-            int xi = 0, yi = 0;
-            while (xi < qrCodeImage.Width)
+            double width = BarcodeGenerator.Create2D(new Barcode2DRequest
             {
-                while (yi < qrCodeImage.Height)
-                {
-                    CheckPixel(xi, yi, true, scanGap);
-                    yi++;
-                }
-                yi--; xi++;
-                while ((yi >= 0) && (xi < qrCodeImage.Width))
-                {
-                    CheckPixel(xi, yi, false, scanGap);
-                    yi--;
-                }
-                yi++; xi++;
-            }
-            if (cBBorder2D.Checked)
-            {
-                Graphic.StartPath(new System.Windows.Point(-scanGap, -scanGap));
-                Graphic.AddLine(new System.Windows.Point(-scanGap, scanGap * (qrCodeImage.Height + 1)));
-                Graphic.AddLine(new System.Windows.Point(scanGap * (qrCodeImage.Width + 1), scanGap * (qrCodeImage.Height + 1)));
-                Graphic.AddLine(new System.Windows.Point(scanGap * (qrCodeImage.Width + 1), -scanGap));
-                Graphic.AddLine(new System.Windows.Point(-scanGap, -scanGap));
-                Graphic.StopPath();
-            }
-            Graphic.CreateGCode();      // result is saved as stringbuilder in Graphic.GCode;
-        }
+                Image = qrCodeImage,
+                Text = tBQRText.Text,
+                ScanGap = (double)nUDScanGap2D.Value,
+                Border = cBBorder2D.Checked
+            });
 
-        private bool lastWasBlack = false;
-        private void CheckPixel(int xp, int yp, bool goUp, double factor)
-        {
-            System.Drawing.Color qrColor = qrCodeImage.GetPixel(xp, yp);          // Get pixel color
-                                                                                  //            Logger.Trace("checkPixel x:{0} y:{1} color:{2} last1:{3}", xp, yp, qrColor, last1);
-            int ycnc = qrCodeImage.Height - yp;             // vertical flip
-            int dir = 0;
-            if (!goUp) dir = -1;
-
-            bool isBlack = (qrColor.GetBrightness() < 0.5);
-
-            if (isBlack)
-            {
-                if (!lastWasBlack)
-                {
-                    Graphic.StartPath(new System.Windows.Point(factor * xp, factor * (ycnc + dir)));           // start new on bottom
-                }
-                lastWasBlack = true;
-            }
-            else
-            {
-                if (lastWasBlack)
-                {
-                    Graphic.AddLine(new System.Windows.Point(factor * xp, factor * (ycnc + dir)));
-                    Graphic.StopPath();
-                }
-                lastWasBlack = false;
-            }
+            lblWidth2D.Text = width.ToString(culture);
         }
 
         private void BtnClipboardBarcode1D_Click(object sender, EventArgs e)

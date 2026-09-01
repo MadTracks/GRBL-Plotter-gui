@@ -23,6 +23,13 @@
  *  Bu yuzden sol taraf icin ayrica satir yuksekligi sifirlaniyor ve ilk
  *  yukseklikler acilista saklaniyor. Yalnizca Visible ile birakilsa arayuz
  *  "bozuk" gorunurdu.
+ *
+ *  UST BANDA DOKUNMAK ISTEYENE UYARI: oradaki gorunurlugu ZATEN baska kod
+ *  suruyor. TC_RouterPlotterLaser_SelectedIndexChanged (MainFormUserControls.cs)
+ *  cihaz sekmesi her degistiginde ucToolList.Visible = true ve
+ *  GbCustomButtons.Visible = false yapiyor. Kip mantigi o iki kontrole dokunsa,
+ *  kullanici sekme degistirdigi anda sessizce ezilirdi - once o isleyiciyle
+ *  anlasmak gerekiyor.
  */
 
 using System;
