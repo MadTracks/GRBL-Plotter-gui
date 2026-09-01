@@ -141,6 +141,25 @@ namespace GrblPlotter
                  * is calisirken de bilgi veriyor (hangi kalem/renk kullaniliyor),
                  * yani durmasi zaten savunulabilir. */
 
+                /* --- menuler ---
+                 *
+                 * Siniflandirma ADLARDAN degil, iceriklerinden cikarildi - ad
+                 * yaniltiyor: "workpiece" hazirlik gibi duruyor ama icinde is
+                 * parcasi probing'i, yuzey taramasi ve jog yolu var, hepsi makine
+                 * isi. Ada bakip gecseydik yanlis kipe koyuyorduk.
+                 *
+                 * "file" ve "view" ikisinde de duruyor: dosya acmak/kaydetmek bir
+                 * kipe ait degil ve gizlemek kullaniciyi kilitler.
+                 *
+                 * BEDELI: gizli menunun kisayolu da calismaz. Alt+H / Alt+V
+                 * (aynala) gCode menusunde, yani Calistirma kipinde olu. Aynalama
+                 * hazirlik islemi oldugu icin kabul edilebilir - ama sessiz degil,
+                 * yazili. */
+                createGCodeToolStripMenuItem.Visible = prepare;
+                gCodeToolStripMenuItem.Visible = prepare;
+                machineToolStripMenuItem.Visible = run;
+                workpieceToolStripMenuItem.Visible = run;
+
                 foreach (ToolStripItem item in modeStrip.Items)
                 {
                     ToolStripButton button = item as ToolStripButton;
