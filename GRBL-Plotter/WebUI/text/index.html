@@ -16,25 +16,39 @@
   header h1 { margin: 0; font-size: 14px; font-weight: 600; }
   header .spacer { flex-grow: 1; }
 
+  /* grid-template-rows ŞART: tanımlamazsak satır "auto" olur, yani içeriğe göre
+     büyür. O zaman sağdaki sütun panel yüksekliğini aşar, body overflow:hidden
+     olduğu için taşan kısım kırpılır ve .side'daki overflow-y hiç devreye girmez -
+     seçenekler kutudan taşmış ya da yok olmuş görünür. minmax(0,1fr) satırı
+     pencereye bağlıyor; ancak o zaman sütun kendi içinde kayabiliyor. */
   main {
     flex-grow: 1; min-height: 0; display: grid; gap: var(--gap);
-    grid-template-columns: minmax(0, 1fr) 330px; padding: var(--gap);
+    grid-template-columns: minmax(0, 1fr) 330px;
+    grid-template-rows: minmax(0, 1fr);
+    padding: var(--gap);
   }
-  /* Dar panelde iki sütun sığmıyor - parametreler metnin altına iniyor.
-     Metin kutusu her zaman en büyük parça kalıyor, yazılan şey burası. */
+  /* Dar panelde iki sütun sığmıyor - parametreler metnin altına iniyor ve
+     kaydırma tek sütunun tamamına geçiyor. */
   @media (max-width: 900px) {
-    main { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
-    .side { max-height: none; }
+    main {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto; overflow-y: auto;
+    }
+    .side { overflow-y: visible; }
+    #text { min-height: 160px; }
   }
 
   .col { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
   .side { overflow-y: auto; }
 
   .panel { display: flex; flex-direction: column; min-height: 0; }
+  /* Sağdaki paneller kısa pencerede sıkışıp içeriğini yutmasın - kaydırma
+     sütunun işi, panelin değil. */
+  .side .panel { flex-shrink: 0; }
   .panel-body { padding: var(--pad-panel); display: flex; flex-direction: column; gap: 10px; }
 
   #text {
-    flex-grow: 1; width: 100%; min-height: 140px; resize: none;
+    flex-grow: 1; width: 100%; min-height: 60px; resize: none;
     padding: 12px 14px; font: inherit; font-size: 15px; line-height: 1.5;
     border: 0; background: none; color: var(--ink);
   }

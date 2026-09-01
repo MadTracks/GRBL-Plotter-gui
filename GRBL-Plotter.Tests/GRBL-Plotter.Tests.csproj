@@ -34,6 +34,9 @@
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Configuration" />
+    <!--  Köprüler JSON için JavaScriptSerializer kullanıyor (ana projede zaten
+          referanslı); testler köprünün cevabını çözebilmek için aynısına ihtiyaç duyuyor. -->
+    <Reference Include="System.Web.Extensions" />
   </ItemGroup>
 
   <!--  Ana projenin yan bağımlılıkları (AForge, DXFLib, NLog, FastColoredTextBox ...)
