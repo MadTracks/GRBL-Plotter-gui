@@ -869,6 +869,8 @@ namespace GrblPlotter
         private WebUI.WebPanelForm _websettings_form;
         private WebUI.WebPanelForm _webtext_form;
         private WebUI.TextBridge _webtext_bridge;
+        private WebUI.WebPanelForm _webbarcode_form;
+        private WebUI.BarcodeBridge _webbarcode_bridge;
 
         private void InstallWebUiMenu()
         {
@@ -883,9 +885,13 @@ namespace GrblPlotter
             text.Click += FormOpenWebText;
             menu.Insert(at + 2, text);
 
+            ToolStripMenuItem barcode = new ToolStripMenuItem("Barkod (yeni arayüz)");
+            barcode.Click += FormOpenWebBarcode;
+            menu.Insert(at + 3, barcode);
+
             ToolStripMenuItem probe = new ToolStripMenuItem("Web arayüzü (tanı)");
             probe.Click += FormOpenWebUiProbe;
-            menu.Insert(at + 3, probe);
+            menu.Insert(at + 4, probe);
         }
 
         /// <summary>
@@ -958,6 +964,42 @@ namespace GrblPlotter
                     _webtext_bridge.ActiveDevice = TC_RouterPlotterLaserLastSelected;
                 _webtext_form.Visible = true;
                 _webtext_form.WindowState = FormWindowState.Normal;
+            }
+        }
+
+        /// <summary>
+        /// Faz 7: barkod ureteci ekraninin web surumu. Metin ekraniyla ayni kalip -
+        /// uretim sonucu MainForm'a eski formun kullandigi AYNI isleyiciden
+        /// giriyor (GetGCodeFromBarcode).
+        ///
+        /// Eski GCodeForBarcode duruyor: QR ortasina logo koyma yalnizca orada var,
+        /// cunku gorseli koprunun oteki tarafina gecirmek ayri bir yetenek.
+        /// </summary>
+        private void FormOpenWebBarcode(object sender, EventArgs e)
+        {
+            if (_webbarcode_form == null)
+            {
+                _webbarcode_bridge = new WebUI.BarcodeBridge();
+                _webbarcode_bridge.Generated += GetGCodeFromBarcode;
+
+                _webbarcode_form = new WebUI.WebPanelForm("Barkod", "barcode/index.html");
+                _webbarcode_form.FormClosed += (s, a) =>
+                {
+                    Properties.Settings.Default.Save();
+                    _webbarcode_bridge = null;
+                    _webbarcode_form = null;
+                };
+                _webbarcode_form.MessageReceived += (s, json) =>
+                {
+                    string reply = _webbarcode_bridge?.Handle(json);
+                    if (reply != null) _webbarcode_form?.Post(reply);
+                };
+                _webbarcode_form.Show(this);
+            }
+            else
+            {
+                _webbarcode_form.Visible = true;
+                _webbarcode_form.WindowState = FormWindowState.Normal;
             }
         }
 

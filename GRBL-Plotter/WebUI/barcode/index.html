@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barkod</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<style>
+  body { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+
+  header {
+    flex-shrink: 0; height: 56px; display: flex; align-items: center; gap: 14px;
+    padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  header h1 { margin: 0; font-size: 14px; font-weight: 600; }
+
+  /* Metin ekranıyla aynı ders: satır yüksekliği tanımsız bırakılırsa grid satırı
+     içeriğe göre büyür, taşan kısım kırpılır ve overflow hiç devreye girmez. */
+  main {
+    flex-grow: 1; min-height: 0; display: grid; gap: var(--gap);
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+    padding: var(--gap); overflow-y: auto;
+  }
+  .col { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
+  .panel { flex-shrink: 0; }
+  .panel-body { padding: var(--pad-panel); display: flex; flex-direction: column; gap: 10px; }
+
+  .row { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+  .row > label:first-child { color: var(--muted); flex-shrink: 0; }
+  .row input, .row select {
+    width: 190px; padding: 6px 9px; font: inherit; color: var(--ink);
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+  }
+  .row input:focus, .row select:focus { outline: none; border-color: var(--accent); }
+  .row.wide input, .row.wide select { width: 100%; }
+
+  .check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .check input { margin: 0; }
+
+  .segmented { display: flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .segmented button {
+    flex: 1; padding: 7px 4px; border: 0; background: var(--panel);
+    font: inherit; color: var(--muted); cursor: pointer;
+  }
+  .segmented button[aria-pressed="true"] { background: var(--accent-tint); color: var(--ink); font-weight: 600; }
+
+  .hint { color: var(--muted-2); font-size: 12px; line-height: 1.45; margin: 0; }
+  [hidden] { display: none !important; }
+
+  footer {
+    flex-shrink: 0; display: flex; align-items: center; gap: 14px;
+    padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line);
+  }
+  #status { color: var(--muted); font-size: 12px; }
+  #status.err { color: var(--alarm); }
+</style>
+</head>
+<body>
+
+<header><h1>Barkod</h1></header>
+
+<main>
+  <div class="col">
+    <div class="panel">
+      <div class="panel-body">
+        <div class="segmented">
+          <button id="mode1d" aria-pressed="true">Çizgi barkod</button>
+          <button id="mode2d" aria-pressed="false">QR kod</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---- 1D ---- -->
+    <div id="panel1d">
+      <div class="panel">
+        <div class="panel-head">Kod</div>
+        <div class="panel-body">
+          <div class="row wide"><select id="barcodeType"></select></div>
+          <div class="row wide"><input type="text" id="text1d" placeholder="Kodlanacak metin"></div>
+          <p class="hint">Her tür her metni kodlayamaz — örneğin EAN13 tam 12 rakam ister.
+            Uymazsa üretim yapılmaz ve sebebi altta yazar.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">Ölçüler</div>
+        <div class="panel-body">
+          <div class="row"><label for="height1d">Çizgi yüksekliği</label><input type="number" id="height1d" step="0.5" min="0.1"></div>
+          <div class="row"><label for="scanGap1d">Tarama aralığı</label><input type="number" id="scanGap1d" step="0.05" min="0.01"></div>
+          <div class="row"><label for="lineWidth1d">Bit kalınlığı</label><input type="number" id="lineWidth1d" step="1" min="1"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---- 2D ---- -->
+    <div id="panel2d" hidden>
+      <div class="panel">
+        <div class="panel-head">İçerik</div>
+        <div class="panel-body">
+          <div class="segmented">
+            <button data-payload="text" aria-pressed="true">Metin</button>
+            <button data-payload="url" aria-pressed="false">Bağlantı</button>
+            <button data-payload="wifi" aria-pressed="false">WiFi</button>
+          </div>
+
+          <div class="row wide" id="fieldText"><input type="text" id="text2d" placeholder="QR içine yazılacak metin"></div>
+          <div class="row wide" id="fieldUrl" hidden><input type="text" id="url2d" placeholder="https://..."></div>
+
+          <div id="fieldWifi" hidden>
+            <div class="row wide"><input type="text" id="wlanSsid" placeholder="Ağ adı (SSID)"></div>
+            <div class="row wide" style="margin-top: 10px;"><input type="text" id="wlanPass" placeholder="Parola"></div>
+            <div class="row" style="margin-top: 10px;">
+              <label for="wlanAuth">Güvenlik</label>
+              <select id="wlanAuth">
+                <option value="wpa">WPA / WPA2</option>
+                <option value="wep">WEP</option>
+                <option value="nopass">Parolasız</option>
+              </select>
+            </div>
+            <label class="check" style="margin-top: 10px;"><input type="checkbox" id="wlanHidden"> Gizli ağ</label>
+          </div>
+
+          <p class="hint" id="payloadHint"></p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">Ölçüler</div>
+        <div class="panel-body">
+          <div class="row"><label for="scanGap2d">Tarama aralığı</label><input type="number" id="scanGap2d" step="0.05" min="0.01"></div>
+          <div class="row"><label for="pixelsPerModule">Kare başına piksel</label><input type="number" id="pixelsPerModule" step="1" min="1"></div>
+          <label class="check"><input type="checkbox" id="border2d"> Çerçeve çiz</label>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <button class="btn btn-primary" id="apply">G-code üret</button>
+  <span id="status">Kodu yazın ve üretin — sonuç ana pencereye eklenir.</span>
+</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const bridge = window.chrome && window.chrome.webview;
+
+let is1D = true;
+let payload = 'text';
+
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+function status(text, isError) {
+  const el = $('#status');
+  el.textContent = text;
+  el.classList.toggle('err', !!isError);
+}
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+
+    if (msg.type === 'state') { applyState(msg); }
+    else if (msg.type === 'generated') {
+      if (msg.ok) status(msg.lines + ' satır G-code üretildi · genişlik '
+                         + Number(msg.width).toFixed(2) + ' mm — ana pencereye eklendi.');
+      else status('Üretilemedi: ' + (msg.reason || 'bilinmeyen sebep'), true);
+    }
+  });
+}
+
+post({ type: 'load' });
+
+function applyState(msg) {
+  const select = $('#barcodeType');
+  select.innerHTML = '';
+  for (const name of msg.barcodeTypes || []) {
+    const option = document.createElement('option');
+    option.value = option.textContent = name;
+    select.appendChild(option);
+  }
+
+  const v = msg.values || {};
+  /* Kayıtlı ad listede yoksa seçim boş kalır ve üretim sebepsiz başarısız olur -
+     metin ekranında tam bu tuzağa düştük.
+     Yedek İLK SEÇENEK DEĞİL: listenin başı "UNSPECIFIED" ve o hiçbir metni
+     kodlamıyor, yani ilk açılışta kullanıcı sebebini anlamadığı bir hata alırdı.
+     Ayarın fabrika değeri de boş (bakıldı). CODE128 genel amaçlı olan. */
+  if (v.barcodeType) select.value = v.barcodeType;
+  if (!select.value) select.value = 'CODE128';
+  if (!select.value && select.options.length) select.selectedIndex = 0;
+
+  $('#text1d').value = v.text1d || '';
+  $('#height1d').value = v.height1d;
+  $('#scanGap1d').value = v.scanGap1d;
+  $('#lineWidth1d').value = v.lineWidth1d;
+
+  $('#text2d').value = v.text2d || '';
+  $('#url2d').value = v.url2d || '';
+  $('#wlanSsid').value = v.wlanSsid || '';
+  $('#wlanPass').value = v.wlanPass || '';
+  $('#scanGap2d').value = v.scanGap2d;
+  $('#pixelsPerModule').value = v.pixelsPerModule;
+  $('#border2d').checked = !!v.border2d;
+
+  setPayload('text');
+}
+
+/* ---- kip ---- */
+function setMode(oneD) {
+  is1D = oneD;
+  $('#mode1d').setAttribute('aria-pressed', String(oneD));
+  $('#mode2d').setAttribute('aria-pressed', String(!oneD));
+  $('#panel1d').hidden = !oneD;
+  $('#panel2d').hidden = oneD;
+}
+$('#mode1d').onclick = () => setMode(true);
+$('#mode2d').onclick = () => setMode(false);
+
+/* ---- QR yükü ---- */
+const HINTS = {
+  text: 'Düz metin. Kamera okuyunca yazıyı gösterir.',
+  url: 'Bağlantı olarak kodlanır — telefon kamerası doğrudan açmayı önerir.',
+  wifi: 'Ağ bilgisi olarak kodlanır — telefon parolayı sormadan bağlanabilir.'
+};
+
+function setPayload(kind) {
+  payload = kind;
+  for (const b of document.querySelectorAll('[data-payload]'))
+    b.setAttribute('aria-pressed', String(b.dataset.payload === kind));
+  $('#fieldText').hidden = kind !== 'text';
+  $('#fieldUrl').hidden = kind !== 'url';
+  $('#fieldWifi').hidden = kind !== 'wifi';
+  $('#payloadHint').textContent = HINTS[kind] || '';
+}
+for (const b of document.querySelectorAll('[data-payload]'))
+  b.onclick = () => setPayload(b.dataset.payload);
+
+/* ---- üret ---- */
+function num(id) {
+  const value = parseFloat($(id).value);
+  return isFinite(value) ? value : 0;
+}
+
+$('#apply').onclick = () => {
+  status('Üretiliyor…');
+
+  if (is1D) {
+    post({ type: 'generate1d', request: {
+      barcodeType: $('#barcodeType').value,
+      text: $('#text1d').value,
+      height: num('#height1d'),
+      scanGap: num('#scanGap1d'),
+      lineWidth: num('#lineWidth1d')
+    }});
+  } else {
+    post({ type: 'generate2d', request: {
+      payload: payload,
+      text: $('#text2d').value,
+      url: $('#url2d').value,
+      wlanSsid: $('#wlanSsid').value,
+      wlanPass: $('#wlanPass').value,
+      wlanAuth: $('#wlanAuth').value,
+      wlanHidden: $('#wlanHidden').checked,
+      scanGap: num('#scanGap2d'),
+      pixelsPerModule: num('#pixelsPerModule'),
+      border: $('#border2d').checked
+    }});
+  }
+};
+</script>
+
+</body>
+</html>
