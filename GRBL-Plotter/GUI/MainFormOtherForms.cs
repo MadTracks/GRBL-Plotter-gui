@@ -871,6 +871,8 @@ namespace GrblPlotter
         private WebUI.TextBridge _webtext_bridge;
         private WebUI.WebPanelForm _webbarcode_form;
         private WebUI.BarcodeBridge _webbarcode_bridge;
+        private WebUI.WebPanelForm _webshape_form;
+        private WebUI.ShapeBridge _webshape_bridge;
 
         private void InstallWebUiMenu()
         {
@@ -889,9 +891,13 @@ namespace GrblPlotter
             barcode.Click += FormOpenWebBarcode;
             menu.Insert(at + 3, barcode);
 
+            ToolStripMenuItem shape = new ToolStripMenuItem("Şekil (yeni arayüz)");
+            shape.Click += FormOpenWebShape;
+            menu.Insert(at + 4, shape);
+
             ToolStripMenuItem probe = new ToolStripMenuItem("Web arayüzü (tanı)");
             probe.Click += FormOpenWebUiProbe;
-            menu.Insert(at + 4, probe);
+            menu.Insert(at + 5, probe);
         }
 
         /// <summary>
@@ -1000,6 +1006,38 @@ namespace GrblPlotter
             {
                 _webbarcode_form.Visible = true;
                 _webbarcode_form.WindowState = FormWindowState.Normal;
+            }
+        }
+
+        /// <summary>
+        /// Faz 7: sekil ureteci ekraninin web surumu. Eski GCodeFromShape duruyor
+        /// ve ikisi ayni ayarlari paylasiyor, yani yan yana karsilastirilabilirler.
+        /// </summary>
+        private void FormOpenWebShape(object sender, EventArgs e)
+        {
+            if (_webshape_form == null)
+            {
+                _webshape_bridge = new WebUI.ShapeBridge();
+                _webshape_bridge.Generated += GetGCodeFromWebShape;
+
+                _webshape_form = new WebUI.WebPanelForm("Şekil", "shape/index.html");
+                _webshape_form.FormClosed += (s, a) =>
+                {
+                    Properties.Settings.Default.Save();
+                    _webshape_bridge = null;
+                    _webshape_form = null;
+                };
+                _webshape_form.MessageReceived += (s, json) =>
+                {
+                    string reply = _webshape_bridge?.Handle(json);
+                    if (reply != null) _webshape_form?.Post(reply);
+                };
+                _webshape_form.Show(this);
+            }
+            else
+            {
+                _webshape_form.Visible = true;
+                _webshape_form.WindowState = FormWindowState.Normal;
             }
         }
 

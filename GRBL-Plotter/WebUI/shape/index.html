@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Şekil</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<style>
+  body { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+
+  header {
+    flex-shrink: 0; height: 56px; display: flex; align-items: center; gap: 14px;
+    padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  header h1 { margin: 0; font-size: 14px; font-weight: 600; }
+  header .spacer { flex-grow: 1; }
+
+  /* Satır yüksekliği tanımlı: tanımsız bırakılırsa grid satırı içeriğe göre
+     büyür ve taşan kısım kırpılır (metin ekranında yaşandı). */
+  main {
+    flex-grow: 1; min-height: 0; display: grid; gap: var(--gap);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    padding: var(--gap);
+  }
+  @media (max-width: 900px) {
+    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow-y: auto; }
+    .col { overflow-y: visible; }
+  }
+  .col { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; overflow-y: auto; }
+  .panel { flex-shrink: 0; }
+  .panel-body { padding: var(--pad-panel); display: flex; flex-direction: column; gap: 10px; }
+
+  .row { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+  .row > label:first-child { color: var(--muted); flex-shrink: 0; }
+  .row input[type=number], .row select {
+    width: 120px; padding: 6px 9px; font: inherit; color: var(--ink);
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+  }
+  .row input:focus, .row select:focus { outline: none; border-color: var(--accent); }
+
+  .check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .check input { margin: 0; }
+
+  .segmented { display: flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .segmented button {
+    flex: 1; padding: 7px 4px; border: 0; background: var(--panel);
+    font: inherit; color: var(--muted); cursor: pointer;
+  }
+  .segmented button[aria-pressed="true"] { background: var(--accent-tint); color: var(--ink); font-weight: 600; }
+
+  /* Sıfır noktası: 9 seçenek radyo listesi olarak okunmuyor - konumu anlatan şey
+     ızgaranın kendisi. Düğmenin yeri, seçtiği yer. */
+  .origin { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 108px; }
+  .origin button {
+    aspect-ratio: 1; border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--panel); cursor: pointer; padding: 0;
+  }
+  .origin button::after {
+    content: ''; display: block; width: 7px; height: 7px; margin: auto;
+    border-radius: 50%; background: var(--muted-2);
+  }
+  .origin button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); }
+  .origin button[aria-pressed="true"]::after { background: var(--accent); }
+
+  .hint { color: var(--muted-2); font-size: 12px; line-height: 1.45; margin: 0; }
+  [hidden] { display: none !important; }
+
+  footer {
+    flex-shrink: 0; display: flex; align-items: center; gap: 14px;
+    padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line);
+  }
+  #status { color: var(--muted); font-size: 12px; }
+  #status.err { color: var(--alarm); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Şekil</h1>
+  <span class="spacer"></span>
+  <span class="chip"><span class="dot"></span><span id="device">—</span></span>
+</header>
+
+<main>
+  <div class="col">
+    <div class="panel">
+      <div class="panel-body">
+        <div class="segmented">
+          <button data-mode="shape" aria-pressed="true">Şekil</button>
+          <button data-mode="bevel" aria-pressed="false">Pah</button>
+          <button data-mode="roundz" aria-pressed="false">Z yuvarlatma</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="panelShape">
+      <div class="panel-head">Ölçüler</div>
+      <div class="panel-body">
+        <div class="segmented">
+          <button data-shape="1" aria-pressed="true">Dikdörtgen</button>
+          <button data-shape="2" aria-pressed="false">Yuvarlak köşe</button>
+          <button data-shape="3" aria-pressed="false">Daire</button>
+        </div>
+        <div class="row" id="rowX"><label for="sizeX">Genişlik</label><input type="number" id="sizeX" step="0.5"></div>
+        <div class="row" id="rowY"><label for="sizeY">Yükseklik</label><input type="number" id="sizeY" step="0.5"></div>
+        <div class="row" id="rowR"><label for="cornerRadius">Yarıçap</label><input type="number" id="cornerRadius" step="0.5"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panelBevel" hidden>
+      <div class="panel-head">Pah</div>
+      <div class="panel-body">
+        <div class="row"><label for="bevelRadius">Yarıçap</label><input type="number" id="bevelRadius" step="0.5"></div>
+        <label class="check"><input type="checkbox" id="bevelRound" checked> Yuvarlat (kapalıysa düz pah)</label>
+        <p class="hint">Hangi köşelere uygulanacak:</p>
+        <label class="check"><input type="checkbox" id="corner1"> Sol üst</label>
+        <label class="check"><input type="checkbox" id="corner2"> Sağ üst</label>
+        <label class="check"><input type="checkbox" id="corner3"> Sağ alt</label>
+        <label class="check"><input type="checkbox" id="corner4"> Sol alt</label>
+      </div>
+    </div>
+
+    <div class="panel" id="panelRoundZ" hidden>
+      <div class="panel-head">Z yuvarlatma</div>
+      <div class="panel-body">
+        <div class="row"><label for="roundZRadius">Yarıçap</label><input type="number" id="roundZRadius" step="0.5"></div>
+        <div class="row"><label for="roundZWidth">Genişlik</label><input type="number" id="roundZWidth" step="0.5"></div>
+        <div class="row"><label for="roundZStep">Adım</label><input type="number" id="roundZStep" step="0.1"></div>
+        <p class="hint">Hangi kenar:</p>
+        <label class="check"><input type="checkbox" id="roundZLeft"> Sol</label>
+        <label class="check"><input type="checkbox" id="roundZRight"> Sağ</label>
+        <label class="check"><input type="checkbox" id="roundZTop"> Üst</label>
+        <label class="check"><input type="checkbox" id="roundZBottom"> Alt</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="panel">
+      <div class="panel-head">Sıfır noktası</div>
+      <div class="panel-body">
+        <div class="origin" id="origin"></div>
+        <p class="hint">Şeklin hangi noktası makinenin sıfırına gelecek.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">Takım yolu</div>
+      <div class="panel-body">
+        <div class="segmented">
+          <button data-toolpath="1" aria-pressed="true">Çizgi üzerinde</button>
+          <button data-toolpath="2" aria-pressed="false">Dışından</button>
+          <button data-toolpath="3" aria-pressed="false">İçinden</button>
+        </div>
+        <p class="hint">Dışından/içinden seçilirse takım yarıçapı kadar kaydırılır.</p>
+        <label class="check"><input type="checkbox" id="pocket"> İçini boşalt</label>
+        <label class="check"><input type="checkbox" id="noZUp"> Geçişler arasında kalemi kaldırma</label>
+        <label class="check"><input type="checkbox" id="moveToZero"> Bitince 0,0'a dön</label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">Takım</div>
+      <div class="panel-body">
+        <label class="check"><input type="checkbox" id="useDeviceDefaults" checked> Cihaz profilinden al</label>
+        <p class="hint" id="deviceHint"></p>
+        <div id="toolFields">
+          <div class="row"><label for="toolDiameter">Takım çapı</label><input type="number" id="toolDiameter" step="0.1"></div>
+          <div class="row"><label for="toolOverlap">Bindirme %</label><input type="number" id="toolOverlap" step="1"></div>
+          <div class="row"><label for="feedXY">XY hızı</label><input type="number" id="feedXY" step="10"></div>
+          <div class="row"><label for="feedZ">Z hızı</label><input type="number" id="feedZ" step="10"></div>
+          <div class="row"><label for="spindleSpeed">Mil hızı</label><input type="number" id="spindleSpeed" step="100"></div>
+          <div class="row"><label for="zStep">Z adımı</label><input type="number" id="zStep" step="0.1"></div>
+          <div class="row"><label for="zDown">Z derinliği</label><input type="number" id="zDown" step="0.1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <button class="btn btn-primary" id="apply">G-code üret</button>
+  <span id="status">Ölçüleri girin ve üretin — sonuç ana pencereye eklenir.</span>
+</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const bridge = window.chrome && window.chrome.webview;
+
+let mode = 'shape';
+let shape = 1;
+let toolpath = 1;
+let origin = 7;
+
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+function status(text, isError) {
+  const el = $('#status');
+  el.textContent = text;
+  el.classList.toggle('err', !!isError);
+}
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type === 'state') { applyState(msg); }
+    else if (msg.type === 'generated') {
+      if (msg.ok) status(msg.lines + ' satır G-code üretildi — ana pencereye eklendi.');
+      else status('Üretilemedi: ' + (msg.reason || 'bilinmeyen sebep'), true);
+    }
+  });
+}
+
+/* Sıfır noktası ızgarası. Numaralar 1..9, sol üstten sağ alta (formdaki
+   rBOrigin1 = sol üst, rBOrigin7 = sol alt). Ekranda da aynı sırayla diziliyor,
+   yani düğmenin ızgaradaki yeri gerçekten seçtiği noktaya denk geliyor —
+   dokuz radyo düğmesinin listesi bunu asla anlatamazdı. */
+const ORIGIN_ROWS = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
+const grid = $('#origin');
+for (const row of ORIGIN_ROWS) {
+  for (const id of row) {
+    const b = document.createElement('button');
+    b.dataset.origin = id;
+    b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => setOrigin(id);
+    grid.appendChild(b);
+  }
+}
+
+function setOrigin(id) {
+  origin = id;
+  for (const b of grid.children)
+    b.setAttribute('aria-pressed', String(Number(b.dataset.origin) === id));
+}
+
+function pick(attr, value, setter) {
+  for (const b of document.querySelectorAll('[data-' + attr + ']'))
+    b.setAttribute('aria-pressed', String(Number(b.dataset[attr]) === value || b.dataset[attr] === value));
+  setter(value);
+}
+
+for (const b of document.querySelectorAll('[data-mode]'))
+  b.onclick = () => { pick('mode', b.dataset.mode, v => mode = v); syncMode(); };
+for (const b of document.querySelectorAll('[data-shape]'))
+  b.onclick = () => { pick('shape', Number(b.dataset.shape), v => shape = v); syncShape(); };
+for (const b of document.querySelectorAll('[data-toolpath]'))
+  b.onclick = () => pick('toolpath', Number(b.dataset.toolpath), v => toolpath = v);
+
+function syncMode() {
+  $('#panelShape').hidden = mode !== 'shape';
+  $('#panelBevel').hidden = mode !== 'bevel';
+  $('#panelRoundZ').hidden = mode !== 'roundz';
+}
+
+/* Daire tek ölçü ister; genişlik/yükseklik alanlarını açık bırakmak "bunlar da
+   geçerli" demek olurdu. */
+function syncShape() {
+  const circle = shape === 3;
+  $('#rowX').hidden = circle;
+  $('#rowY').hidden = circle;
+  $('#rowR').hidden = shape === 1;
+}
+
+$('#useDeviceDefaults').addEventListener('change', syncTool);
+function syncTool() {
+  const fromDevice = $('#useDeviceDefaults').checked;
+  $('#toolFields').style.opacity = fromDevice ? '0.45' : '1';
+  for (const el of $('#toolFields').querySelectorAll('input')) el.disabled = fromDevice;
+}
+
+function applyState(msg) {
+  const v = msg.values || {};
+  const d = msg.device || {};
+
+  $('#device').textContent = (d.name || 'cihaz') + ' · uç '
+    + Number(d.toolDiameter || 0).toFixed(2) + ' mm';
+  $('#deviceHint').textContent =
+    'Açıkken ölçüler "' + (d.name || 'cihaz') + '" profilinden gelir.';
+
+  for (const key of ['toolDiameter','toolOverlap','feedXY','feedZ','spindleSpeed',
+                     'zStep','zDown','sizeX','sizeY','cornerRadius',
+                     'roundZRadius','roundZWidth','roundZStep']) {
+    if (v[key] !== undefined) $('#' + key).value = v[key];
+  }
+  $('#moveToZero').checked = !!v.moveToZero;
+  $('#noZUp').checked = !!v.noZUp;
+
+  pick('shape', Number(v.shape) || 1, x => shape = x);
+  pick('toolpath', Number(v.toolpath) || 1, x => toolpath = x);
+  setOrigin(Number(v.origin) || 7);
+
+  syncMode(); syncShape(); syncTool();
+}
+
+post({ type: 'load' });
+
+function num(id) {
+  const value = parseFloat($(id).value);
+  return isFinite(value) ? value : 0;
+}
+function on(id) { return $(id).checked; }
+
+$('#apply').onclick = () => {
+  status('Üretiliyor…');
+  post({ type: 'generate', request: {
+    mode: mode, shape: shape, toolpath: toolpath, origin: origin,
+    useDeviceDefaults: on('#useDeviceDefaults'),
+    toolDiameter: num('#toolDiameter'), toolOverlap: num('#toolOverlap'),
+    feedXY: num('#feedXY'), feedZ: num('#feedZ'), spindleSpeed: num('#spindleSpeed'),
+    zStep: num('#zStep'), zDown: num('#zDown'),
+    pocket: on('#pocket'), noZUp: on('#noZUp'), moveToZero: on('#moveToZero'),
+    sizeX: num('#sizeX'), sizeY: num('#sizeY'), cornerRadius: num('#cornerRadius'),
+    bevelRadius: num('#bevelRadius'), bevelRound: on('#bevelRound'),
+    corner1: on('#corner1'), corner2: on('#corner2'),
+    corner3: on('#corner3'), corner4: on('#corner4'),
+    roundZStep: num('#roundZStep'), roundZWidth: num('#roundZWidth'),
+    roundZRadius: num('#roundZRadius'),
+    roundZLeft: on('#roundZLeft'), roundZRight: on('#roundZRight'),
+    roundZTop: on('#roundZTop'), roundZBottom: on('#roundZBottom')
+  }});
+};
+</script>
+
+</body>
+</html>

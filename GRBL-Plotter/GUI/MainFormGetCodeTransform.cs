@@ -392,20 +392,42 @@ namespace GrblPlotter
         private void GetGCodeFromShape(object sender, EventArgs e)
         {
             Logger.Info("▀▀▀▀▀▀ GetGCodeFromShape");
-            if (!isStreaming)
+            if (_shape_form != null)
+                InsertShapeResult(_shape_form.ShapeGCode, _shape_form.PathBackground);
+        }
+
+        /// <summary>
+        /// Web sekil ekraninin sonucu. Eski form gibi Graphic.GCode'a yazmiyor -
+        /// uretilen kod ve onizleme yolu koprude duruyor, o yuzden ayri bir
+        /// isleyici. EKLEME MANTIGI AYNI: ikisi de InsertShapeResult'a gidiyor.
+        /// </summary>
+        private void GetGCodeFromWebShape(object sender, EventArgs e)
+        {
+            Logger.Info("▀▀▀▀▀▀ GetGCodeFromWebShape");
+            WebUI.ShapeBridge bridge = sender as WebUI.ShapeBridge;
+            if (bridge != null)
+                InsertShapeResult(bridge.LastGCode, ShapeGenerator.PathBackground);
+        }
+
+        /// <summary>
+        /// Sekil sonucunu ana pencereye ekler. TEK YERDE: iki arayuz icin iki ayri
+        /// ekleme mantigi olsaydi sayac, kaynak etiketi ve AfterImport cagrisi
+        /// zamanla birbirinden ayrisirdi.
+        /// </summary>
+        private void InsertShapeResult(string gcode, System.Drawing.Drawing2D.GraphicsPath preview)
+        {
+            if (isStreaming)
             {
-                if (_shape_form != null)
-                {
-                    InsertCodeFromForm(_shape_form.ShapeGCode, "from shape", _shape_form.PathBackground);
-                    Properties.Settings.Default.counterImportShape += 1;
-                    string source = "Ishp";
-                    if (LoadProperties.MultipleImportFromForm)
-                        source = "I" + source;
-                    AfterImport(source);
-                }
-            }
-            else
                 MessageBox.Show(Localization.GetString("mainStreamingActive"));
+                return;
+            }
+
+            InsertCodeFromForm(gcode, "from shape", preview);
+            Properties.Settings.Default.counterImportShape += 1;
+            string source = "Ishp";
+            if (LoadProperties.MultipleImportFromForm)
+                source = "I" + source;
+            AfterImport(source);
         }
 
         private void GetGCodeJogCreator(object sender, EventArgs e)
