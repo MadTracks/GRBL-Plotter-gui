@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Koordinat sistemleri</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<style>
+  body { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+
+  header {
+    flex-shrink: 0; height: 56px; display: flex; align-items: center; gap: 14px;
+    padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  header h1 { margin: 0; font-size: 14px; font-weight: 600; }
+  header .spacer { flex-grow: 1; }
+
+  main {
+    flex-grow: 1; min-height: 0; display: grid; gap: var(--gap);
+    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-rows: minmax(0, 1fr);
+    padding: var(--gap);
+  }
+  @media (max-width: 860px) {
+    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow-y: auto; }
+  }
+  .col { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; overflow-y: auto; }
+  .panel { flex-shrink: 0; }
+  .panel-body { padding: var(--pad-panel); display: flex; flex-direction: column; gap: 8px; }
+
+  /* Koordinat sistemi satırı: ad, değer, üç eylem. Değer monospace, çünkü
+     sayılar alt alta hizalanmazsa karşılaştırılamaz. */
+  .sys {
+    display: grid; grid-template-columns: 46px 1fr auto; align-items: center;
+    gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line);
+  }
+  .sys:last-child { border-bottom: 0; }
+  .sys .name { font-weight: 600; }
+  .sys .name.active { color: var(--accent); }
+  .sys .val { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+  .sys .acts { display: flex; gap: 4px; }
+  .sys .acts button { padding: 4px 8px; font-size: 12px; }
+
+  .readout { display: grid; grid-template-columns: 52px 1fr; gap: 6px 10px; align-items: baseline; }
+  .readout .k { color: var(--muted); font-size: 12px; }
+  .readout .v { font-family: var(--font-mono); font-size: 12px; }
+
+  /* Makineyi HAREKET ETTIREN düğmeler ayrı görünmeli. Bunlar eksen sürüyor;
+     yanlışlıkla basmakla bir değer yazmak arasında fark var. */
+  .moves { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btn-move {
+    border-color: #d9a441; background: #fdf3e3; color: #6b4c14;
+  }
+  .btn-move:hover { background: #f9e9cd; }
+
+  .warn {
+    display: none; gap: 8px; padding: 9px 12px; border-radius: var(--radius);
+    background: #fdf3e3; border: 1px solid #e8d5ae; color: #6b4c14; font-size: 12px;
+  }
+  .warn.on { display: flex; }
+
+  .hint { color: var(--muted-2); font-size: 12px; line-height: 1.45; margin: 0; }
+
+  footer {
+    flex-shrink: 0; display: flex; align-items: center; gap: 12px;
+    padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line);
+  }
+  #status { color: var(--muted); font-size: 12px; }
+  #status.err { color: var(--alarm); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Koordinat sistemleri</h1>
+  <span class="spacer"></span>
+  <span class="chip"><span class="dot"></span><span id="conn">—</span></span>
+  <button class="btn" id="refresh">Tazele</button>
+</header>
+
+<main>
+  <div class="col">
+    <div class="warn" id="offline">
+      <span>⚠</span><span>Makine bağlı değil — hiçbir komut gönderilmez.</span>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">İş koordinat sistemleri</div>
+      <div class="panel-body" id="systems"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">Referans noktaları</div>
+      <div class="panel-body">
+        <p class="hint">Turuncu düğmeler makineyi <b>hareket ettirir</b>.</p>
+        <div class="moves">
+          <button class="btn btn-move" data-act="g28move">G28'e git</button>
+          <button class="btn" data-act="g28set">G28'i buraya al</button>
+          <button class="btn btn-move" data-act="g30move">G30'a git</button>
+          <button class="btn" data-act="g30set">G30'u buraya al</button>
+        </div>
+        <div class="moves" style="margin-top: 4px;">
+          <button class="btn" data-act="g92off">G92 kaydırmasını kaldır</button>
+          <button class="btn" data-act="g43">Takım boyunu uygula (G43.1)</button>
+          <button class="btn" data-act="g49">Takım boyunu iptal et (G49)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="panel">
+      <div class="panel-head">Konum</div>
+      <div class="panel-body">
+        <div class="readout">
+          <span class="k">İş</span><span class="v" id="work">—</span>
+          <span class="k">İşaret</span><span class="v" id="marker">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">Diğer</div>
+      <div class="panel-body">
+        <div class="readout">
+          <span class="k">G28</span><span class="v" id="g28">—</span>
+          <span class="k">G30</span><span class="v" id="g30">—</span>
+          <span class="k">G92</span><span class="v" id="g92">—</span>
+          <span class="k">PRB</span><span class="v" id="prb">—</span>
+          <span class="k">TLO</span><span class="v" id="tlo">—</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span id="status">Yükleniyor…</span>
+</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const bridge = window.chrome && window.chrome.webview;
+
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+function status(text, isError) {
+  const el = $('#status');
+  el.textContent = text;
+  el.classList.toggle('err', !!isError);
+}
+
+/* Altı koordinat sistemi satırı. HTML'e elle yazmak yerine üretiliyor: altı
+   satırın tek farkı numarası, ve kopyalanan blokta biri unutulursa sessizce
+   yanlış sisteme yazan bir düğme kalır. */
+const list = $('#systems');
+for (let i = 1; i <= 6; i++) {
+  const name = 'G5' + (i + 3);
+  const row = document.createElement('div');
+  row.className = 'sys';
+  row.innerHTML =
+    '<span class="name" data-name="' + name + '">' + name + '</span>' +
+    '<span class="val" data-val="' + name + '">—</span>' +
+    '<span class="acts">' +
+      '<button class="btn" data-act="select" data-sys="' + i + '">Seç</button>' +
+      '<button class="btn" data-act="setWork" data-sys="' + i + '">İş konumu</button>' +
+      '<button class="btn" data-act="setZero" data-sys="' + i + '">Sıfırla</button>' +
+    '</span>';
+  list.appendChild(row);
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  /* Sayfa G-code DEĞİL, eylem adı gönderiyor. Komutu köprü kuruyor. */
+  post({ type: 'action', name: b.dataset.act, system: Number(b.dataset.sys || 0) });
+  status('Gönderiliyor…');
+});
+
+$('#refresh').onclick = () => post({ type: 'refresh' });
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+
+    if (msg.type === 'error') { status(msg.reason || 'hata', true); return; }
+    if (msg.type !== 'state') return;
+
+    $('#conn').textContent = msg.connected ? 'bağlı' : 'bağlı değil';
+    $('#offline').classList.toggle('on', !msg.connected);
+
+    for (const [name, value] of Object.entries(msg.systems || {})) {
+      const el = document.querySelector('[data-val="' + name + '"]');
+      if (el) el.textContent = value || '—';
+    }
+
+    $('#g28').textContent = msg.g28 || '—';
+    $('#g30').textContent = msg.g30 || '—';
+    $('#g92').textContent = msg.g92 || '—';
+    $('#prb').textContent = (msg.prb || '—') + (msg.prbOk ? '' : '  (geçersiz)');
+    $('#tlo').textContent = msg.tlo || '—';
+
+    $('#work').textContent = fmt(msg.work);
+    $('#marker').textContent = fmt(msg.marker);
+
+    status(msg.sent ? ('Gönderildi: ' + msg.sent) : 'Güncel.');
+  });
+}
+
+function fmt(p) {
+  if (!p) return '—';
+  const n = (v) => Number(v || 0).toFixed(3);
+  return 'X' + n(p.x) + '  Y' + n(p.y) + '  Z' + n(p.z);
+}
+
+post({ type: 'load' });
+</script>
+
+</body>
+</html>

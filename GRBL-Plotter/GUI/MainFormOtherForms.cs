@@ -871,6 +871,8 @@ namespace GrblPlotter
         private WebUI.TextBridge _webtext_bridge;
         private WebUI.WebPanelForm _webbarcode_form;
         private WebUI.BarcodeBridge _webbarcode_bridge;
+        private WebUI.WebPanelForm _webcoords_form;
+        private WebUI.CoordSystemBridge _webcoords_bridge;
         private WebUI.WebPanelForm _webimage_form;
         private WebUI.ImageBridge _webimage_bridge;
         private WebUI.WebPanelForm _webshape_form;
@@ -901,9 +903,13 @@ namespace GrblPlotter
             image.Click += FormOpenWebImage;
             menu.Insert(at + 5, image);
 
+            ToolStripMenuItem coords = new ToolStripMenuItem("Koordinat sistemleri (yeni arayüz)");
+            coords.Click += FormOpenWebCoords;
+            menu.Insert(at + 6, coords);
+
             ToolStripMenuItem probe = new ToolStripMenuItem("Web arayüzü (tanı)");
             probe.Click += FormOpenWebUiProbe;
-            menu.Insert(at + 6, probe);
+            menu.Insert(at + 7, probe);
         }
 
         /// <summary>
@@ -1079,6 +1085,38 @@ namespace GrblPlotter
             {
                 _webimage_form.Visible = true;
                 _webimage_form.WindowState = FormWindowState.Normal;
+            }
+        }
+
+        /// <summary>
+        /// Ilk MAKINE ekrani. Onceki dordu G-code uretiyordu; bu makineyi hareket
+        /// ettirebiliyor, o yuzden komut yolu eski formunkiyle AYNI isleyiciden
+        /// geciyor (OnRaiseCoordSystemEvent) - port erisimi tek yerde kaliyor.
+        /// </summary>
+        private void FormOpenWebCoords(object sender, EventArgs e)
+        {
+            if (_webcoords_form == null)
+            {
+                _webcoords_bridge = new WebUI.CoordSystemBridge();
+                _webcoords_bridge.CommandReady += OnRaiseCoordSystemEvent;
+
+                _webcoords_form = new WebUI.WebPanelForm("Koordinat sistemleri", "coords/index.html");
+                _webcoords_form.FormClosed += (s, a) =>
+                {
+                    _webcoords_bridge = null;
+                    _webcoords_form = null;
+                };
+                _webcoords_form.MessageReceived += (s, json) =>
+                {
+                    string reply = _webcoords_bridge?.Handle(json);
+                    if (reply != null) _webcoords_form?.Post(reply);
+                };
+                _webcoords_form.Show(this);
+            }
+            else
+            {
+                _webcoords_form.Visible = true;
+                _webcoords_form.WindowState = FormWindowState.Normal;
             }
         }
 
