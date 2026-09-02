@@ -164,7 +164,8 @@ for (let i = 1; i <= 6; i++) {
     '<span class="val" data-val="' + name + '">—</span>' +
     '<span class="acts">' +
       '<button class="btn" data-act="select" data-sys="' + i + '">Seç</button>' +
-      '<button class="btn" data-act="setWork" data-sys="' + i + '">İş konumu</button>' +
+      '<button class="btn" data-act="setWork" data-sys="' + i + '" title="Makinenin şu anki iş konumunu bu sistemin sıfırı yap">İş konumu</button>' +
+      '<button class="btn" data-act="setMarker" data-sys="' + i + '" title="2D görünümdeki işaretin konumunu bu sistemin sıfırı yap">İşaret</button>' +
       '<button class="btn" data-act="setZero" data-sys="' + i + '">Sıfırla</button>' +
     '</span>';
   list.appendChild(row);
