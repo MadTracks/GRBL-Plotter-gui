@@ -20,4 +20,47 @@ namespace GrblPlotter
     }
 
     public enum DeviceSelection { Laser, Plotter, Router, Individual }
+
+    /// <summary>
+    /// Parlaklik tasiyan bir nokta. Goruntu ureteci tarama yolunu bunlarla kuruyor.
+    ///
+    /// Uygulamadan (MainFormObjects.cs) Core'a tasindi: motorun ihtiyaci olan bir tip
+    /// uygulamada duramaz. Uygulama da kullanmaya devam ediyor - Core
+    /// InternalsVisibleTo ile goruyor.
+    /// </summary>
+    internal struct ImgPoint
+    {
+        public double X;
+        public double Y;
+        public int brightnes;
+
+        public ImgPoint(double x, double y, int z)
+        { X = x; Y = y; brightnes = z; }
+
+        public double DistanceTo(ImgPoint anotherPoint)
+        {
+            double distanceCodeX = X - anotherPoint.X;
+            double distanceCodeY = Y - anotherPoint.Y;
+            return System.Math.Sqrt(distanceCodeX * distanceCodeX + distanceCodeY * distanceCodeY);
+        }
+    }
+
+    /// <summary>
+    /// Bir gri tonun uretimde kullanilip kullanilmayacagi ve kac piksel tuttugu.
+    /// Uygulamadan (GCodeFromImageMisc.cs) tasindi: goruntu ureteci okuyor.
+    /// </summary>
+    internal class GrayProp
+    {
+        public byte GrayVal { get; set; }
+        public long Count { get; set; }
+        public bool Use { get; set; }
+
+        public GrayProp() { ResetToolProperties(); }
+
+        public GrayProp(byte gray, long cnt)
+        { GrayVal = gray; Count = cnt; Use = true; }
+
+        public void ResetToolProperties()
+        { GrayVal = 0; Use = true; Count = 0; }
+    }
 }

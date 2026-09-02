@@ -63,6 +63,8 @@ namespace GrblPlotter
             AppHost.ToolsFolder        = () => Datapath.Tools;
             AppHost.FontsFolder        = () => Datapath.Fonts;
             AppHost.CanReversePaths = () => !VisuGCode.ContainsG2G3Command() && !VisuGCode.ContainsG91Command() && !VisuGCode.ContainsTangential();
+            AppHost.LoadedCodeHasArcs = () => VisuGCode.ContainsG2G3Command();
+            AppHost.LoadedCodePath = (points, step) => VisuGCode.GetPathCordinates(points, step);
             AppHost.ColorPaletteFolder = () => Datapath.ColorPalette;
             AppHost.PersistSettings     = () => { ImportSettingsProvider.WriteBack(); Properties.Settings.Default.Save(); };
             AppHost.MachinePositionXY = () => new System.Windows.Point(Grbl.posWork.X, Grbl.posWork.Y);

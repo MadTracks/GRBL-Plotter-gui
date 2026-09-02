@@ -122,6 +122,7 @@
     <Compile Include="AppHost.cs" />
     <Compile Include="BarcodeGenerator.cs" />
     <Compile Include="ImportMath.cs" />
+    <Compile Include="ImageGenerator.cs" />
     <Compile Include="ImportNotifier.cs" />
     <Compile Include="ImportPlacement.cs" />
     <Compile Include="ImportSettings.cs" />
@@ -133,6 +134,7 @@
     <Compile Include="ToolList.cs" />
     <Compile Include="ToolTable.cs" />
     <Compile Include="Vectorize\CsPotrace.cs" />
+    <Compile Include="Vectorize\ImageOutline.cs" />
     <Compile Include="Vectorize\CsPtoraceExport.cs" />
     <Compile Include="Vectorize\Vectorize.cs" />
     <Compile Include="Vectorize\Vectorize_FitCurves.cs" />

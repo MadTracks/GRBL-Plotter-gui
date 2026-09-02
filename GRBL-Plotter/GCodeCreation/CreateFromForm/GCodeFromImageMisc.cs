@@ -983,25 +983,6 @@ namespace GrblPlotter
         }
 
 
-        internal class GrayProp
-    {   // tool properties general
-        public byte GrayVal { get; set; }
-        public long Count { get; set; }
-        public bool Use { get; set; }
-
-        public GrayProp()
-        { ResetToolProperties(); }
-
-        public GrayProp(byte gray, long cnt)
-        {
-            GrayVal = gray; Count = cnt; Use = true;
-        }
-
-        public void ResetToolProperties()
-        {
-            GrayVal = 0; Use = true; Count = 0;
-        }
-    }
 
 
 

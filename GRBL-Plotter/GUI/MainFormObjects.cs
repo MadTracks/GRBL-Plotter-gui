@@ -284,22 +284,6 @@ namespace GrblPlotter
         }
     }
 
-    internal struct ImgPoint
-    {
-        public double X;
-        public double Y;
-        public int brightnes;
-        public ImgPoint(double x, double y, int z)
-        { X = x; Y = y; brightnes = z; }
-        //    public ImgPoint(float x, float y)
-        //    { X = x; Y = y; brightnes = -1; }
-        public double DistanceTo(ImgPoint anotherPoint)
-        {
-            double distanceCodeX = X - anotherPoint.X;
-            double distanceCodeY = Y - anotherPoint.Y;
-            return Math.Sqrt(distanceCodeX * distanceCodeX + distanceCodeY * distanceCodeY);
-        }
-    }
 
     public class ProcessEventArgs : EventArgs
     {

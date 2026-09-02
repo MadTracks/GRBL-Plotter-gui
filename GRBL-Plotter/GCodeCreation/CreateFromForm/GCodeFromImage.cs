@@ -94,9 +94,8 @@ namespace GrblPlotter
         private static decimal AspectRatioOriginalImage; //Used to lock the aspect ratio when the option is selected
         private static decimal oldWidth = 0, oldHeight = 0;
 
-        private string imagegcode = "";
         public string ImageGCode
-        { get { return imagegcode; } }
+        { get { return ImageGenerator.ImageGCode; } }   // uretim Core tarafinda
 
         private bool useColorMode = false;
         private bool applyPercentLimit = false;
@@ -1306,6 +1305,83 @@ namespace GrblPlotter
         /*****************************************************************
         ********************* Generate GCode *****************************
         ******************************************************************/
+        /// <summary>
+        /// Kontrollerden motorun istek nesnesini kurar. Eslemeyi ELLE yazmadim -
+        /// tasima sirasinda kullanilan donusum haritasi tersine cevrilerek uretildi,
+        /// yani "hangi kontrol hangi alana" sorusunun tek bir kaynagi var.
+        /// </summary>
+        private ImageGeneratorRequest BuildRequest()
+        {
+            return new ImageGeneratorRequest
+            {
+                OutlineSmoothValue = nUDGCodeOutlineSmooth.Value,
+                OutlineShrink = cBGCodeOutlineShrink.Checked,
+                OutlineSmooth = cBGCodeOutlineSmooth.Checked,
+                Outline = cBGCodeOutline.Checked,
+                Fill = cBGCodeFill.Checked,
+                ZTop = nUDZTop.Value,
+                ZBottom = nUDZBottom.Value,
+                STop = nUDSTop.Value,
+                SBottom = nUDSBottom.Value,
+                SpecialTop = nUDSpecialTop.Value,
+                SpecialBottom = nUDSpecialBottom.Value,
+                StartGraySpecial = RbStartGraySpecial.Checked,
+                StartGrayZ = RbStartGrayZ.Checked,
+                StartGrayS = RbStartGrayS.Checked,
+                PixelArtDotsPerPixel = NuDPixelArtDotsPerPixel.Value,
+                PixelArtShapePenDiameter = NuDPixelArtShapePenDiameter.Value,
+                PixelArtDotSize = NuDPixelArtDotSize.Value,
+                PixelArtGapSize = NuDPixelArtGapSize.Value,
+                PixelArtDrawShapeScript = RbPixelArtDrawShapeScript.Checked,
+                PixelArtDrawShapeRect = RbPixelArtDrawShapeRect.Checked,
+                PixelArtShapeFill = CbPixelArtShapeFill.Checked,
+                PixelArtShape = RbPixelArtShape.Checked,
+                PixelArt = RbPixelArt.Checked,
+                SpiralCenterX = NuDSpiralCenterX.Value,
+                SpiralCenterY = NuDSpiralCenterY.Value,
+                ResoX = nUDResoX.Value,
+                ResoY = nUDResoY.Value,
+                Width = nUDWidth.Value,
+                Height = nUDHeight.Value,
+                CodeValue1 = tBCodeValue1.Text,
+                CodeValue2 = tBCodeValue2.Text,
+                CodeBefore = tBCodeBefore.Text,
+                CodeAfter = tBCodeAfter.Text,
+                ResolutionFromPenWidth = cBResolutionPenWidth.Checked,
+                OnlyLeftToRight = cBOnlyLeftToRight.Checked,
+                LaserModeOnStart = cBLaserModeOnStart.Checked,
+                LaserModeOffEnd = cBLaserModeOffEnd.Checked,
+                Compress = cBCompress.Checked,
+                SortInvert = CbSortInvert.Checked,
+                PenUpOnZero = CbPenUpOn0.Checked,
+                LaserOnly = CbLaserOnly.Checked,
+                EngravingTopDown = CbEngravingTopDown.Checked,
+                EngravingCross = CbEngravingCross.Checked,
+                EngravingLine = RbEngravingLine.Checked,
+                SortToolsByPixel = RbSortToolsByPixel.Checked,
+                EngravingPattern1 = rbEngravingPattern1.Checked,
+                EngravingPattern2 = rbEngravingPattern2.Checked,
+                EngravingPattern3 = rbEngravingPattern3.Checked,
+                EngravingAngle = NudEngravingAngle.Value,
+                PixelArtDrawShapeScriptText = TbPixelArtDrawShapeScript.Text,
+                ExceptColorEnabled = cbExceptColor.Checked,
+                ExceptColor = cbExceptColor.BackColor,
+                SkipToolOrder = cbSkipToolOrder.Checked,
+                SpindleToggle = gcodeSpindleToggle,
+                GrayValueMap = GrayValueMap,
+                OriginalImage = originalImage,
+                AdjustedImage = adjustedImage,
+                ResultImage = resultImage,
+                ResultToolNrArray = resultToolNrArray,
+                ResoFactorX = resoFactorX,
+                ResoFactorY = resoFactorY,
+                ResoDesiredX = resoDesiredX,
+                ResoDesiredY = resoDesiredY,
+                PixelCount = pixelCount,
+                LogEnable = logEnable
+            };
+        }
+
         public void BtnGenerateClick(object sender, EventArgs e)
         {
             Logger.Trace("▼▼▼▼▼▼▼▼▼▼▼▼ BtnGenerateClick ");
@@ -1349,22 +1425,22 @@ namespace GrblPlotter
             {
                 Logger.Info("▼▼▼▼ Generate GCode in color mode   {0}", resultToolNrArray.Length);
                 cBPreview.Checked = true;
-                GenerateGCodeHorizontal(true, applyPixelArt);	    // with or without tool-table	- GCodeFromImageCreate.cs
+                ImageGenerator.GenerateHorizontal(BuildRequest(), true, applyPixelArt);	    // with or without tool-table	- GCodeFromImageCreate.cs
             }
             else
             {
                 Logger.Info("▼▼▼▼ Generate GCode in grayscale mode mode - {0}", (RbGrayscaleVector.Checked ? "vectorize" : "height data"));
                 if (RbGrayscaleVector.Checked)
-                    GenerateGCodeHorizontal(false, applyPixelArt);	// with or without tool-table
+                    ImageGenerator.GenerateHorizontal(BuildRequest(), false, applyPixelArt);	// with or without tool-table
                 else
-                    GenerateHeightData(applyPixelArt);			// in GCodeFromImageCreateHeight.cs
+                    ImageGenerator.GenerateHeight(BuildRequest(), applyPixelArt);			// in GCodeFromImageCreateHeight.cs
             }
             Cursor.Current = Cursors.Default;
             //    ResetColorCorrectionControls();
             //     ApplyColorCorrections("BtnGenerateClick");                                // show current result
             if (useColorMode && !applyPixelArt)
             {
-                finalString.Clear();
+                ImageGenerator.ClearBuffer();
                 Graphic.CreateGCode();          // result is saved as stringbuilder in Graphic.GCode;
             }
 

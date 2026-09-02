@@ -152,6 +152,15 @@ namespace GrblPlotter
         public static string Create(ShapeGeneratorRequest request)
         {
             // SaveSettings: formun isi, motorda yok.
+
+            /* Ayar goruntusunu tazele. Diger ureteCler bunu Graphic.Init uzerinden
+             * bedava aliyor; sekil ureteci Graphic boru hattini kullanmadigi icin
+             * ALMIYORDU ve ortamda ne kaldiysa onunla calisiyordu. Testler yalnizca
+             * kendi baslarina kosturulunca ortaya cikti: Gcode.GetHeader icinde
+             * ImportSettings.Current.importGCHeader null olup NullReference atiyor.
+             * Uygulamada da ayni gizli bagimlilik vardi - once ne calistiysa o. */
+            ImportSettings.Refresh();
+
             Gcode.Setup(false);                  // load defaults from setup-tab - disable InsertSubroutine, LineSegmentation
             double penWidth = (double)request.ToolDiameter;
             if (!request.UseDeviceDefaults)

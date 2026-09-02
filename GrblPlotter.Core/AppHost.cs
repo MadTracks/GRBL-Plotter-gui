@@ -20,6 +20,7 @@
 
 using GrblPlotter.Helper;   // Dimensions
 using System;
+using System.Collections.Generic;
 
 namespace GrblPlotter
 {
@@ -99,6 +100,18 @@ namespace GrblPlotter
         /// eksen varsa ters cevrilemez).
         /// </summary>
         public static Func<bool> CanReversePaths { get; set; } = () => true;
+
+        /// <summary>
+        /// Yuklu G-code yay komutu (G2/G3) iceriyor mu. Goruntu ureteci "2D gorunumden
+        /// tarama yolu al" kipinde sorguluyor; yolun cozumlemesi uygulamada (VisuGCode).
+        /// </summary>
+        public static Func<bool> LoadedCodeHasArcs { get; set; } = () => false;
+
+        /// <summary>
+        /// Yuklu G-code yolunun noktalarini verilen adimla doldurur. Yine VisuGCode
+        /// uygulamada oldugu icin kanca; false donerse yol alinamamis demektir.
+        /// </summary>
+        internal static Func<List<ImgPoint>, float, bool> LoadedCodePath { get; set; } = (points, step) => false;
 
         /// <summary>data\fonts klasoru - Hershey ve LFF font dosyalari.</summary>
         public static Func<string> FontsFolder { get; set; } = () => "";
