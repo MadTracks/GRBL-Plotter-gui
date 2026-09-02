@@ -47,6 +47,49 @@ Bunlar tercih değil, kırılırsa iş geri alınır:
    drill dosyasında `T1C0.0394` çapı 394 inç okundu, 1 mm'lik delik 10 metre oldu.
    `CultureInvarianceTests` bunu yakalar — yeni importer eklersen o testi de besle.
 
+## Motoru forma dışarı taşırken üç tuzak
+
+Dört üreteç (metin, barkod, şekil, görüntü) aynı yöntemle taşındı: metni olduğu
+gibi çıkar, kontrol adlarını mekanik olarak değiştir, "kaç kontrol referansı
+kaldı" diye ölç. Yöntem işe yarıyor — 792 satırlık şekil üretecinde derleyici
+yalnızca iki hata verdi. Ama üç şeyi kaçırıyor, üçü de gerçekten ısırdı:
+
+**1. Golden testler adımları ölçüyor, sıralamayı değil.** Görüntü üretecinin
+testleri `resultToolNrArray`'i elle dolduruyordu, dolayısıyla o diziyi *kimin*
+doldurduğu hiç ölçülmedi. Boru hattı üç adım (düzeltme → araç haritası → üretim)
+ve ortadaki formda kalmıştı; testler yeşil kaldı, ekran kullanıcının elinde
+patladı. Karşılığı: **hiçbir ara sonucu elle doldurmayan** bir uçtan uca test
+(`Bridge_pipeline_runs_end_to_end`). Yeni bir köprü yazarken aynısını yaz, ve
+yazdıktan sonra bir adımı kaldırıp testin gerçekten düştüğünü gör.
+
+**2. Kontrol taraması kod ile yorumu ayırmıyor.** Dört kez, yıllar önce yorum
+satırına alınmış ölü referanslar (`nUDReso`, `CbPixelArtShapeUpDown`,
+`cbExceptAlpha`, `cbDirthering`) gerçek kontrol sanıldı ve isteğe alan olarak
+eklendi. Derleyici "böyle bir kontrol yok" diyerek hepsini yakaladı — yani
+zararsız, ama şaşırma.
+
+**3. Arayüz çağrısını yorumlamak sarkan `if` bırakabilir.** Bu tehlikeli olanı,
+çünkü **derlenir**:
+
+```csharp
+if (!request.Preview)
+    // pictureBox1.Image = adjustedImage;   ← gövde yorum oldu
+resultImage = new Bitmap(adjustedImage);    ← artık koşullu
+```
+
+Bir arayüz çağrısını yorumladıktan sonra tara:
+
+```
+awk '/^ *(if|else|for|while|foreach)[ (].*[^{;]$/ {p=$0; getline;
+     if ($0 ~ /^ *\/\//) print NR": "p}' <dosya>
+```
+
+**Ayrıca:** motorun "çağıran şunu kurmuş olacak" varsayımları tek çağıran varken
+görünmüyor. `Colors.ExceptionColor` yalnızca formun görüntü yükleme yolunda
+kuruluyordu; motor doğrudan alanlarına yazıyor. İkinci çağıran gelince
+`NullReference` oldu. Böyle bir şey bulunca **köprüde yamalama, Core'da düzelt** —
+yoksa tuzak bir sonraki çağıran için orada kalır.
+
 ## Bilinen açık hata
 
 **`ToolList` sızıntısı.** Kalem genişlikleri statik `ToolList.toolListArray`'den geliyor
