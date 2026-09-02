@@ -232,6 +232,12 @@ namespace GrblPlotter
         /// <summary>Istegin tasidigi durumu motor alanlarina kopyalar.</summary>
         private static void Adopt(ImageGeneratorRequest incoming)
         {
+            /* Ayar goruntusunu tazele. Sekil ureteciyle ayni gizli bagimlilik:
+             * gri tonlama ve yukseklik yollari Graphic.Init'ten gecmiyor, yani
+             * ImportSettings hic tazelenmiyordu ve Gcode.GetHeader icinde
+             * importGCHeader null olabiliyordu. Ilk kez calistirildiginda cikti. */
+            ImportSettings.Refresh();
+
             request = incoming;
             originalImage = incoming.OriginalImage;
             adjustedImage = incoming.AdjustedImage;
