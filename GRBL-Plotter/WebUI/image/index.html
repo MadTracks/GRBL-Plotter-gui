@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Görüntü</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<style>
+  body { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+
+  header {
+    flex-shrink: 0; height: 56px; display: flex; align-items: center; gap: 14px;
+    padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  header h1 { margin: 0; font-size: 14px; font-weight: 600; }
+  header .spacer { flex-grow: 1; }
+
+  main {
+    flex-grow: 1; min-height: 0; display: grid; gap: var(--gap);
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-rows: minmax(0, 1fr);
+    padding: var(--gap);
+  }
+  @media (max-width: 900px) {
+    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow-y: auto; }
+    .side { overflow-y: visible; }
+    .stage { min-height: 260px; }
+  }
+
+  /* Önizleme sahnesi. Görüntü kutuyu aşmamalı: contain, çünkü kırpmak
+     kullanıcının ne işleyeceğini yanlış gösterir. */
+  .stage {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius); overflow: hidden; min-height: 0;
+  }
+  .stage img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+  .stage .empty { color: var(--muted-2); font-size: 13px; text-align: center; padding: 24px; }
+
+  .side { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; overflow-y: auto; }
+  .panel { flex-shrink: 0; }
+  .panel-body { padding: var(--pad-panel); display: flex; flex-direction: column; gap: 10px; }
+
+  .row { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+  .row > label:first-child { color: var(--muted); flex-shrink: 0; }
+  .row input[type=number] {
+    width: 110px; padding: 6px 9px; font: inherit; color: var(--ink);
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+  }
+  .row input:focus { outline: none; border-color: var(--accent); }
+
+  /* Kaydırıcı: değeri yanında yazıyor, çünkü -100..100 aralığında tutamacın
+     yeri tek başına bir sayı söylemiyor. */
+  .slider { display: grid; grid-template-columns: 92px 1fr 44px; align-items: center; gap: 8px; }
+  .slider label { color: var(--muted); }
+  .slider input[type=range] { width: 100%; }
+  .slider .val { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-align: right; }
+
+  .check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .check input { margin: 0; }
+
+  .segmented { display: flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .segmented button {
+    flex: 1; padding: 7px 4px; border: 0; background: var(--panel);
+    font: inherit; color: var(--muted); cursor: pointer;
+  }
+  .segmented button[aria-pressed="true"] { background: var(--accent-tint); color: var(--ink); font-weight: 600; }
+
+  .hint { color: var(--muted-2); font-size: 12px; line-height: 1.45; margin: 0; }
+
+  footer {
+    flex-shrink: 0; display: flex; align-items: center; gap: 12px;
+    padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line);
+  }
+  #status { color: var(--muted); font-size: 12px; }
+  #status.err { color: var(--alarm); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Görüntü</h1>
+  <button class="btn" id="open">Görüntü aç…</button>
+  <span class="spacer"></span>
+  <span class="chip"><span class="dot"></span><span id="device">—</span></span>
+</header>
+
+<main>
+  <div class="stage" id="stage">
+    <div class="empty" id="empty">Henüz görüntü yok.<br>Üstteki “Görüntü aç” ile bir dosya seçin.</div>
+    <img id="preview" hidden alt="önizleme">
+  </div>
+
+  <div class="side">
+    <div class="panel">
+      <div class="panel-head">Kip</div>
+      <div class="panel-body">
+        <div class="segmented">
+          <button data-mode="engrave" aria-pressed="true">Gravür</button>
+          <button data-mode="relief" aria-pressed="false">Kabartma</button>
+        </div>
+        <p class="hint" id="modeHint"></p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">Görüntü</div>
+      <div class="panel-body">
+        <div class="slider"><label for="brightness">Parlaklık</label><input type="range" id="brightness" min="-100" max="100" value="0"><span class="val">0</span></div>
+        <div class="slider"><label for="contrast">Kontrast</label><input type="range" id="contrast" min="-100" max="100" value="0"><span class="val">0</span></div>
+        <div class="slider"><label for="gamma">Gama</label><input type="range" id="gamma" min="10" max="300" value="100"><span class="val">100</span></div>
+        <div class="slider"><label for="saturation">Doygunluk</label><input type="range" id="saturation" min="-100" max="100" value="0"><span class="val">0</span></div>
+        <div class="slider"><label for="bwThreshold">S/B eşiği</label><input type="range" id="bwThreshold" min="0" max="255" value="128"><span class="val">128</span></div>
+
+        <label class="check"><input type="checkbox" id="grayscale" checked> Gri tonlamaya çevir</label>
+        <label class="check"><input type="checkbox" id="blackWhite"> Siyah–beyaza indir</label>
+        <label class="check"><input type="checkbox" id="filterRemoveArtefact"> Tek piksel gürültüyü temizle</label>
+        <label class="check"><input type="checkbox" id="filterHistogram"> Histogramı dengele</label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">Ölçü</div>
+      <div class="panel-body">
+        <div class="row"><label for="width">Genişlik (mm)</label><input type="number" id="width" step="1" value="100"></div>
+        <div class="row"><label for="height">Yükseklik (mm)</label><input type="number" id="height" step="1" value="100"></div>
+        <div class="row"><label for="reso">Çözünürlük</label><input type="number" id="reso" step="0.05" value="0.5"></div>
+        <p class="hint">Çözünürlük tarama çizgileri arasındaki mesafe. Küçültmek işi
+          uzatır: yarıya indirmek süreyi dört katına çıkarır.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head" id="outputHead">Lazer</div>
+      <div class="panel-body">
+        <div id="laserFields">
+          <div class="row"><label for="sBottom">En koyu güç</label><input type="number" id="sBottom" step="10" value="1000"></div>
+          <div class="row"><label for="sTop">En açık güç</label><input type="number" id="sTop" step="10" value="0"></div>
+        </div>
+        <div id="reliefFields" hidden>
+          <div class="row"><label for="zBottom">En koyu Z</label><input type="number" id="zBottom" step="0.1" value="-1"></div>
+          <div class="row"><label for="zTop">En açık Z</label><input type="number" id="zTop" step="0.1" value="0"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <button class="btn btn-primary" id="apply">G-code üret</button>
+  <span id="status">Bir görüntü açın.</span>
+</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const bridge = window.chrome && window.chrome.webview;
+
+let relief = false;
+let hasImage = false;
+
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+function status(text, isError) {
+  const el = $('#status');
+  el.textContent = text;
+  el.classList.toggle('err', !!isError);
+}
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+
+    if (msg.type === 'state') {
+      const d = msg.device || {};
+      $('#device').textContent = (d.name || 'cihaz') + ' · uç '
+        + Number(d.toolDiameter || 0).toFixed(2) + ' mm';
+    }
+    else if (msg.type === 'opened') {
+      if (!msg.ok) { status('Açılmadı.'); return; }
+      hasImage = true;
+      showPreview(msg.preview);
+      status(msg.name + ' · ' + msg.width + '×' + msg.height + ' piksel');
+      adjust();
+    }
+    else if (msg.type === 'adjusted') {
+      if (msg.ok) showPreview(msg.preview);
+    }
+    else if (msg.type === 'generated') {
+      if (msg.ok) status(msg.lines + ' satır G-code üretildi — ana pencereye eklendi.');
+      else status('Üretilemedi: ' + (msg.reason || 'bilinmeyen sebep'), true);
+    }
+    else if (msg.type === 'error') {
+      status(msg.reason || 'hata', true);
+    }
+  });
+}
+
+post({ type: 'load' });
+
+function showPreview(dataUri) {
+  if (!dataUri) return;
+  $('#preview').src = dataUri;
+  $('#preview').hidden = false;
+  $('#empty').hidden = true;
+}
+
+$('#open').onclick = () => { status('Dosya seçiliyor…'); post({ type: 'open' }); };
+
+/* ---- kip ---- */
+const MODE_HINT = {
+  engrave: 'Koyuluk lazer gücüne çevrilir; kalem hep aynı derinlikte kalır.',
+  relief: 'Koyuluk Z derinliğine çevrilir; freze malzemeye farklı derinliklerde iner.'
+};
+
+for (const b of document.querySelectorAll('[data-mode]')) {
+  b.onclick = () => {
+    relief = b.dataset.mode === 'relief';
+    for (const o of document.querySelectorAll('[data-mode]'))
+      o.setAttribute('aria-pressed', String(o === b));
+    $('#laserFields').hidden = relief;
+    $('#reliefFields').hidden = !relief;
+    $('#outputHead').textContent = relief ? 'Derinlik' : 'Lazer';
+    $('#modeHint').textContent = MODE_HINT[relief ? 'relief' : 'engrave'];
+  };
+}
+$('#modeHint').textContent = MODE_HINT.engrave;
+
+/* ---- kaydırıcılar ----
+ *
+ * Her oynatmada C#'a gitmiyoruz: filtre zinciri + PNG kodlaması ~7 ms ve
+ * kaydırıcı saniyede onlarca olay üretiyor. Son harekete kadar bekleyip bir kez
+ * soruyoruz - kullanıcı farkı hissetmiyor, köprü boğulmuyor. */
+let adjustTimer = null;
+function adjust() {
+  if (!hasImage) return;
+  clearTimeout(adjustTimer);
+  adjustTimer = setTimeout(() => post({ type: 'adjust', request: collect() }), 120);
+}
+
+for (const input of document.querySelectorAll('input[type=range]')) {
+  const out = input.parentElement.querySelector('.val');
+  const sync = () => { out.textContent = input.value; adjust(); };
+  input.addEventListener('input', sync);
+}
+for (const box of document.querySelectorAll('.panel-body input[type=checkbox]'))
+  box.addEventListener('change', adjust);
+
+function num(id) {
+  const v = parseFloat($(id).value);
+  return isFinite(v) ? v : 0;
+}
+function on(id) { return $(id).checked; }
+
+function collect() {
+  return {
+    relief: relief,
+    brightness: num('#brightness'), contrast: num('#contrast'),
+    gamma: num('#gamma'), saturation: num('#saturation'),
+    bwThreshold: num('#bwThreshold'),
+    grayscale: on('#grayscale'), blackWhite: on('#blackWhite'),
+    filterHistogram: on('#filterHistogram'),
+    filterRemoveArtefact: on('#filterRemoveArtefact'),
+    width: num('#width'), height: num('#height'), reso: num('#reso'),
+    sTop: num('#sTop'), sBottom: num('#sBottom'),
+    zTop: num('#zTop'), zBottom: num('#zBottom'),
+    outline: true, fill: true
+  };
+}
+
+$('#apply').onclick = () => {
+  if (!hasImage) { status('Önce bir görüntü açın.', true); return; }
+  status('Üretiliyor…');
+  post({ type: 'generate', request: collect() });
+};
+</script>
+
+</body>
+</html>

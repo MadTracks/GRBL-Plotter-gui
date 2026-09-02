@@ -242,6 +242,7 @@
     <Compile Include="WebUI\TextBridge.cs" />
     <Compile Include="WebUI\BarcodeBridge.cs" />
     <Compile Include="WebUI\ShapeBridge.cs" />
+    <Compile Include="WebUI\ImageBridge.cs" />
     <Content Include="WebUI\tokens.css">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -270,6 +271,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="WebUI\shape\index.html">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebUI\image\index.html">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Compile Include="GUI\MainFormProcessAutomation.cs">

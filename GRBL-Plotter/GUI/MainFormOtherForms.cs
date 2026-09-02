@@ -1,4 +1,4 @@
-/*  GRBL-Plotter. Another GCode sender for GRBL.
+﻿/*  GRBL-Plotter. Another GCode sender for GRBL.
     This file is part of the GRBL-Plotter application.
    
     Copyright (C) 2015-2026 Sven Hasemann contact: svenhb@web.de
@@ -871,6 +871,8 @@ namespace GrblPlotter
         private WebUI.TextBridge _webtext_bridge;
         private WebUI.WebPanelForm _webbarcode_form;
         private WebUI.BarcodeBridge _webbarcode_bridge;
+        private WebUI.WebPanelForm _webimage_form;
+        private WebUI.ImageBridge _webimage_bridge;
         private WebUI.WebPanelForm _webshape_form;
         private WebUI.ShapeBridge _webshape_bridge;
 
@@ -895,9 +897,13 @@ namespace GrblPlotter
             shape.Click += FormOpenWebShape;
             menu.Insert(at + 4, shape);
 
+            ToolStripMenuItem image = new ToolStripMenuItem("Görüntü (yeni arayüz)");
+            image.Click += FormOpenWebImage;
+            menu.Insert(at + 5, image);
+
             ToolStripMenuItem probe = new ToolStripMenuItem("Web arayüzü (tanı)");
             probe.Click += FormOpenWebUiProbe;
-            menu.Insert(at + 5, probe);
+            menu.Insert(at + 6, probe);
         }
 
         /// <summary>
@@ -1038,6 +1044,41 @@ namespace GrblPlotter
             {
                 _webshape_form.Visible = true;
                 _webshape_form.WindowState = FormWindowState.Normal;
+            }
+        }
+
+        /// <summary>
+        /// Faz 7: goruntu ureteci ekraninin web surumu. Digerlerinden farki canli
+        /// onizleme: kaydirici oynatildikca motor suzgecleri uyguluyor ve sonuc
+        /// PNG olarak sayfaya donuyor.
+        ///
+        /// Eski GCodeFromImage duruyor - renk paleti ve arac tablosu esleme gibi
+        /// ileri secenekler yalnizca orada.
+        /// </summary>
+        private void FormOpenWebImage(object sender, EventArgs e)
+        {
+            if (_webimage_form == null)
+            {
+                _webimage_bridge = new WebUI.ImageBridge();
+                _webimage_bridge.Generated += GetGCodeFromWebImage;
+
+                _webimage_form = new WebUI.WebPanelForm("Görüntü", "image/index.html");
+                _webimage_form.FormClosed += (s, a) =>
+                {
+                    _webimage_bridge = null;
+                    _webimage_form = null;
+                };
+                _webimage_form.MessageReceived += (s, json) =>
+                {
+                    string reply = _webimage_bridge?.Handle(json);
+                    if (reply != null) _webimage_form?.Post(reply);
+                };
+                _webimage_form.Show(this);
+            }
+            else
+            {
+                _webimage_form.Visible = true;
+                _webimage_form.WindowState = FormWindowState.Normal;
             }
         }
 

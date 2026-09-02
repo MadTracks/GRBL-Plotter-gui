@@ -349,6 +349,55 @@ namespace GrblPlotter
             Cursor.Current = Cursors.Default;
         }
 
+        /// <summary>
+        /// Web goruntu ekraninin sonucu. Motor G-code'u metin olarak birakiyor,
+        /// yani eski formun ikinci daliyla ayni yol - o yuzden ikisi de
+        /// InsertImageResult'tan geciyor.
+        /// </summary>
+        private void GetGCodeFromWebImage(object sender, EventArgs e)
+        {
+            Logger.Info("▀▀▀▀▀▀ GetGCodeFromWebImage");
+            WebUI.ImageBridge bridge = sender as WebUI.ImageBridge;
+            if (bridge == null) return;
+
+            if (isStreaming)
+            {
+                MessageBox.Show(Localization.GetString("mainStreamingActive"));
+                return;
+            }
+
+            SimuStop();
+            InsertImageResult(bridge.LastGCode);
+            SetLastLoadedFile("Data from image", "");
+        }
+
+        /// <summary>
+        /// Goruntu sonucunu editore ve 2D goruntuye alir. TEK YERDE: eski form da
+        /// yeni ekran da buradan geciyor, yani kalem genisligi ve sayac mantigi
+        /// zamanla ikiye ayrilmiyor.
+        /// </summary>
+        private void InsertImageResult(string gcode)
+        {
+            if (String.IsNullOrEmpty(gcode)) return;
+
+            ImportVisuals.PathBackground.Reset();
+            NewCodeStart(false);
+            SetFctbCodeText(gcode);
+
+            /* Kalem genisligi 2D gorunumde cizginin kalinligi. Goruntuden uretimde
+             * tarama araligina esitlemek gercege daha yakin - ayar acikken o. */
+            if (Properties.Settings.Default.importImageResoApply)
+                penDown.Width = (float)Properties.Settings.Default.importImageReso;
+            else
+                penDown.Width = (float)Properties.Settings.Default.gui2DWidthPenDown;
+
+            NewCodeEnd();
+            FoldCodeOnLoad();
+            Properties.Settings.Default.counterImportImage += 1;
+            AfterImport("Iimg");
+            CalculatePicScaling();
+        }
+
         private void GetGCodeFromImage(object sender, EventArgs e)
         {
             Logger.Info("▀▀▀▀▀▀ GetGCodeFromImage");
@@ -365,20 +414,7 @@ namespace GrblPlotter
                     }
                     else if (!String.IsNullOrEmpty(_image_form.ImageGCode))
                     {
-
-                        ImportVisuals.PathBackground.Reset();
-                        NewCodeStart(false);             // GetGCodeFromImage
-                        SetFctbCodeText(_image_form.ImageGCode);
-                        if (Properties.Settings.Default.importImageResoApply)
-                            penDown.Width = (float)Properties.Settings.Default.importImageReso;
-                        else
-                            penDown.Width = (float)Properties.Settings.Default.gui2DWidthPenDown;
-                        //    SetLastLoadedFile("from image", "");
-                        NewCodeEnd();                   // GetGCodeFromImage
-                        FoldCodeOnLoad();
-                        Properties.Settings.Default.counterImportImage += 1;
-                        AfterImport("Iimg");
-                        CalculatePicScaling();          // Update picScaling
+                        InsertImageResult(_image_form.ImageGCode);
                     }
                     SetLastLoadedFile("Data from image", "");
                 }
