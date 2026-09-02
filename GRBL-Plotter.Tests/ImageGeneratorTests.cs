@@ -156,6 +156,79 @@ namespace GrblPlotter.Tests
             Assert.NotEqual(small, Code());
         }
 
+        /// <summary>
+        /// KÖPRÜNÜN YAPTIĞI SIRAYI olduğu gibi koşturur: düzeltmeler → araç
+        /// haritası → üretim.
+        ///
+        /// Neden ayrı bir test: diğerleri ResultToolNrArray'i ELLE dolduruyor, yani
+        /// motorun adımlarını tek tek ölçüyorlar, aralarındaki sırayı değil. Web
+        /// ekranı ilk denendiğinde tam bu boşluktan iki hata çıktı — ortadaki adım
+        /// atlanmıştı ve Colors.ExceptionColor hiç kurulmuyordu. İkisi de derlendi,
+        /// ikisi de testten geçti, ikisi de kullanıcının elinde patladı.
+        ///
+        /// Bu test hiçbir ara sonucu elle doldurmuyor: elinde yalnızca bir görüntü
+        /// olan bir çağıranı taklit ediyor.
+        /// </summary>
+        [Fact]
+        public void Bridge_pipeline_runs_end_to_end()
+        {
+            TestEnv.Reset();
+
+            using (Bitmap image = Pattern(32))
+            {
+                ImageGeneratorRequest request = new ImageGeneratorRequest
+                {
+                    OriginalImage = image,
+                    AdjustedImage = image,
+                    ResultImage = image,
+                    PixelCount = image.Width * image.Height,
+
+                    Width = 16,
+                    Height = 16,
+                    ResoX = 0.5m,
+                    ResoY = 0.5m,
+                    ResoDesiredX = 0.5m,
+                    ResoDesiredY = 0.5m,
+
+                    Grayscale = true,
+                    MaxColors = 16,
+                    MaxColorsMin = 2,
+                    MaxColorsMax = 256,
+
+                    STop = 1000,
+                    SBottom = 0,
+                    StartGrayS = true,
+                    LaserOnly = true,
+                    EngravingLine = true,
+                    EngravingPattern1 = true,
+                    Outline = true,
+                    Fill = true,
+
+                    GrayValueMap = GrayMap()
+                };
+
+                // 1) renk düzeltmeleri
+                ImageGenerator.Preprocess(request, "test");
+
+                // 2) araç haritası - ATLANIRSA üretim ilk pikselde null'a düşer
+                short[,] toolMap = null;
+                ImageGenerator.GenerateResultImageGray(ref toolMap);
+
+                request.ResultImage = ImageGenerator.ResultImage;
+                request.AdjustedImage = ImageGenerator.AdjustedImage;
+                request.ResultToolNrArray = toolMap ?? ImageGenerator.ResultToolNrArray;
+
+                Assert.NotNull(request.ResultToolNrArray);
+
+                // 3) üretim
+                ImageGenerator.GenerateHorizontal(request, false, false);
+            }
+
+            string actual = Code();
+            Assert.NotEmpty(actual);
+            Assert.Contains("G", actual);
+        }
+
         /// <summary>Görüntü yoksa üretim yapılmamalı, çökmemeli.</summary>
         [Fact]
         public void Missing_image_is_survivable()

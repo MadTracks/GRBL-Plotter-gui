@@ -69,6 +69,9 @@ namespace GrblPlotter
         private static bool useFullReso = false;
         private static bool applyPercentLimit = false;
         private static bool redoColorAdjust = false;
+
+        /// <summary>Islenmeyen alanlarin rengi. Formdan tasindi.</summary>
+        private static readonly Color backgroundColor = Color.White;
         private static decimal resoFullX = 1, resoFullY = 1;
         private static int conversionMode = 0;
 
@@ -366,8 +369,8 @@ namespace GrblPlotter
                     ToolsChanged(true);      // ListAvailableTools() varsayilani: hepsini goster
 
                 adjustedImage = AForge.Imaging.Image.Clone(adjustedImage, originalImage.PixelFormat); //Format32bppARGB
-                if (!request.Preview)
-                    // pictureBox1.Image: onizlemeyi cizmek formun isi - motor AdjustedImage'i doldurur.
+                /* Burada "onizleme kapaliysa pictureBox.Image = adjustedImage" vardi.
+                 * Onizlemeyi cizmek formun isi; motor AdjustedImage ile bildiriyor. */
 
                 resultImage = new Bitmap(adjustedImage);
                 Report("Done");
@@ -716,6 +719,182 @@ namespace GrblPlotter
             else
                 SortedList = request.GrayValueMap.OrderByDescending(o => o.Count).ToList();
             request.GrayValueMap = SortedList;
+        }
+
+        public static void GenerateResultImage(ref short[,] tmpToolNrArray)      // and count tool colors
+        {//https://www.codeproject.com/Articles/17162/Fast-GroupColor-Depth-Change-for-Bitmaps
+
+            if (adjustedImage == null) { Logger.Warn("GenerateResultImage adjustedImage == null"); return; }//if no image, do nothing
+            if (logEnable) Logger.Trace("GenerateResultImage ");
+
+            Color originalColor, replaceColor;
+            Colors.Clear();
+            Colors.ExceptionColor.Col = request.ExceptColor;
+            Colors.ExceptionColor.Use = request.ExceptColorEnabled;
+
+            int mode = conversionMode;
+            BitmapData dataAdjusted = null;
+            BitmapData dataResult = null;
+            Report("Generate result image...");
+
+            Dictionary<Color, short> lookUpToolNr = new Dictionary<Color, short>();
+            int rectWidth = -1, rectHeight = -1;
+            try
+            {
+                rectWidth = Math.Min(adjustedImage.Width, resultImage.Width);
+                rectHeight = Math.Min(adjustedImage.Height, resultImage.Height);
+                Rectangle rectAdjusted = new Rectangle(0, 0, rectWidth, rectHeight);	//adjustedImage.Width, adjustedImage.Height);
+                Rectangle rectResult = new Rectangle(0, 0, rectWidth, rectHeight);      //resultImage.Width, resultImage.Height);
+
+                Logger.Trace("GenerateResultImage: size:{0} x {1}  bits:{2}", rectWidth, rectHeight, Image.GetPixelFormatSize(adjustedImage.PixelFormat));
+
+                dataAdjusted = adjustedImage.LockBits(rectAdjusted, ImageLockMode.ReadOnly, adjustedImage.PixelFormat);
+                dataResult = resultImage.LockBits(rectResult, ImageLockMode.WriteOnly, adjustedImage.PixelFormat);
+
+                IntPtr ptrAdjusted = dataAdjusted.Scan0;
+                IntPtr ptrResult = dataResult.Scan0;
+                int psize = 4;  // 32bppARGB GetPixelInfoSize(adjustedImage.PixelFormat);
+                long bsize = dataAdjusted.Stride * rectHeight;	//adjustedImage.Height;
+                byte[] pixelsAdjusted = new byte[bsize];
+                byte[] pixelsResult = new byte[bsize];
+                tmpToolNrArray = new short[rectWidth, rectHeight];	//adjustedImage.Width, adjustedImage.Height];
+                Marshal.Copy(ptrAdjusted, pixelsAdjusted, 0, pixelsAdjusted.Length);
+
+                PaletteEntry pEntry; //= new PaletteEntry();
+                byte r, g, b, a;
+                int bx = 0, by = 0;
+
+                for (long index = 0; index < pixelsAdjusted.Length; index += psize)
+                {
+                    b = pixelsAdjusted[index];      // https://stackoverflow.com/questions/8104461/pixelformat-format32bppargb-seems-to-have-wrong-byte-order
+                    g = pixelsAdjusted[index + 1];
+                    r = pixelsAdjusted[index + 2];
+                    a = pixelsAdjusted[index + 3];
+
+                    /***** index current color *****/
+                    originalColor = Color.FromArgb(a, r, g, b);
+                    if (lookUpToolNr.TryGetValue(originalColor, out short myToolNr))
+                    {
+                        pEntry = Colors.GetPaletteEntryByToolNR(myToolNr, true);
+                    }
+                    else
+                    {
+                        pEntry = Colors.GetPaletteEntryByColor(originalColor, mode, true);
+                        myToolNr = (short)pEntry.ToolNr;
+                        lookUpToolNr.Add(originalColor, myToolNr);
+                    }
+
+                    if (originalColor.A == 0)                 // skip exception, removed: request.ExceptAlpha
+                    {
+                        replaceColor = backgroundColor; myToolNr = -1;
+                    }
+                    else
+                    {
+                        replaceColor = pEntry.Col;
+                        //      if ((myToolNr < 0) || (!Colors.MyPalette[colorIndex].Use))  // -1 = alpha, -1 = exception color
+                        //      { replaceColor = backgroundColor; myToolNr = -1; }
+                        //       else
+                        //          replaceColor = Colors.MyPalette[colorIndex].Col;   // GroupColor.FromArgb(255, r, g, b);
+                    }
+
+                    tmpToolNrArray[bx++, by] = myToolNr;
+
+                    if (bx >= rectWidth)	//adjustedImage.Width)
+                    { bx = 0; by++; }
+                    // apply new color
+                    pixelsResult[index] = replaceColor.B;// replaceColor.A;
+                    pixelsResult[index + 1] = replaceColor.G;
+                    pixelsResult[index + 2] = replaceColor.R;
+                    pixelsResult[index + 3] = 255;
+                }
+                Marshal.Copy(pixelsResult, 0, ptrResult, pixelsResult.Length);
+                resultImage?.UnlockBits(dataResult);
+                adjustedImage?.UnlockBits(dataAdjusted);
+            }
+            catch (Exception err)
+            {
+                string errString = string.Format("GenerateResultImage: size:{0} x {1}  bits:{2}", rectWidth, rectHeight, Image.GetPixelFormatSize(adjustedImage.PixelFormat));
+                Logger.Error(err, "{0}  ", errString);
+                AppHost.ReportException(errString + "  " + err.Message);
+                resultImage?.UnlockBits(dataResult);
+                adjustedImage?.UnlockBits(dataAdjusted);
+            }
+            Report("Done");
+            // pictureBox1.Image: onizlemeyi cizmek formun isi - motor ResultImage ile bildiriyor.
+            ReportSource("result");
+            // Refresh: arayuz isi.
+        }
+
+        public static void GenerateResultImageGray(ref short[,] tmpToolNrArray)      // and count tool colors
+        {//https://www.codeproject.com/Articles/17162/Fast-GroupColor-Depth-Change-for-Bitmaps
+
+            if (adjustedImage == null) { Logger.Warn("GenerateResultImageGray adjustedImage == null"); return; }//if no image, do nothing
+            if (logEnable) Logger.Trace("GenerateResultImageGray pixelFormat:{0}", adjustedImage.PixelFormat);
+
+            BitmapData dataAdjusted = null;
+            BitmapData dataResult = null;
+            Report("Generate result image...");
+
+            SortByGrayValue(false);
+            int rectWidth = -1, rectHeight = -1;
+            try
+            {
+                rectWidth = Math.Min(adjustedImage.Width, resultImage.Width);
+                rectHeight = Math.Min(adjustedImage.Height, resultImage.Height);
+                Rectangle rectAdjusted = new Rectangle(0, 0, rectWidth, rectHeight);	//adjustedImage.Width, adjustedImage.Height);
+                Rectangle rectResult = new Rectangle(0, 0, rectWidth, rectHeight);  //resultImage.Width, resultImage.Height);
+
+                dataAdjusted = adjustedImage.LockBits(rectAdjusted, ImageLockMode.ReadOnly, adjustedImage.PixelFormat);
+                dataResult = resultImage.LockBits(rectResult, ImageLockMode.WriteOnly, adjustedImage.PixelFormat);
+
+                IntPtr ptrAdjusted = dataAdjusted.Scan0;
+                IntPtr ptrResult = dataResult.Scan0;
+                int psize = 4;  // 32bppARGB GetPixelInfoSize(adjustedImage.PixelFormat);
+                long bsize = dataAdjusted.Stride * rectHeight;	//adjustedImage.Height;
+                byte[] pixelsAdjusted = new byte[bsize];
+                byte[] pixelsResult = new byte[bsize];
+                tmpToolNrArray = new short[rectWidth, rectHeight];	//adjustedImage.Width, adjustedImage.Height];
+                Marshal.Copy(ptrAdjusted, pixelsAdjusted, 0, pixelsAdjusted.Length);
+
+                byte b;
+                int bx = 0, by = 0;
+                byte background = 255;
+                for (long index = 0; index < pixelsAdjusted.Length; index += psize)
+                {
+                    b = pixelsAdjusted[index];      // https://stackoverflow.com/questions/8104461/pixelformat-format32bppargb-seems-to-have-wrong-byte-order
+
+                    if (!request.GrayValueMap[b].Use)
+                        b = background;                     // set white;
+
+                    tmpToolNrArray[bx++, by] = b;	//myToolNr;
+
+                    if (bx >= rectWidth)	//adjustedImage.Width)
+                    { bx = 0; by++; }
+                    // apply new color
+                    pixelsResult[index] = b;// replaceColor.A;
+                    pixelsResult[index + 1] = b;
+                    pixelsResult[index + 2] = b;
+                    pixelsResult[index + 3] = 255;
+                }
+                Marshal.Copy(pixelsResult, 0, ptrResult, pixelsResult.Length);
+                resultImage?.UnlockBits(dataResult);
+                adjustedImage?.UnlockBits(dataAdjusted);
+            }
+            catch (Exception err)
+            {
+                string errString = string.Format("GenerateResultImageGray: size:{0} x {1}  bits:{2}", rectWidth, rectHeight, Image.GetPixelFormatSize(adjustedImage.PixelFormat));
+                Logger.Error(err, "{0}  ", errString);
+                AppHost.ReportException(errString + "  " + err.Message);
+
+                //	Logger.Error(err,"generateResultImage pixelFormat:{0} ", adjustedImage.PixelFormat);
+                //    AppHost.ReportException("generateResultImageGray: size:"+rectWidth+" x "+rectHeight+"  pixelFormat: " + adjustedImage.PixelFormat.ToString() + "  " +err.Message);
+                resultImage?.UnlockBits(dataResult);
+                adjustedImage?.UnlockBits(dataAdjusted);
+            }
+            Report("Done");
+            // pictureBox1.Image: onizlemeyi cizmek formun isi - motor ResultImage ile bildiriyor.
+            ReportSource("result");
+            // Refresh: arayuz isi.
         }
     }
 }

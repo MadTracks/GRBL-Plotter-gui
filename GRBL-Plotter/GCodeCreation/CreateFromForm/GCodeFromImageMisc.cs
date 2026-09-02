@@ -425,9 +425,9 @@ namespace GrblPlotter
             AutoZoomToolStripMenuItem_Click(this, null);
 
             if (useColorMode)
-                GenerateResultImage(ref resultToolNrArray);      // FillToolListElements countColors
+                ImageGenerator.GenerateResultImage(ref resultToolNrArray);      // FillToolListElements countColors
             else
-                GenerateResultImageGray(ref resultToolNrArray);
+                ImageGenerator.GenerateResultImageGray(ref resultToolNrArray);
 
             ShowResultImage();
         }
@@ -445,9 +445,9 @@ namespace GrblPlotter
             AutoZoomToolStripMenuItem_Click(this, null);
 
             if (useColorMode)
-                GenerateResultImage(ref resultToolNrArray);      // FillToolListElements countColors
+                ImageGenerator.GenerateResultImage(ref resultToolNrArray);      // FillToolListElements countColors
             else
-                GenerateResultImageGray(ref resultToolNrArray);
+                ImageGenerator.GenerateResultImageGray(ref resultToolNrArray);
 
             ShowResultImage();
         }

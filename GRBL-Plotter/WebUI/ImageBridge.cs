@@ -138,12 +138,22 @@ namespace GrblPlotter.WebUI
 
             ImageGeneratorRequest request = BuildRequest(p);
 
-            /* Duzeltmeler once kosmali: uretim resultImage ve resultToolNrArray
-             * okuyor, ikisini de on isleme dolduruyor. */
+            /* UC ADIM, sirasi onemli:
+             *   1. duzeltmeler         -> adjustedImage / resultImage
+             *   2. arac haritasi       -> resultToolNrArray
+             *   3. uretim
+             *
+             * 2. adimi ilk yazista atlamistim ve uretim ilk pikselde null'a
+             * dustu. Eski formda da ayri bir cagri; ApplyColorCorrections onu
+             * DOLDURMUYOR. */
             ImageGenerator.Preprocess(request, "web");
+
+            short[,] toolMap = null;
+            ImageGenerator.GenerateResultImageGray(ref toolMap);
+
             request.ResultImage = ImageGenerator.ResultImage;
             request.AdjustedImage = ImageGenerator.AdjustedImage;
-            request.ResultToolNrArray = ImageGenerator.ResultToolNrArray;
+            request.ResultToolNrArray = toolMap ?? ImageGenerator.ResultToolNrArray;
 
             if (Flag(p, "relief", false))
                 ImageGenerator.GenerateHeight(request, request.PixelArt);

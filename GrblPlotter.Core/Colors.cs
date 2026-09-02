@@ -46,7 +46,14 @@ namespace GrblPlotter.Helper
         private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
 
         internal static List<PaletteEntry> MyPalette = new List<PaletteEntry>();
-        internal static PaletteEntry ExceptionColor { get; set; }
+        /// <summary>
+        /// Uretimin disinda birakilan renk. HIC null OLMAMALI: motor dogrudan
+        /// alanlarina yaziyor (ExceptionColor.Col = ...). Eskiden yalnizca formun
+        /// goruntu yukleme yolu kuruyordu, yani motor cagiranin bunu yapmis
+        /// olmasina guveniyordu - ikinci bir cagiran (web koprusu) gelince
+        /// NullReference olarak ortaya cikti.
+        /// </summary>
+        internal static PaletteEntry ExceptionColor { get; set; } = new PaletteEntry();
         public static Color ContrastColor(Color color)
         {
             int d;
