@@ -55,6 +55,20 @@
   </div>
 </div>
 
+<!-- Köprü gecikmesi: jog'un web'e taşınıp taşınamayacağı buna bağlı.
+     Jog iptalinde (0x85) gecikme, makinenin fazladan yol alması demek. -->
+<div class="panel">
+  <div class="panel-head">Köprü gecikmesi</div>
+  <div class="actions">
+    <button class="btn btn-primary" id="lat">200 gidiş-dönüş ölç</button>
+    <span id="latOut">—</span>
+  </div>
+  <div class="rows" style="padding-top: 0;">
+    <div class="row"><span class="k">Jog hızı 1000 mm/dk iken ortanca gecikmenin yolu</span>
+      <span class="v" id="latMm">—</span></div>
+  </div>
+</div>
+
 <script>
   const $ = (id) => document.getElementById(id);
 
@@ -153,9 +167,54 @@
   $('ping').onclick = () => send({ type: 'ping' });
   $('grow').onclick = () => send({ type: 'size', w: window.innerWidth, h: window.innerHeight });
 
+  /* ---- köprü gidiş-dönüş gecikmesi ----
+   *
+   * NEDEN ÖLÇÜLÜYOR: jog'un native kalması gereken tek şey olduğu kararı projenin
+   * başında, ölçüm yapılmadan verildi. Gerekçe "gecikme güvenlik riski" — ama
+   * seri porta yazma her iki durumda da var, köprünün EKLEDİĞİ gecikme bu.
+   *
+   * Ölçüm sırayla yapılıyor, toplu değil: jog'da da mesajlar art arda gidiyor,
+   * 200 mesajı aynı anda göndermek gerçek kullanımı temsil etmezdi.
+   */
+  let latPending = null;
+  const latTimes = [];
+
+  function measureLatency(left) {
+    if (left <= 0) { reportLatency(); return; }
+    latPending = { t: performance.now(), left: left };
+    send({ type: 'lat' });
+  }
+
+  function reportLatency() {
+    latTimes.sort((a, b) => a - b);
+    const med = latTimes[Math.floor(latTimes.length / 2)];
+    const p95 = latTimes[Math.floor(latTimes.length * 0.95)];
+    $('latOut').textContent =
+      latTimes.length + ' ölçüm · en düşük ' + latTimes[0].toFixed(2)
+      + ' ms · ortanca ' + med.toFixed(2)
+      + ' ms · %95 ' + p95.toFixed(2)
+      + ' ms · en yüksek ' + latTimes[latTimes.length - 1].toFixed(2) + ' ms';
+
+    // 1000 mm/dk = 16.67 mm/s; gecikme boyunca alınan yol
+    $('latMm').textContent = (med / 1000 * (1000 / 60)).toFixed(4) + ' mm';
+  }
+
+  $('lat').onclick = () => {
+    latTimes.length = 0;
+    $('latOut').textContent = 'ölçülüyor…';
+    measureLatency(200);
+  };
+
   // Köprü: C# -> sayfa
   if (window.chrome && window.chrome.webview) {
     window.chrome.webview.addEventListener('message', (e) => {
+      if (latPending) {
+        latTimes.push(performance.now() - latPending.t);
+        const left = latPending.left - 1;
+        latPending = null;
+        measureLatency(left);
+        return;
+      }
       $('echo').textContent = "C#'tan gelen: " + e.data;
     });
   }

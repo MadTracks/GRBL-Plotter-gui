@@ -134,7 +134,30 @@ farklı doldurulmalı.
 
 - **UI yönü:** WPF'e tam geçiş **yok**. WinForms kabuğu kalıyor, paneller tek tek
   WebView2/React adalarıyla değiştirilecek. Kamera, jog ve streaming native kalacak —
-  canlı video köprüden geçmez, jog gecikmesi güvenlik riski.
+  canlı video köprüden geçmez. **Jog için gerekçe ÖLÇÜLDÜ ve yanlış çıktı**
+  (aşağıya bak); kamera kararı duruyor.
+
+- **Jog köprüden geçebilir — gecikme engel değil.** Bu karar başta ölçümsüz
+  verilmişti ("jog gecikmesi güvenlik riski"), tıpkı PixiJS varsayımı gibi.
+  Tanı sayfasındaki 200 gidiş-dönüş ölçümü (`WebUI/probe`):
+
+  | | Gecikme | 1000 mm/dk'da yol |
+  |---|---|---|
+  | ortanca | 0,10 ms | 0,0017 mm |
+  | %95 | 0,20 ms | 0,0033 mm |
+  | en kötü | 1,70 ms | 0,028 mm |
+
+  En kötü hal 28 mikron. Native olay işleme de aynı mertebede.
+
+  **ASIL RISK BASKA: bırakma olayının hiç gelmemesi.** Native kontrol fare
+  yakalaması yapıyor ve imleç dışarı çıksa da `mouseup` alıyor. Sayfada odak
+  kaybı, gizlenme ya da imlecin başka pencereye geçmesi o olayı yutabilir — ve
+  jog sürerken bu, makinenin durmaması demek.
+
+  Web jog yazılacaksa üç şey birlikte gerekir: sayfada `setPointerCapture`,
+  `blur`/`visibilitychange` üzerinde iptal, **ve C# tarafında bir gözcü** —
+  sayfa jog'u N ms içinde yenilemezse köprü kendiliğinden iptal gönderir.
+  Üçüncüsü şart: ilk ikisi sayfaya güvenir, gözcü güvenmez.
 - **2D görünüm native kalıyor — PixiJS'e gerek yok.** Ölçüldü, tahmin edilmedi.
   Yoklama 200 ms (`Grbl.pollInterval`), yani saniyede 5 konum raporu ve her birinde
   `pictureBox1.Invalidate()` → tüm takım yolu yeniden çiziliyor
