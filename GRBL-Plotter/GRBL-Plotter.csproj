@@ -209,8 +209,6 @@
     <Compile Include="GUI\AboutForm.Designer.cs">
       <DependentUpon>AboutForm.cs</DependentUpon>
     </Compile>
-    <Compile Include="GCodeCreation\CreateFromForm\AForge_Imaging_Filter_HueShift.cs" />
-    <Compile Include="GCodeCreation\CreateFromForm\AForge_Imaging_Filter_RemoveArtefact.cs" />
     <Compile Include="GUI\ButtonEdit.cs">
       <SubType>Form</SubType>
     </Compile>

@@ -234,6 +234,13 @@ namespace GrblPlotter
             // Use load event: code that requires the window size and location to be known.
             SetGUISize();               // resize GUI arcodring last size and check if within display in MainFormUpdate.cs
             InstallWebUiMenu();         // Faz 4: web arayuz adasi menu ogesi
+
+            /* Goruntu motorunun arayuze soyleyecekleri. Baglanmazsa sessizce
+             * yutuluyor - motor calisir, yalnizca kimse duymaz. */
+            ImageGenerator.ToolsChanged = _ => { };
+            ImageGenerator.Progress = _ => { };
+            ImageGenerator.ProgressInfo = _ => { };
+            ImageGenerator.ProgressSource = _ => { };
             InstallModeSwitch();        // Faz 6: Hazirlik / Calistirma kipleri
 
             if (Properties.Settings.Default.guiCheckUpdate)

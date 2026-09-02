@@ -154,6 +154,65 @@ namespace GrblPlotter
         /// <summary>Mil komutu ac/kapa yerine toggle mi.</summary>
         public bool SpindleToggle { get; set; }
 
+        /* ---- on isleme: renk duzeltme ve indirgeme ----
+         *
+         * Bu alanlar uretim DEGIL hazirlik icin. Ayni istek nesnesinde duruyorlar
+         * cunku formda da ayni kontrol kumesi: kullanici bir kez ayarliyor, hem
+         * onizleme hem uretim ondan besleniyor. Ikiye bolmek koprude de iki nesne
+         * tasimak demekti. */
+
+        /// <summary>Kaydirici degerleri (TrackBar.Value) - tamsayi.</summary>
+        public int Brightness { get; set; }
+        public int Contrast { get; set; }
+        public int Gamma { get; set; } = 100;
+        public int HueShift { get; set; }
+        public int Saturation { get; set; }
+        public int BWThreshold { get; set; } = 128;
+
+        /// <summary>Kanal kirpma araliklari.</summary>
+        public int RedMin { get; set; }
+        public int RedMax { get; set; } = 255;
+        public int GreenMin { get; set; }
+        public int GreenMax { get; set; } = 255;
+        public int BlueMin { get; set; }
+        public int BlueMax { get; set; } = 255;
+
+        public bool Grayscale { get; set; }
+        public bool GrayscaleChannel { get; set; }
+        public bool BlackWhiteEnable { get; set; }
+        public bool Posterize { get; set; }
+        public bool Preview { get; set; }
+
+        /// <summary>Gri tonlamada hangi kanal baskin.</summary>
+        public bool ChannelR { get; set; }
+        public bool ChannelG { get; set; }
+        public bool ChannelB { get; set; }
+        public bool ChannelC { get; set; }
+        public bool ChannelM { get; set; }
+        public bool ChannelY { get; set; }
+        public bool ChannelK { get; set; }
+
+        public bool FilterEdge { get; set; }
+        public bool FilterHistogram { get; set; }
+        public bool FilterRemoveArtefact { get; set; }
+
+        public bool ReduceColorsDithering { get; set; }
+        public bool ReduceColorsToolTable { get; set; }
+        public bool ModeDither { get; set; }
+
+        public decimal ColorPercent { get; set; }
+        public decimal MaxColors { get; set; } = 16;
+
+        /// <summary>Renk sayisi kutusunun sinirlari - kirpma bunlara gore yapiliyor.</summary>
+        public decimal MaxColorsMin { get; set; } = 2;
+        public decimal MaxColorsMax { get; set; } = 256;
+
+        /// <summary>Kod secim kutusu etkin mi - tam cozunurluk karari buna bagli.</summary>
+        public bool GcodeSelectionEnabled { get; set; }
+
+        /// <summary>Renk sekmesi indeksi: 0 renk kipi, digerleri gri tonlama.</summary>
+        public int ColorTab { get; set; }
+
         /// <summary>Tanilama gunlugu acik mi - sicak yolda satir basina Logger cagrisi var.</summary>
         public bool LogEnable { get; set; }
     }

@@ -444,7 +444,7 @@ namespace GrblPlotter
             }
             else
             {
-                SortByGrayAmount(true);
+                ImageGenerator.SortByGrayAmount(true);
                 long toolPixelCount;
                 float percent;
                 bool unCheckBackground = cbExceptColor.Checked;
@@ -575,316 +575,6 @@ namespace GrblPlotter
             ApplyColorCorrectionsEvent(sender, e);
         }
 
-        private void ApplyColorCorrections(string source)
-        {
-            Cursor.Current = Cursors.WaitCursor;
-
-            /**********************/
-            DisableControlEvents();
-
-            bool _useColorMode = tabControl2.SelectedIndex == 0;
-            useFullReso = (cBGCodeOutline.Checked && gBgcodeSelection.Enabled);             // && useColorMode
-            UpdateLabels();
-            lblStatus.Text = "Apply color corrections...";
-
-            resoDesiredX = nUDResoX.Value;
-            resoDesiredY = nUDResoX.Value;
-            //          if (nUDResoY.Enable) { resoDesiredY = nUDResoY.Value; }
-            if (originalImage == null)
-            {
-                Logger.Info("●●●● ApplyColorCorrections originalImage = null");
-                return;
-            }
-            Logger.Info("●●●● ApplyColorCorrections  source:{0}  Out-Size-mm:{1:0.00} x {2:0.00}   Original:{3} x {4}   useFullReso:{5}   redoColorAdjust:{6}", source, nUDWidth.Value, nUDHeight.Value, originalImage.Width, originalImage.Height, useFullReso, redoColorAdjust);
-            resoFactorX = 1;
-            resoFactorY = 1;
-
-            LbLSizeXPic.Text = originalImage.Width.ToString() + " px";
-            LbLSizeYPic.Text = originalImage.Height.ToString() + " px";
-            UpdateSizeControls();
-
-            if (useFullReso && !RbPixelArt.Checked)                                        // if full resolution is needed
-            {
-                resoFullX = (nUDWidth.Value / originalImage.Width);      // get max possible resolution
-                resoFactorX = (int)Math.Ceiling(resoDesiredX / resoFullX); // get rounded factor to set resolution
-                if (resoFactorX > 5)
-                    resoFactorX = 5;
-                resoDesiredX /= resoFactorX;              // set rounded value
-                resoFullY = (nUDHeight.Value / originalImage.Height);      // get max possible resolution
-                resoFactorY = (int)Math.Ceiling(resoDesiredY / resoFullY); // get rounded factor to set resolution
-                if (resoFactorY > 5)
-                    resoFactorY = 5;
-                resoDesiredY /= resoFactorY;              // set rounded value    
-            }
-
-            lblInfo1.Text = "ResoX: " + Math.Round(resoDesiredX, 3) + "  factorX: " + resoFactorX + "   ResoY: " + Math.Round(resoDesiredY, 3) + "  factorY: " + resoFactorY;
-            int xSize = (int)(nUDWidth.Value / resoDesiredX);  //Total X pixels of resulting image for GCode generation
-            int ySize = (int)(nUDHeight.Value / resoDesiredY); //Convert.ToInt32(float.Parse(tbHeight.Text, CultureInfo.InvariantCulture.NumberFormat) / float.Parse(tbRes.Text, CultureInfo.InvariantCulture.NumberFormat));
-
-            if (RbPixelArt.Checked)
-            {
-                xSize = originalImage.Width * (int)NuDPixelArtDotsPerPixel.Value;
-                ySize = originalImage.Height * (int)NuDPixelArtDotsPerPixel.Value;
-            }
-            pixelCount = xSize * ySize;
-            Logger.Info("●●●  ApplyColorCorrections  pixelCount:{0}  Size:{1} x {2}   resoVal:{3:0.0000}  desiredX:{4:0.0000}  desiredY:{5:0.0000}", pixelCount, xSize, ySize, nUDResoX.Value, resoDesiredX, resoDesiredY);
-
-            try
-            {
-                if (adjustedImage == null) { Logger.Warn("ApplyColorCorrections adjustedImage == null"); return; }//if no image, do nothing
-
-                ResizeNearestNeighbor filterResize = new ResizeNearestNeighbor(xSize, ySize);   // The class implements image resizing filter using nearest neighbor algorithm, which does not assume any interpolation.
-                                                                                                // The filter accepts 8 and 16 bpp grayscale images and 24, 32, 48 and 64 bpp color images for processing.
-                                                                                                //	ResizeBicubic filterResize = new ResizeBicubic(xSize, ySize);		// The class implements image resizing filter using bicubic interpolation algorithm. 
-                                                                                                // It uses bicubic kernel W(x) as described on Wikipedia (coefficient a is set to -0.5). 
-                                                                                                // The filter accepts 8 grayscale images and 24 bpp color images for processing.
-                                                                                                //	ResizeBilinear filterResize = new ResizeBilinear(xSize, ySize);		// The class implements image resizing filter using bilinear interpolation algorithm. 
-                                                                                                // The filter accepts 8 grayscale images and 24/32 bpp color images for processing.
-
-                adjustedImage = filterResize.Apply(originalImage);
-                if ((tBarBrightness.Value != 0) || (tBarContrast.Value != 0) || (tBarGamma.Value != 100))
-                {
-                    adjustedImage = ImgBalance(adjustedImage, tBarBrightness.Value, tBarContrast.Value, tBarGamma.Value);
-                    if (logEnable) Logger.Trace("🛠 ImgBalance Brightness:{0}, Contrast:{1}, Gamma:{2}", tBarBrightness.Value, tBarContrast.Value, tBarGamma.Value);
-                }
-                adjustedImage = RemoveAlpha(adjustedImage);
-
-                if (tBarSaturation.Value != 0)
-                {
-                    SaturationCorrection filterS = new SaturationCorrection((float)tBarSaturation.Value / 255);
-                    filterS.ApplyInPlace(adjustedImage);
-                }
-                // create filter
-                if ((tBRMin.Value != 0) || (tBGMin.Value != 0) || (tBBMin.Value != 0) || (tBRMax.Value != 255) || (tBGMax.Value != 255) || (tBBMax.Value != 255))
-                {
-                    ChannelFiltering filterC = new ChannelFiltering
-                    {
-                        // set channels' ranges to keep
-                        Red = new AForge.IntRange((int)tBRMin.Value, (int)tBRMax.Value),
-                        Green = new AForge.IntRange((int)tBGMin.Value, (int)tBGMax.Value),
-                        Blue = new AForge.IntRange((int)tBBMin.Value, (int)tBBMax.Value)
-                    };
-                    filterC.ApplyInPlace(adjustedImage);
-                    if (logEnable) Logger.Trace("🛠 ChannelFiltering R:{0} {1}  G:{2} {3}  B:{4} {5}", tBRMin.Value, tBRMax.Value, tBGMin.Value, tBGMax.Value, tBBMin.Value, tBBMax.Value);
-                }
-
-                if (tBarHueShift.Value != 0)
-                {
-                    HueShift filter1 = new HueShift((int)tBarHueShift.Value);   // self made filter, not part of AForge
-                    filter1.ApplyInPlace(adjustedImage);
-                    if (logEnable) Logger.Trace("🛠 HueShift {0}", tBarHueShift.Value);
-                }
-
-                if (cBFilterEdge.Checked)
-                {
-                    Edges filterEdge = new Edges();
-                    filterEdge.ApplyInPlace(adjustedImage);
-                }
-                if (cBFilterHistogram.Checked)
-                {
-                    HistogramEqualization filterHisto = new HistogramEqualization();
-                    filterHisto.ApplyInPlace(adjustedImage);
-                }
-                if (cBPosterize.Checked)
-                {
-                    SimplePosterization filter2 = new SimplePosterization();
-                    filter2.ApplyInPlace(adjustedImage);
-                }
-
-                if (cBFilterRemoveArtefact.Checked)
-                {
-                    adjustedImage = AForge.Imaging.Image.Clone(adjustedImage, PixelFormat.Format24bppRgb);
-                    RemoveArtefact filterRA = new RemoveArtefact(5, 3);
-                    filterRA.ApplyInPlace(adjustedImage);
-                }
-
-                if (cbGrayscale.Checked)// cbDirthering.Text == "Dirthering FS 1 bit")
-                {
-                    if (rbModeDither.Checked)
-                        adjustedImage = ImgDither(adjustedImage);
-                    else
-                        adjustedImage = ImgGrayscale(adjustedImage);
-
-                    adjustedImage = AForge.Imaging.Image.Clone(adjustedImage, originalImage.PixelFormat); //Format32bppARGB
-
-                }
-                if (CbBlackWhiteEnable.Checked)
-                {
-                    Bitmap grayImage = Grayscale.CommonAlgorithms.BT709.Apply(adjustedImage);
-
-                    Threshold filterBW = new Threshold((int)tBarBWThreshold.Value); // 0 to 255
-                    filterBW.ApplyInPlace(grayImage);   // The filter accepts 8 and 16 bpp grayscale images for processing.
-
-                    GrayscaleToRGB filterRGB = new GrayscaleToRGB();
-                    adjustedImage = filterRGB.Apply(grayImage);
-                }
-
-                if (_useColorMode)
-                    CountResultColors();            // get all applied toolTable-colors and its count
-                else
-                    CountResultColorsGray();        // get all applied gray-colors and its count
-
-                /*********************
-				***** COLOR MODE *****
-				**********************/
-                if (_useColorMode && cBReduceColorsToolTable.Checked)		// for GroupColor Mode
-                {
-                    Colors.SetAllSelected(true);     //  enable all toolProp
-                    List<Color> myPalette = new List<Color>();
-                    ColorImageQuantizer ciq = new ColorImageQuantizer(new MedianCutQuantizer());
-
-                    if (redoColorAdjust)        // CbExceptColor_CheckedChanged
-                    {
-                        redoColorAdjust = false;
-
-                        int matchLimit = 0;
-                        Colors.SortByToolNR(false);
-                        int tmpCount = pixelCount;                // keep original counter 
-                                                                  //     if (cbExceptColor.Checked)
-                                                                  //          tmpCount -=  Colors.MyPalette   ToolTable.PixelCount(0);  // no color-except
-                        if (tmpCount < 1) { tmpCount = 1; }
-
-                        int toolPixelCount;
-                        decimal percent;
-
-                        if (applyPercentLimit)
-                        {
-                            applyPercentLimit = false;
-                            for (int i = 0; i < Colors.MyPalette.Count; i++)
-                            {
-                                toolPixelCount = Colors.MyPalette[i].PixelCount;
-                                percent = (toolPixelCount * 100 / tmpCount);
-                                if (percent >= nUDColorPercent.Value)
-                                { matchLimit++; }// tmp += toolTable.getName() + "  " + (toolTable.pixelCount(i) * 100 / tmpCount) + "\r\n"; }
-                                else
-                                { Colors.SetUse(i, false); }    // below limit, disable color / tool-nr
-                            }
-                            if (matchLimit < nUDMaxColors.Minimum) { matchLimit = (int)nUDMaxColors.Maximum; }
-                            if (matchLimit > nUDMaxColors.Maximum) { matchLimit = (int)nUDMaxColors.Maximum; }
-                            nUDMaxColors.Value = matchLimit;
-                        }
-                    }
-
-                    if (cbExceptColor.Checked)
-                        myPalette.Add(cbExceptColor.BackColor);
-
-                    if (RbSortToolsByPixel.Checked)
-                        Colors.SortByPixelCount(CbSortInvert.Checked);
-                    else
-                        Colors.SortByToolNR(CbSortInvert.Checked);
-
-                    //    Colors.SetAllSelected(false);                    // 
-
-                    for (int i = 0; i < (int)nUDMaxColors.Value; i++)   // add colors to AForge filter
-                    {
-                        //    ToolTable.SetIndex(i);
-                        if ((i < Colors.MyPalette.Count) && (Colors.MyPalette[i].ToolNr >= 0) && Colors.MyPalette[i].Use)
-                        {
-                            myPalette.Add(Colors.MyPalette[i].Col);
-                            //       ToolTable.SetSelected(true);
-                        }
-                    }
-                    ListAvailableTools(false);      // show only applied colors
-
-                    if (cBReduceColorsDithering.Checked)
-                    {
-                        OrderedColorDithering dithering = new OrderedColorDithering
-                        {
-                            ColorTable = myPalette.ToArray()
-                        };
-                        adjustedImage = dithering.Apply(adjustedImage);
-                    }
-                    else
-                        adjustedImage = ciq.ReduceColors(adjustedImage, myPalette.ToArray());// (int)nUDMaxColors.Value);                                                                                                 // adjustedImage = AForge.Imaging.Image.Clone(adjustedImage, originalImage.PixelFormat); //Format32bppARGB
-                }
-                /*************************
-				***** Grayscale MODE *****
-				**************************/
-                else
-                if (!_useColorMode && cBReduceColorsToolTable.Checked)		// for Grayscale Mode!!!
-                {
-                    List<Color> myPalette = new List<Color>();
-                    ColorImageQuantizer ciq = new ColorImageQuantizer(new MedianCutQuantizer());
-
-                    if (redoColorAdjust)        // CbExceptColor_CheckedChanged
-                    {
-                        redoColorAdjust = false;
-
-                        int matchLimit = 0;
-                        int tmpCount = pixelCount;                // keep original counter 
-                        if (tmpCount < 1) { tmpCount = 1; }
-
-                        long toolPixelCount;
-                        decimal percent;
-
-                        if (applyPercentLimit)
-                        {
-                            applyPercentLimit = false;
-                            for (int i = 0; i < GrayValueMap.Count; i++)        //	preset CheckListBox in ListAvailableTools
-                            {
-                                toolPixelCount = GrayValueMap[i].Count;
-                                percent = (toolPixelCount * 100 / tmpCount);
-                                if (percent >= nUDColorPercent.Value)
-                                { matchLimit++; GrayValueMap[i].Use = true; }
-                                else
-                                { GrayValueMap[i].Use = false; }
-                            }
-                            if (matchLimit < nUDMaxColors.Minimum) { matchLimit = (int)nUDMaxColors.Maximum; }
-                            if (matchLimit > nUDMaxColors.Maximum) { matchLimit = (int)nUDMaxColors.Maximum; }
-                            nUDMaxColors.Value = matchLimit;
-                        }
-                    }
-
-                    if (cbExceptColor.Checked)
-                        myPalette.Add(cbExceptColor.BackColor);
-                    SortByGrayAmount(true);
-                    int col;
-                    int maxIndex = Math.Min((int)nUDMaxColors.Value, GrayValueMap.Count - 1);
-                    for (int i = 0; i < maxIndex; i++)   // add colors to AForge filter
-                    {
-                        if (GrayValueMap[i].Use)
-                        {
-                            col = GrayValueMap[i].GrayVal;
-                            myPalette.Add(Color.FromArgb(255, col, col, col));	//ToolTable.IndexColor());
-                        }
-                    }
-                    ListAvailableTools(false);      // show only applied colors
-
-                    if (cBReduceColorsDithering.Checked)
-                    {
-                        OrderedColorDithering dithering = new OrderedColorDithering
-                        {
-                            ColorTable = myPalette.ToArray()
-                        };
-                        adjustedImage = dithering.Apply(adjustedImage);
-                    }
-                    else
-                        adjustedImage = ciq.ReduceColors(adjustedImage, myPalette.ToArray());// (int)nUDMaxColors.Value);                                                                                                 // adjustedImage = AForge.Imaging.Image.Clone(adjustedImage, originalImage.PixelFormat); //Format32bppARGB
-                }
-                else
-                    ListAvailableTools();
-
-                adjustedImage = AForge.Imaging.Image.Clone(adjustedImage, originalImage.PixelFormat); //Format32bppARGB
-                if (!cBPreview.Checked)
-                    pictureBox1.Image = adjustedImage;
-
-                resultImage = new Bitmap(adjustedImage);
-                lblStatus.Text = "Done";
-                lblImageSource.Text = "modified";
-                Refresh();
-            }
-            catch (Exception err)
-            {
-                Logger.Error(err, "applyColorCorrections ");
-                MessageBox.Show("Error resizing/balancing image: " + err.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-            ShowResultImage();  // if checked, show final result with tool colors
-
-            /**********************/
-            EnableControlEvents();
-
-            Cursor.Current = Cursors.Default;
-        }
 
         private void ShowResultImage(bool showResult = true)//, bool preview = false)
         {
@@ -909,112 +599,6 @@ namespace GrblPlotter
         /// <summary>
         /// Count usage of tool-colors
         /// </summary>
-        private void CountResultColors()    	// UpdateToolTip pixelCounts for specific tool-colors in ToolTable
-        {
-            Color originalColor;
-            Colors.Clear();                  // Use = false; PixelCount = 0; Diff = int.MaxValue;
-            Colors.ExceptionColor.Col = cbExceptColor.BackColor;
-            Colors.ExceptionColor.Use = cbExceptColor.Checked;
-
-            int mode = conversionMode;
-            BitmapData dataAdjusted = null;
-            short myToolNr;//, myIndex;			// also -1 is possible
-            Dictionary<Color, short> lookUpToolNr = new Dictionary<Color, short>();
-            try
-            {
-                Rectangle rect = new Rectangle(0, 0, adjustedImage.Width, adjustedImage.Height);
-                dataAdjusted = adjustedImage.LockBits(rect, ImageLockMode.ReadOnly, adjustedImage.PixelFormat);
-
-                pixelCount = adjustedImage.Width * adjustedImage.Height;
-
-                IntPtr ptrAdjusted = dataAdjusted.Scan0;
-                int psize = 4;  // 32bppARGB GetPixelInfoSize(adjustedImage.PixelFormat);
-                long bsize = dataAdjusted.Stride * adjustedImage.Height;
-                byte[] pixelsAdjusted = new byte[bsize];
-                Marshal.Copy(ptrAdjusted, pixelsAdjusted, 0, pixelsAdjusted.Length);
-
-                PaletteEntry pEntry;
-                byte r, g, b, a;
-
-                for (long index = 0; index < pixelsAdjusted.Length; index += psize)
-                {
-                    b = pixelsAdjusted[index]; g = pixelsAdjusted[index + 1]; r = pixelsAdjusted[index + 2]; a = pixelsAdjusted[index + 3];
-                    originalColor = Color.FromArgb(a, r, g, b);
-
-                    if (originalColor.A == 0)                             // skip exception, removed: cbExceptAlpha.Checked
-                    { myToolNr = -1; }
-                    else
-                    {
-                        if (lookUpToolNr.TryGetValue(originalColor, out myToolNr))                // originalColor already registered
-                        {
-                            pEntry = Colors.GetPaletteEntryByToolNR(myToolNr, true);
-                        }
-                        else
-                        {
-                            pEntry = Colors.GetPaletteEntryByColor(originalColor, mode, true);
-                            myToolNr = (short)pEntry.ToolNr;
-                            lookUpToolNr.Add(originalColor, myToolNr);
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                adjustedImage?.UnlockBits(dataAdjusted);
-            }
-            if (logEnable) Logger.Info(" CountResultColors - different colors: {0}", lookUpToolNr.Count);
-        }
-
-        private void CountResultColorsGray()    // UpdateToolTip pixelCounts for specific gray values in GrayValueMap
-        {
-            BitmapData dataAdjusted = null;
-
-            SortByGrayValue(false);
-            foreach (GrayProp tmp in GrayValueMap)      // clear list
-            { tmp.Count = 0; tmp.Use = false; }
-
-            Dictionary<byte, long> lookUpGrayVal = new Dictionary<byte, long>();
-
-            try
-            {
-                Rectangle rect = new Rectangle(0, 0, adjustedImage.Width, adjustedImage.Height);
-                dataAdjusted = adjustedImage.LockBits(rect, ImageLockMode.ReadOnly, adjustedImage.PixelFormat);
-
-                pixelCount = adjustedImage.Width * adjustedImage.Height;
-
-                IntPtr ptrAdjusted = dataAdjusted.Scan0;
-                int psize = 4;  // 32bppARGB GetPixelInfoSize(adjustedImage.PixelFormat);
-                long bsize = dataAdjusted.Stride * adjustedImage.Height;
-                byte[] pixelsAdjusted = new byte[bsize];
-                Marshal.Copy(ptrAdjusted, pixelsAdjusted, 0, pixelsAdjusted.Length);
-                byte b;
-                for (long index = 0; index < pixelsAdjusted.Length; index += psize)
-                {
-                    b = pixelsAdjusted[index]; //g = pixelsAdjusted[index + 1]; r = pixelsAdjusted[index + 2]; a = pixelsAdjusted[index + 3];
-                    {
-                        if (lookUpGrayVal.TryGetValue(b, out long amount))                // originalColor already registered
-                        {
-                            lookUpGrayVal[b]++;
-                        }
-                        else
-                        {
-                            lookUpGrayVal.Add(b, 1);
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                adjustedImage?.UnlockBits(dataAdjusted);
-            }
-
-            foreach (KeyValuePair<byte, long> gray in lookUpGrayVal)
-            {
-                GrayValueMap[gray.Key].Count = gray.Value;
-                GrayValueMap[gray.Key].Use = true;
-            }
-            if (logEnable) Logger.Info("countResultColorsGray - different grays: {0}", lookUpGrayVal.Count);
-        }
 
 
         /// <summary>
@@ -1310,6 +894,25 @@ namespace GrblPlotter
         /// tasima sirasinda kullanilan donusum haritasi tersine cevrilerek uretildi,
         /// yani "hangi kontrol hangi alana" sorusunun tek bir kaynagi var.
         /// </summary>
+        /* Renk duzeltme hatti ImageGenerator'a tasindi. Burada kalan uc is FORMUN:
+         * arayuz olaylarini susturmak, motorun urettigi goruntuyu geri almak ve
+         * onizlemeyi cizmek. Motorun ekran diye bir kavrami yok.                */
+        private void ApplyColorCorrections(string source)
+        {
+            DisableControlEvents();
+
+            ImageGenerator.Preprocess(BuildRequest(), source);
+
+            /* Motor bitmap'leri kendi icinde tutuyor; form onizleme ve uretim icin
+             * sonucu geri aliyor. Kopyalanan referans, goruntu degil. */
+            adjustedImage = ImageGenerator.AdjustedImage;
+            resultImage = ImageGenerator.ResultImage;
+            resultToolNrArray = ImageGenerator.ResultToolNrArray;
+
+            ShowResultImage();
+            EnableControlEvents();
+        }
+
         private ImageGeneratorRequest BuildRequest()
         {
             return new ImageGeneratorRequest
@@ -1378,7 +981,43 @@ namespace GrblPlotter
                 ResoDesiredX = resoDesiredX,
                 ResoDesiredY = resoDesiredY,
                 PixelCount = pixelCount,
-                LogEnable = logEnable
+                LogEnable = logEnable,
+                BWThreshold = tBarBWThreshold.Value,
+                Brightness = tBarBrightness.Value,
+                Contrast = tBarContrast.Value,
+                Gamma = tBarGamma.Value,
+                HueShift = tBarHueShift.Value,
+                Saturation = tBarSaturation.Value,
+                RedMin = tBRMin.Value,
+                RedMax = tBRMax.Value,
+                GreenMin = tBGMin.Value,
+                GreenMax = tBGMax.Value,
+                BlueMin = tBBMin.Value,
+                BlueMax = tBBMax.Value,
+                GrayscaleChannel = cbGrayscaleChannel.Checked,
+                Grayscale = cbGrayscale.Checked,
+                ColorTab = tabControl2.SelectedIndex,
+                BlackWhiteEnable = CbBlackWhiteEnable.Checked,
+                ChannelB = RbChannelB.Checked,
+                ChannelC = RbChannelC.Checked,
+                ChannelG = RbChannelG.Checked,
+                ChannelK = RbChannelK.Checked,
+                ChannelM = RbChannelM.Checked,
+                ChannelR = RbChannelR.Checked,
+                ChannelY = RbChannelY.Checked,
+                FilterRemoveArtefact = cBFilterRemoveArtefact.Checked,
+                FilterHistogram = cBFilterHistogram.Checked,
+                FilterEdge = cBFilterEdge.Checked,
+                Posterize = cBPosterize.Checked,
+                Preview = cBPreview.Checked,
+                ReduceColorsDithering = cBReduceColorsDithering.Checked,
+                ReduceColorsToolTable = cBReduceColorsToolTable.Checked,
+                ModeDither = rbModeDither.Checked,
+                ColorPercent = nUDColorPercent.Value,
+                MaxColors = nUDMaxColors.Value,
+                MaxColorsMin = nUDMaxColors.Minimum,
+                MaxColorsMax = nUDMaxColors.Maximum,
+                GcodeSelectionEnabled = gBgcodeSelection.Enabled
             };
         }
 
