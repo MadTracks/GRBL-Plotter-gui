@@ -1,4 +1,4 @@
-/*  GRBL-Plotter. Another GCode sender for GRBL.
+﻿/*  GRBL-Plotter. Another GCode sender for GRBL.
     This file is part of the GRBL-Plotter application.
    
     Copyright (C) 2015-2026 Sven Hasemann contact: svenhb@web.de
@@ -101,6 +101,10 @@ namespace GrblPlotter
             if (isStreaming && Properties.Settings.Default.guiProgressShow && !VisuGCode.largeDataAmount)
                 VisuGCode.ProcessedPath.ProcessedPathDraw(Grbl.posWork);
 
+            /***** Calistirma paneli acikken konumu sayfaya it *****/
+            /* Sayfa sormuyor, kopru yaziyor - bu yon onceki web panellerinin
+             * tersi. Panel kapaliysa _webrun_bridge null, yani maliyet sifir. */
+            _webrun_bridge?.PushState();
 
             if (_diyControlPad != null)
             {

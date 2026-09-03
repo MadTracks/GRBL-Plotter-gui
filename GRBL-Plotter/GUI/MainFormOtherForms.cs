@@ -871,6 +871,8 @@ namespace GrblPlotter
         private WebUI.TextBridge _webtext_bridge;
         private WebUI.WebPanelForm _webbarcode_form;
         private WebUI.BarcodeBridge _webbarcode_bridge;
+        private WebUI.WebPanelForm _webrun_form;
+        private WebUI.RunBridge _webrun_bridge;
         private WebUI.WebPanelForm _webprepare_form;
         private WebUI.PrepareBridge _webprepare_bridge;
         private WebUI.WebPanelForm _webcoords_form;
@@ -913,9 +915,13 @@ namespace GrblPlotter
             prepare.Click += FormOpenWebPrepare;
             menu.Insert(at + 7, prepare);
 
+            ToolStripMenuItem run = new ToolStripMenuItem("Çalıştırma paneli (yeni arayüz)");
+            run.Click += FormOpenWebRun;
+            menu.Insert(at + 8, run);
+
             ToolStripMenuItem probe = new ToolStripMenuItem("Web arayüzü (tanı)");
             probe.Click += FormOpenWebUiProbe;
-            menu.Insert(at + 8, probe);
+            menu.Insert(at + 9, probe);
         }
 
         /// <summary>
@@ -1164,6 +1170,60 @@ namespace GrblPlotter
                 _webprepare_form.Visible = true;
                 _webprepare_form.WindowState = FormWindowState.Normal;
             }
+        }
+
+        /// <summary>
+        /// CALISTIRMA paneli. Onceki web panellerinden bir yapisal farki var:
+        /// veri sayfaya KENDILIGINDEN gidiyor. Konum raporu saniyede bes kez
+        /// geliyor ve gosterge onlarla tazeleniyor - sayfa sormuyor.
+        ///
+        /// Bag su sirayla kuruluyor: kopru StateChanged'i yayinliyor, MainForm
+        /// onu panele bagliyor, ve OnRaisePosEvent her raporda PushState()
+        /// cagiriyor. Kopru paneli TANIMIYOR; boylece test edilebilir kaliyor.
+        ///
+        /// Akis eylemleri (baslat/duraklat/durdur/denetle) eski akis kontrolunun
+        /// kullandigi AYNI GuiControl yolundan gidiyor - baslatma mantigi tek
+        /// yerde. Jog burada YOK: gecikme olculdu ve engel degil, ama birakma
+        /// olayinin kacmasi bir gozcu tasarimi gerektiriyor (CLAUDE.md).
+        /// </summary>
+        private void FormOpenWebRun(object sender, EventArgs e)
+        {
+            if (_webrun_form == null)
+            {
+                _webrun_bridge = new WebUI.RunBridge();
+                _webrun_bridge.GuiAction += OnRaiseGuiControlEvent;
+                _webrun_bridge.CommandReady += OnRaiseWebRunCommand;
+
+                _webrun_form = new WebUI.WebPanelForm("Çalıştırma", "run/index.html");
+                _webrun_form.FormClosed += (s, a) =>
+                {
+                    _webrun_bridge = null;
+                    _webrun_form = null;
+                };
+                _webrun_form.MessageReceived += (s, json) =>
+                {
+                    string reply = _webrun_bridge?.Handle(json);
+                    if (reply != null) _webrun_form?.Post(reply);
+                };
+                _webrun_bridge.StateChanged += (s, payload) => _webrun_form?.Post(payload);
+                _webrun_form.Show(this);
+            }
+            else
+            {
+                _webrun_form.Visible = true;
+                _webrun_form.WindowState = FormWindowState.Normal;
+            }
+        }
+
+        /// <summary>
+        /// Calistirma panelinin komutu. OnRaiseCoordSystemEvent'ten AYRI olmasinin
+        /// tek sebebi: o isleyici seri penceresini one getiriyor. Koordinat
+        /// ekraninda dogru - cevabi gormek istiyorsun. Burada degil: kullanici
+        /// zaten calistirma panelini izliyor ve her sifirlamada pencere zipliyor.
+        /// </summary>
+        private void OnRaiseWebRunCommand(object sender, CmdEventArgs e)
+        {
+            SendCommand(e.Command);
         }
 
         private void FormOpenWebUiProbe(object sender, EventArgs e)

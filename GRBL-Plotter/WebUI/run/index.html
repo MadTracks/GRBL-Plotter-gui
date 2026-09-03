@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çalıştırma</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<style>
+  body { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+
+  header {
+    flex-shrink: 0; height: 56px; display: flex; align-items: center; gap: 14px;
+    padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  header h1 { margin: 0; font-size: 14px; font-weight: 600; }
+  header .spacer { flex-grow: 1; }
+
+  main {
+    flex-grow: 1; min-height: 0; display: grid; gap: var(--gap);
+    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-rows: minmax(0, 1fr);
+    padding: var(--gap);
+  }
+  @media (max-width: 780px) {
+    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow-y: auto; }
+  }
+  .col { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; overflow-y: auto; }
+  .panel { flex-shrink: 0; }
+  .panel-body { padding: var(--pad-panel); display: flex; flex-direction: column; gap: 10px; }
+
+  /* Konum bu ekranın en önemli bilgisi: makinenin nerede olduğunu bir bakışta
+     okuyabilmek gerekiyor. Büyük, monospace, ve eksen harfleri soluk - okunan
+     şey sayı, harf değil. */
+  .dro { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px 14px; align-items: baseline; }
+  .dro .ax { color: var(--muted-2); font-size: 13px; }
+  .dro .hd { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .dro .n {
+    font-family: var(--font-mono); font-size: 22px; font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .dro .n.mach { font-size: 13px; color: var(--muted); }
+
+  .state { display: flex; align-items: center; gap: 8px; }
+  .state .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+  .state.running .dot { background: var(--accent); }
+  .state.alarm .dot { background: var(--alarm); }
+  .state.alarm .big { color: var(--alarm); }
+  .state .big { font-size: 15px; font-weight: 600; }
+
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btn-move { border-color: #d9a441; background: #fdf3e3; color: #6b4c14; }
+  .btn-move:hover { background: #f9e9cd; }
+  .btn-stop { border-color: #c8553d; background: #fdeceb; color: #8c2f21; }
+  .btn-stop:hover { background: #f9dcd9; }
+
+  .warn {
+    display: none; gap: 8px; padding: 9px 12px; border-radius: var(--radius);
+    background: #fdf3e3; border: 1px solid #e8d5ae; color: #6b4c14; font-size: 12px;
+  }
+  .warn.on { display: flex; }
+  .hint { color: var(--muted-2); font-size: 12px; line-height: 1.45; margin: 0; }
+
+  footer {
+    flex-shrink: 0; display: flex; align-items: center; gap: 12px;
+    padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line);
+  }
+  #status { color: var(--muted); font-size: 12px; }
+  #status.err { color: var(--alarm); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Çalıştırma</h1>
+  <span class="spacer"></span>
+  <span class="chip"><span class="dot"></span><span id="conn">—</span></span>
+</header>
+
+<main>
+  <div class="col">
+    <div class="warn" id="offline">
+      <span>⚠</span><span>Makine bağlı değil — hiçbir komut gönderilmez.</span>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">Konum</div>
+      <div class="panel-body">
+        <div class="dro">
+          <span></span><span class="hd">iş</span><span class="hd">makine</span>
+          <span class="ax">X</span><span class="n" id="wx">—</span><span class="n mach" id="mx">—</span>
+          <span class="ax">Y</span><span class="n" id="wy">—</span><span class="n mach" id="my">—</span>
+          <span class="ax">Z</span><span class="n" id="wz">—</span><span class="n mach" id="mz">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">Akış</div>
+      <div class="panel-body">
+        <div class="acts">
+          <button class="btn btn-primary" data-act="start">Başlat</button>
+          <button class="btn" data-act="pause">Duraklat</button>
+          <button class="btn btn-stop" data-act="stop">Durdur</button>
+          <button class="btn" data-act="check">Kodu denetle</button>
+        </div>
+        <p class="hint">“Kodu denetle” makineyi hareket ettirmeden kodu GRBL'e
+          doğrulatır — kesmeden önce sözdizimi hatalarını yakalar.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="panel">
+      <div class="panel-head">Durum</div>
+      <div class="panel-body">
+        <div class="state" id="stateBox"><span class="dot"></span><span class="big" id="mstate">—</span></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">Konumlandırma</div>
+      <div class="panel-body">
+        <div class="acts">
+          <button class="btn" data-act="zeroXY">Sıfırla XY</button>
+          <button class="btn btn-move" data-act="home">Referansa git ($H)</button>
+        </div>
+        <p class="hint">Turuncu düğme makineyi <b>hareket ettirir</b>.</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span id="status">Yükleniyor…</span>
+</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const bridge = window.chrome && window.chrome.webview;
+
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+function status(text, isError) {
+  const el = $('#status');
+  el.textContent = text;
+  el.classList.toggle('err', !!isError);
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  /* Sayfa G-code değil, eylem adı gönderiyor - komutu köprü kuruyor. */
+  post({ type: 'action', name: b.dataset.act });
+  status('Gönderiliyor…');
+});
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type === 'error') { status(msg.reason || 'hata', true); return; }
+    if (msg.type !== 'state') return;
+    render(msg);
+  });
+}
+
+/* Konum saniyede beş kez geliyor ve köprü kendiliğinden gönderiyor - sayfa
+   sormuyor. Yazma maliyeti düşük tutuluyor: yalnızca değişen metin
+   güncelleniyor, DOM yeniden kurulmuyor. */
+function render(msg) {
+  $('#conn').textContent = msg.connected ? 'bağlı' : 'bağlı değil';
+  $('#offline').classList.toggle('on', !msg.connected);
+
+  /* Etiket ve renk köprüden geliyor - hangi durumun tehlikeli olduğuna
+     karar veren taraf sayfa değil. Ham enum adı msg.machineState'te duruyor. */
+  $('#mstate').textContent = msg.stateLabel || msg.machineState || '—';
+  const box = $('#stateBox');
+  box.classList.toggle('running', msg.stateTone === 'running');
+  box.classList.toggle('alarm', msg.stateTone === 'alarm');
+
+  set('#wx', msg.work && msg.work.x);
+  set('#wy', msg.work && msg.work.y);
+  set('#wz', msg.work && msg.work.z);
+  set('#mx', msg.machine && msg.machine.x);
+  set('#my', msg.machine && msg.machine.y);
+  set('#mz', msg.machine && msg.machine.z);
+
+  if (msg.sent) status('Gönderildi: ' + msg.sent);
+  else if ($('#status').textContent === 'Yükleniyor…') status('Hazır.');
+}
+
+function set(id, value) {
+  const text = (value === undefined || value === null) ? '—' : Number(value).toFixed(3);
+  const el = $(id);
+  if (el.textContent !== text) el.textContent = text;
+}
+
+post({ type: 'load' });
+</script>
+
+</body>
+</html>
