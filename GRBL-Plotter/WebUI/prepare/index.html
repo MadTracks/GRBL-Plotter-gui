@@ -94,8 +94,10 @@
 
         <label class="check">
           <input type="checkbox" id="widthFromToolTable">
-          <span>Kalem genişliği araç tablosundan
-            <small>Kapalıysa dosyadaki çizgi kalınlığı kullanılır.</small></span>
+          <span>Araç tablosunu uygula
+            <small>Açıkken kalem genişliği ve hızlar araç tablosundan gelir ve
+              katman genişlikleri düzenlenebilir. Kapalıyken dosyanın kendi çizgi
+              kalınlığı kullanılır.</small></span>
         </label>
 
         <label class="check">
@@ -161,7 +163,10 @@ function render(msg) {
   const p = msg.properties || {};
   for (const key of PROPS) $('#' + key).checked = !!p[key];
 
-  $('#widthSource').textContent = msg.widthSource || '—';
+  const editable = !!p.widthFromToolTable;
+  $('#widthSource').textContent = editable
+    ? (msg.widthSource || '—')
+    : 'dosyanın kendi çizgi kalınlığı — düzenlenemez';
 
   const s = msg.size || {};
   const unit = p.unitMm ? 'mm' : 'inç';
@@ -200,7 +205,13 @@ function render(msg) {
     width.step = '0.05';
     width.min = '0.01';
     width.value = Number(layer.width).toFixed(2);
-    width.title = 'Kalem genişliği (mm)';
+    /* Araç tablosu uygulanmıyorsa genişlik DOSYADAN geliyor ve buraya yazmak
+       hiçbir şey yapmaz. Alanı açık bırakmak sessiz bir yalan olurdu - ilk
+       denemede tam bu yaşandı. */
+    width.disabled = !editable;
+    width.title = editable
+      ? 'Kalem genişliği (mm)'
+      : 'Düzenlemek için "Araç tablosunu uygula" açık olmalı — şu an genişlik dosyadan geliyor.';
     /* change, input değil: her rakamda yeniden içe aktarma tetiklenmemeli. */
     width.addEventListener('change', () => {
       status('Uygulanıyor…');

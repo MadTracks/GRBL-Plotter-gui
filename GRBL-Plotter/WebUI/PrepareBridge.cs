@@ -98,7 +98,7 @@ namespace GrblPlotter.WebUI
                     ? DeviceProfile.GetSelectedDeviceName() + " profili"
                     : "araç listesi (genel)" },
                 { "properties", new Dictionary<string, object> {
-                    { "widthFromToolTable", ImportSettings.Current.importGCToolDefNrUse },
+                    { "widthFromToolTable", ImportSettings.Current.importGCToolListUse },
                     { "sortByDistance", ImportSettings.Current.importGraphicSortDistance },
                     { "origin", ImportSettings.Current.importGraphicOffsetOrigin },
                     { "unitMm", ImportSettings.Current.importUnitmm } } }
@@ -131,7 +131,7 @@ namespace GrblPlotter.WebUI
             switch (key)
             {
                 case "widthFromToolTable":
-                    Properties.Settings.Default.importGCToolDefNrUse = Flag(raw);
+                    Properties.Settings.Default.importGCToolListUse = Flag(raw);
                     changed = true;
                     break;
 
