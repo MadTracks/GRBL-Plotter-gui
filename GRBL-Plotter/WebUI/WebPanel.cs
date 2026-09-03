@@ -98,9 +98,13 @@ namespace GrblPlotter.WebUI
                 MessageReceived?.Invoke(this, e.TryGetWebMessageAsString());
 
             ready = true;
-            core.Navigate("https://" + VirtualHost + "/"
-                          + pageFile.Replace(Path.DirectorySeparatorChar, UrlSeparator)
-                          + "?v=" + BuildStamp);
+
+            /* Sayfa adi kendi sorgusunu tasiyabiliyor ("prepare/index.html?embed=1"),
+             * o zaman onbellek kirici & ile ekleniyor. Kosulsuz "?" yazmak ikinci
+             * bir soru isareti birakir ve sorgu SESSIZCE cozulmez hale gelir. */
+            string page = pageFile.Replace(Path.DirectorySeparatorChar, UrlSeparator);
+            core.Navigate("https://" + VirtualHost + "/" + page
+                          + (page.IndexOf('?') >= 0 ? "&" : "?") + "v=" + BuildStamp);
         }
 
         /// <summary>

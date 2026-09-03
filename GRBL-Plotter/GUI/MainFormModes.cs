@@ -116,11 +116,114 @@ namespace GrblPlotter
              * TEK cagri yetiyor; birden fazla SendToBack birbirini geri alir. */
             menuStrip1.SendToBack();
 
+            InstallLeftDock();
+
             ApplyMode((UiMode)Properties.Settings.Default.guiMainMode);
 
             /* Sayfa yuklendikten sonra kendi "load" mesajini gonderiyor, yani
              * ilk durumu oradan aliyor - burada Post etmek erken olurdu. */
             _ = topBar.StartAsync();
+        }
+
+        /* --- SOL YUVA -----------------------------------------------------
+         *
+         * Mockup'ta (design/Main.dc.html) Hazirlik modunun sol sutunu KATMANLAR.
+         * Bugun orada duran dort kontrolden ucu (akis, override, akis kontrolu)
+         * zaten Hazirlik'ta gizli - yani yuvanin acilmasi bir sey goturmuyor,
+         * bos alani dolduruyor.
+         *
+         * NEDEN YALNIZ HAZIRLIK: Calistirma modunun sol sutununda ucOverrides
+         * var - is sirasinda ilerleme/mil hizi ezmesi. Web calistirma panelinde
+         * ONUN KARSILIGI YOK, ayrica satir ilerlemesi ve kalan sure de yok.
+         * Oraya yuvayi acmak bugun ISLEV KAYBI olurdu. Calistirma yuvasi, web
+         * paneli o ucunu kazandiktan sonra.
+         *
+         * SAYFA YENIDEN KULLANILIYOR: ayni prepare/index.html, "?embed=1" ile.
+         * Ayri bir gomulu surum yazmak ikinci bir kopya demekti; tek fark
+         * baslik seridi ve o da CSS ile kalkiyor.
+         *
+         * YUKSEKLIK ORANTILI, sabit degil: sabit piksel pencere buyuyunce
+         * kod duzenleyiciyi eziyor, kuculunce katman listesini yok ediyor.
+         * Gercek cozum bir ayirici (splitter) ve o, yerlesim fazina ait -
+         * burada oran yetiyor ve kotu davranmiyor.
+         */
+        private WebUI.WebPanel leftDock;
+        private WebUI.PrepareBridge leftDockBridge;
+
+        private bool leftDockStarted;
+
+        private const double LeftDockShare = 0.55;
+        private const int LeftDockMinHeight = 220;
+
+        private void InstallLeftDock()
+        {
+            leftDockBridge = new WebUI.PrepareBridge();
+            leftDockBridge.ReimportNeeded += ReStartConvertFileFromSetup;
+
+            leftDock = new WebUI.WebPanel("prepare/index.html?embed=1")
+            {
+                Dock = DockStyle.Top,
+                Visible = false
+            };
+            leftDockBridge.StateChanged += (s, payload) => leftDock?.Post(payload);
+            leftDock.MessageReceived += (s, json) =>
+            {
+                string reply = leftDockBridge?.Handle(json);
+                if (reply != null) leftDock?.Post(reply);
+            };
+            leftDock.RuntimeMissing += (s, err) =>
+            {
+                Logger.Warn(err, "Sol yuva yuklenemedi - WebView2 Runtime yok");
+                leftDock.Visible = false;
+            };
+
+            /* splitContainer1.Panel1'de tLPLinks zaten Dock=Fill. Yeni kontrol
+             * koleksiyonun sonuna gidiyor, yani ONCE yerlestiriliyor ve ust
+             * kenari aliyor; tLPLinks kalani dolduruyor. Ekstra bir sey gerekmiyor. */
+            splitContainer1.Panel1.Controls.Add(leftDock);
+            splitContainer1.Panel1.Resize += (s, e) => SizeLeftDock();
+            SizeLeftDock();
+        }
+
+        /// <summary>
+        /// Yuvayi ILK GORUNDUGUNDE baslatir, kurulumda degil.
+        ///
+        /// NEDEN: WebView2 gizli ve boyutsuz bir kontrolde gezinmeyi erteleyebilir;
+        /// varsayilan kip "Tumu" oldugu icin yuva acilista gizli olur ve kullanici
+        /// Hazirlik'a gectiginde bos bir panel gorebilirdi. Boyle bir sey once
+        /// kimsenin fark etmedigi, sonra "bazen bos aciliyor" diye anlatilan
+        /// turden bir hata olur.
+        /// </summary>
+        private void ShowLeftDock(bool visible)
+        {
+            if (leftDock == null) return;
+
+            leftDock.Visible = visible;
+            if (!visible) return;
+
+            SizeLeftDock();
+            if (leftDockStarted) { RefreshLeftDock(); return; }
+
+            leftDockStarted = true;
+            _ = leftDock.StartAsync();      // sayfa yuklenince kendi "load"unu gonderiyor
+        }
+
+        /// <summary>
+        /// Yuklu grafik degisti; yuvadaki katman listesini ve boyutu tazele.
+        /// Update_GCode_Depending_Controls cagiriyor - G-code'a bagli her seyi
+        /// tazeleyen yer zaten orasi.
+        /// </summary>
+        internal void RefreshLeftDock()
+        {
+            if (leftDock == null || !leftDock.Visible || !leftDockStarted) return;
+            leftDockBridge?.PushState();
+        }
+
+        private void SizeLeftDock()
+        {
+            if (leftDock == null) return;
+            int available = splitContainer1.Panel1.ClientSize.Height;
+            leftDock.Height = Math.Max(LeftDockMinHeight, (int)(available * LeftDockShare));
         }
 
         private static UiMode ParseMode(string mode)
@@ -187,6 +290,10 @@ namespace GrblPlotter
                 SetLeftRow(RowOverrides, ucOverrides, run);
                 SetLeftRow(RowFlowControl, ucFlowControl, run);
                 SetLeftRow(RowSetOffset, ucSetOffset, prepare);
+
+                /* Sol yuva yalnizca Hazirlik'ta. "Tumu" bugunku ana pencere
+                 * olmali - oraya da acmak varsayilan gorunumu degistirirdi. */
+                ShowLeftDock(mode == UiMode.Prepare);
 
                 /* --- sag sutun: AutoSize, Visible yetiyor --- */
                 ucdro.Visible = run;

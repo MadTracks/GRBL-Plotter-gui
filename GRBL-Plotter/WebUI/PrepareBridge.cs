@@ -38,6 +38,28 @@ namespace GrblPlotter.WebUI
         /// </summary>
         public event EventHandler ReimportNeeded;
 
+        /// <summary>
+        /// Sayfaya gonderilecek durum. MainForm WebPanel.Post'a bagliyor.
+        /// </summary>
+        public event EventHandler<string> StateChanged;
+
+        /// <summary>
+        /// Disaridan bir sey degisti; sayfayi tazele.
+        ///
+        /// NEDEN GEREKLI: sayfa durumu bir kez aciliste soruyor, sonra yalnizca
+        /// KENDI gonderdigi mesajlarin cevabiyla tazeleniyor. Ana pencereye
+        /// gomulu panel ise hep acik: kullanici dosya yukledigi anda katman
+        /// listesi ve boyut BAYATLAR ve panel eski dosyayi gostermeye devam eder.
+        /// Bagimsiz pencerede fark edilmiyordu cunku pencere dosyadan SONRA
+        /// aciliyordu.
+        /// </summary>
+        public void PushState()
+        {
+            if (StateChanged == null) return;
+            StateChanged(this, new JavaScriptSerializer { MaxJsonLength = int.MaxValue }
+                                   .Serialize(BuildState()));
+        }
+
         public string Handle(string json)
         {
             JavaScriptSerializer js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
