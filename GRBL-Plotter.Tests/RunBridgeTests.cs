@@ -279,12 +279,18 @@ namespace GrblPlotter.Tests
         /// ölçmüyordu.
         /// </summary>
         [Theory]
+        // override - UCOverrides.cs:202-228
         [InlineData("feedUp", 0x91)]
         [InlineData("feedDown", 0x92)]
         [InlineData("feedReset", 0x90)]
         [InlineData("spindleUp", 0x9A)]
         [InlineData("spindleDown", 0x9B)]
         [InlineData("spindleReset", 0x99)]
+        // makine - UCFlowControl.cs:177-195
+        [InlineData("feedHold", 0x21)]      // '!'
+        [InlineData("resume", 0x7E)]        // '~'
+        [InlineData("safetyDoor", 0x84)]
+        [InlineData("softReset", 0x18)]     // Ctrl-X
         public void Override_maps_to_the_grbl_realtime_byte(string action, int expected)
         {
             Assert.Equal((byte)expected, RunBridge.RealtimeByte(action));
@@ -293,6 +299,7 @@ namespace GrblPlotter.Tests
         [Theory]
         [InlineData("start")]
         [InlineData("home")]
+        [InlineData("killAlarm")]   // $X - normal komut, gerçek zamanlı değil
         [InlineData("kamera")]
         [InlineData("")]
         public void Non_override_names_have_no_realtime_byte(string name)
@@ -310,6 +317,9 @@ namespace GrblPlotter.Tests
         [Theory]
         [InlineData("feedUp")]
         [InlineData("spindleDown")]
+        [InlineData("feedHold")]
+        [InlineData("softReset")]
+        [InlineData("killAlarm")]
         public void Disconnected_machine_receives_no_override(string action)
         {
             TestEnv.Reset();

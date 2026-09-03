@@ -117,6 +117,7 @@ namespace GrblPlotter
             menuStrip1.SendToBack();
 
             InstallPrepareDocks();
+            InstallRunDock();
 
             ApplyMode((UiMode)Properties.Settings.Default.guiMainMode);
 
@@ -156,6 +157,27 @@ namespace GrblPlotter
         private WebUI.WebPanel leftDock;      // Katmanlar
         private WebUI.WebPanel rightDock;     // Ozellikler
         private bool prepareDocksStarted;
+
+        /* --- CALISTIRMA YUVASI ----------------------------------------------
+         *
+         * Sol sutuna giriyor, Hazirlik yuvasiyla ayni yere - iki kip ayni anda
+         * acik olmadigi icin catismiyorlar.
+         *
+         * ARTIK ISLEV KAYBI YOK. Onceki adimda yuva acilmamisti cunku web
+         * panelinde override, satir ilerlemesi ve kalan sure yoktu; ucuncusu de
+         * eklendi. Bu adimda makine komutlari (besleme tut, devam, yumusak
+         * sifirlama, alarm temizleme, kapak sinyali) da eklendi - yani sol
+         * sutundaki dort native kontrolun hepsinin karsiligi var.
+         *
+         * SAG SUTUN NATIVE KALIYOR: orada jog var ve web jog'u yazilmadi
+         * (gozcu tasarimi gerekiyor - CLAUDE.md). Calistirma kipinde sag sutun
+         * bugunku haliyle duruyor.
+         */
+        private WebUI.WebPanel runDock;
+        private bool runDockStarted;
+
+        private const double RunDockShare = 0.55;
+        private const int RunDockMinHeight = 300;
 
         private const double LeftDockShare = 0.55;
         private const int LeftDockMinHeight = 220;
@@ -285,6 +307,57 @@ namespace GrblPlotter
             if (control.Height != height) control.Height = height;
         }
 
+        private void InstallRunDock()
+        {
+            /* Kopru ZATEN VAR olabilir: bagimsiz Calistirma penceresi acilmissa
+             * _webrun_bridge kurulu. Ikinci bir kopru kurmak konum itmesini
+             * bolerdi - pencere ve yuva ayni koprüyü paylasiyor. */
+            EnsureRunBridge();
+
+            runDock = new WebUI.WebPanel("run/index.html?embed=1")
+            {
+                Dock = DockStyle.Top,
+                Visible = false
+            };
+            runDock.MessageReceived += (s, json) =>
+            {
+                string reply = _webrun_bridge?.Handle(json);
+                if (reply != null) runDock?.Post(reply);
+            };
+            runDock.RuntimeMissing += (s, err) =>
+            {
+                Logger.Warn(err, "Calistirma yuvasi yuklenemedi - WebView2 Runtime yok");
+                runDock.Visible = false;
+            };
+
+            splitContainer1.Panel1.Controls.Add(runDock);
+            splitContainer1.Panel1.Resize += (s, e) => SizeRunDock();
+            SizeRunDock();
+        }
+
+        private void ShowRunDock(bool visible)
+        {
+            if (runDock == null) return;
+
+            runDock.Visible = visible;
+            if (!visible) return;
+
+            SizeRunDock();
+            FeedWebRunFlow();       // satir sayisi ve akis durumu taze olsun
+
+            if (runDockStarted) { _webrun_bridge?.PushState(); return; }
+
+            runDockStarted = true;
+            _ = runDock.StartAsync();
+        }
+
+        private void SizeRunDock()
+        {
+            if (runDock == null) return;
+            SetHeight(runDock, Math.Max(RunDockMinHeight,
+                (int)(splitContainer1.Panel1.ClientSize.Height * RunDockShare)));
+        }
+
         private static UiMode ParseMode(string mode)
         {
             switch (mode)
@@ -344,15 +417,28 @@ namespace GrblPlotter
             SuspendLayout();
             try
             {
-                /* --- sol sutun: akis ve override'lar yalnizca calistirmada --- */
-                SetLeftRow(RowStreaming, ucStreaming, run);
-                SetLeftRow(RowOverrides, ucOverrides, run);
-                SetLeftRow(RowFlowControl, ucFlowControl, run);
+                /* --- sol sutun ---
+                 *
+                 * Akis, override ve makine komutlari artik YALNIZCA "Tumu"
+                 * kipinde native. Calistirma kipinde web yuvasi ayni islevi
+                 * tasiyor (baslat/duraklat/durdur/denetle, +-%10 besleme ve mil,
+                 * besleme tut / devam / yumusak sifirlama / alarm temizleme /
+                 * kapak) ve ikisini birden gostermek ayni dugmeyi iki kez
+                 * cizmek olurdu.
+                 *
+                 * Bu ESLESME ELLE dogrulandi, derleyici zorlamiyor: yuvadan bir
+                 * eylem silinirse burasi sessizce islev kaybeder. Yeni bir native
+                 * kontrol eklenirse once web karsiligini yaz. */
+                bool nativeFlow = mode == UiMode.All;
+                SetLeftRow(RowStreaming, ucStreaming, nativeFlow);
+                SetLeftRow(RowOverrides, ucOverrides, nativeFlow);
+                SetLeftRow(RowFlowControl, ucFlowControl, nativeFlow);
                 SetLeftRow(RowSetOffset, ucSetOffset, prepare);
 
                 /* Sol yuva yalnizca Hazirlik'ta. "Tumu" bugunku ana pencere
                  * olmali - oraya da acmak varsayilan gorunumu degistirirdi. */
                 ShowPrepareDocks(mode == UiMode.Prepare);
+                ShowRunDock(mode == UiMode.Run);
 
                 /* --- sag sutun: AutoSize, Visible yetiyor --- */
                 ucdro.Visible = run;

@@ -1186,27 +1186,50 @@ namespace GrblPlotter
         /// yerde. Jog burada YOK: gecikme olculdu ve engel degil, ama birakma
         /// olayinin kacmasi bir gozcu tasarimi gerektiriyor (CLAUDE.md).
         /// </summary>
+        /// <summary>
+        /// Calistirma koprusunu kurar - TEK bir tane.
+        ///
+        /// NEDEN PAYLASILIYOR: koprüyü hem gomulu yuva hem bagimsiz pencere
+        /// kullaniyor. Ikisine ayri kopru vermek konum itmesini bolerdi
+        /// (OnRaisePosEvent tek bir _webrun_bridge biliyor), ve akis bilgisini
+        /// besleyen FeedWebRunFlow da tek koprüyü tanıyor - ikincisi sessizce
+        /// bos kalirdi.
+        ///
+        /// KOPRU HIC YOK EDILMIYOR: pencere kapaninca eskiden null'lanıyordu,
+        /// ama simdi yuva da ona bagli. Durum itmesi panellere null-guvenli
+        /// gidiyor, yani yasayan bir kopru maliyetsiz.
+        /// </summary>
+        private void EnsureRunBridge()
+        {
+            if (_webrun_bridge != null) return;
+
+            _webrun_bridge = new WebUI.RunBridge();
+            _webrun_bridge.GuiAction += OnRaiseWebRunGuiAction;
+            _webrun_bridge.CommandReady += OnRaiseWebRunCommand;
+            _webrun_bridge.RealtimeCommand += OnRaiseCmdEvent;
+
+            /* Durum IKI hedefe birden gidiyor; hangisinin acik oldugunu kopru
+             * bilmiyor ve bilmemeli. */
+            _webrun_bridge.StateChanged += (s, payload) =>
+            {
+                _webrun_form?.Post(payload);
+                runDock?.Post(payload);
+            };
+        }
+
         private void FormOpenWebRun(object sender, EventArgs e)
         {
             if (_webrun_form == null)
             {
-                _webrun_bridge = new WebUI.RunBridge();
-                _webrun_bridge.GuiAction += OnRaiseWebRunGuiAction;
-                _webrun_bridge.CommandReady += OnRaiseWebRunCommand;
-                _webrun_bridge.RealtimeCommand += OnRaiseCmdEvent;
+                EnsureRunBridge();
 
                 _webrun_form = new WebUI.WebPanelForm("Çalıştırma", "run/index.html");
-                _webrun_form.FormClosed += (s, a) =>
-                {
-                    _webrun_bridge = null;
-                    _webrun_form = null;
-                };
+                _webrun_form.FormClosed += (s, a) => _webrun_form = null;
                 _webrun_form.MessageReceived += (s, json) =>
                 {
                     string reply = _webrun_bridge?.Handle(json);
                     if (reply != null) _webrun_form?.Post(reply);
                 };
-                _webrun_bridge.StateChanged += (s, payload) => _webrun_form?.Post(payload);
                 _webrun_form.Show(this);
             }
             else

@@ -245,6 +245,12 @@ namespace GrblPlotter.WebUI
                     CommandReady?.Invoke(this, new CmdEventArgs("$H"));
                     break;
 
+                case "killAlarm":
+                    /* $X: alarm kilidini acar. Gercek zamanli DEGIL, normal
+                     * komut - ucFlowControl da boyle gonderiyor. */
+                    CommandReady?.Invoke(this, new CmdEventArgs("$X"));
+                    break;
+
                 default:
                     /* Override'lar. Byte'i Realtime() cozuyor; buraya dusen her
                      * ad Known() tarafindan onaylanmis, yani bilinmeyen degil. */
@@ -292,6 +298,7 @@ namespace GrblPlotter.WebUI
                 case "check":
                 case "zeroXY":
                 case "home":
+                case "killAlarm":
                     return true;
                 default:
                     return RealtimeByte(name) != 0;
@@ -299,19 +306,23 @@ namespace GrblPlotter.WebUI
         }
 
         /// <summary>
-        /// Override eylemlerinin GRBL gercek zamanli baytlari. Sifir "bu bir
-        /// override eylemi degil" demek - Known() de bunu kullaniyor, yani
-        /// tablo TEK yerde ve ikisi ayrisamaz.
+        /// Sayfanin gonderebilecegi GRBL GERCEK ZAMANLI baytlari. Sifir "bunun
+        /// gercek zamanli karsiligi yok" demek - Known() de bunu kullaniyor,
+        /// yani eylem listesi ile bayt listesi TEK yerde ve ayrisamaz.
         ///
-        /// Degerler native ucOverrides ile birebir ayni (UCOverrides.cs:202-228).
-        /// Besleme ve mil icin +-%10 ve %100'e donus var; +-%1 BILEREK yok -
-        /// dokunmatik/fare ile is calisirken bir birimlik ayar kullanilmiyor ve
-        /// her dugme bir yanlis tiklama riski.
+        /// Degerler native kontrollerle birebir ayni: override'lar
+        /// UCOverrides.cs:202-228, makine komutlari UCFlowControl.cs:177-195.
+        /// Bayt yanlissa makine beklenmedik sey yapar, o yuzden hepsi testte de
+        /// yazili.
+        ///
+        /// OVERRIDE'DA +-%1 BILEREK YOK: fare ile is calisirken bir birimlik
+        /// ayar kullanilmiyor ve her fazladan dugme bir yanlis tiklama riski.
         /// </summary>
         internal static byte RealtimeByte(string name)
         {
             switch (name)
             {
+                /* --- override --- */
                 case "feedUp": return 0x91;      // +10%
                 case "feedDown": return 0x92;    // -10%
                 case "feedReset": return 0x90;   // 100%
@@ -319,6 +330,17 @@ namespace GrblPlotter.WebUI
                 case "spindleUp": return 0x9A;   // +10%
                 case "spindleDown": return 0x9B; // -10%
                 case "spindleReset": return 0x99;// 100%
+
+                /* --- makine ---
+                 *
+                 * Bunlar AKIS eylemi degil, GRBL'in kendi durumuna dokunuyor ve
+                 * fark onemli: "Duraklat" akisi durdurur (gonderme durur, makine
+                 * tampondakini bitirir), "Besleme tut" makineyi ANINDA yavaslatip
+                 * durdurur. Panik aninda ikincisi lazim. */
+                case "feedHold": return 0x21;    // '!' - besleme tut
+                case "resume": return 0x7E;      // '~' - devam
+                case "safetyDoor": return 0x84;  // kapak sinyali
+                case "softReset": return 0x18;   // Ctrl-X - yumusak sifirlama
 
                 default: return 0;
             }
