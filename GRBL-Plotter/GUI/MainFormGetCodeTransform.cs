@@ -996,7 +996,7 @@ namespace GrblPlotter
             string dimensions = VisuGCode.xyzSize.GetMinMaxString() + "\r\n" + VisuGCode.GetProcessingTime(); //String.Format("X:[ {0:0.0} | {1:0.0} ];    Y:[ {2:0.0} | {3:0.0} ];    Z:[ {4:0.0} | {5:0.0} ]", visuGCode.xyzSize.minx, visuGCode.xyzSize.maxx, visuGCode.xyzSize.miny, visuGCode.xyzSize.maxy, visuGCode.xyzSize.minz, visuGCode.xyzSize.maxz);
             ucSetOffset.SetDimensionText(dimensions);
             CheckMachineLimit();
-            RefreshLeftDock();      // gomulu Hazirlik paneli - katman listesi ve boyut
+            RefreshPrepareDocks();  // gomulu Hazirlik yuvalari - katman listesi ve boyut
             try
             {
                 toolStrip_tb_XY_X_scale.Text = string.Format("{0:0.000}", VisuGCode.xyzSize.dimx);

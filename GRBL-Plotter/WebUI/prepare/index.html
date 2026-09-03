@@ -68,6 +68,19 @@
      sessizleştirirdi. */
   body.embed > header { display: none; }
 
+  /* Ana pencerede iki panel AYRI yuvalara giriyor: mockup'ta Katmanlar solda,
+     Özellikler 2D görünümün sağında (design/Main.dc.html). İkisini tek bir
+     ~290 px'lik yuvaya yığmak taşmaya sebep oluyordu - kullanıcı bildirdi.
+
+     "?panel=" hangi sütunun gösterileceğini söylüyor. İki ayrı sayfa yazmak
+     aynı işaretlemeyi ve aynı render() işlevini ikiye bölmek olurdu; parametreli
+     tek sayfa hem bağımsız pencerede (parametresiz, iki sütun) hem yuvalarda
+     çalışıyor. */
+  body.one-panel main { grid-template-columns: minmax(0, 1fr); }
+  body.one-panel .col.off { display: none; }
+
+  .grow { flex-grow: 1; }
+
   #status { color: var(--muted); font-size: 12px; }
   #status.err { color: var(--alarm); }
 </style>
@@ -81,8 +94,8 @@
 </header>
 
 <main>
-  <div class="col">
-    <div class="panel" style="flex-grow: 1;">
+  <div class="col" id="colLayers">
+    <div class="panel grow">
       <div class="panel-head">Katmanlar</div>
       <p class="hint" style="padding: 8px var(--pad-panel) 0;">
         Genişlik kaynağı: <b id="widthSource">—</b></p>
@@ -92,7 +105,7 @@
     </div>
   </div>
 
-  <div class="col">
+  <div class="col" id="colProperties">
     <div class="panel">
       <div class="panel-head">Özellikler</div>
       <div class="panel-body">
@@ -139,8 +152,18 @@
 const $ = (s) => document.querySelector(s);
 const bridge = window.chrome && window.chrome.webview;
 
-if (new URLSearchParams(location.search).get('embed'))
-  document.body.classList.add('embed');
+const params = new URLSearchParams(location.search);
+if (params.get('embed')) document.body.classList.add('embed');
+
+/* Gizlenen sütun DOM'da KALIYOR, kaldırılmıyor: render() her iki tarafın
+   alanlarına da yazıyor ve elemanları söksek $() null dönüp render patlardı.
+   display:none yeterli ve tek bir render yolu kalıyor. */
+const onlyPanel = params.get('panel');
+if (onlyPanel === 'layers' || onlyPanel === 'properties') {
+  document.body.classList.add('one-panel');
+  document.getElementById(onlyPanel === 'layers' ? 'colProperties' : 'colLayers')
+          .classList.add('off');
+}
 
 function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
 
