@@ -871,6 +871,8 @@ namespace GrblPlotter
         private WebUI.TextBridge _webtext_bridge;
         private WebUI.WebPanelForm _webbarcode_form;
         private WebUI.BarcodeBridge _webbarcode_bridge;
+        private WebUI.WebPanelForm _webprepare_form;
+        private WebUI.PrepareBridge _webprepare_bridge;
         private WebUI.WebPanelForm _webcoords_form;
         private WebUI.CoordSystemBridge _webcoords_bridge;
         private WebUI.WebPanelForm _webimage_form;
@@ -907,9 +909,13 @@ namespace GrblPlotter
             coords.Click += FormOpenWebCoords;
             menu.Insert(at + 6, coords);
 
+            ToolStripMenuItem prepare = new ToolStripMenuItem("Hazırlık paneli (yeni arayüz)");
+            prepare.Click += FormOpenWebPrepare;
+            menu.Insert(at + 7, prepare);
+
             ToolStripMenuItem probe = new ToolStripMenuItem("Web arayüzü (tanı)");
             probe.Click += FormOpenWebUiProbe;
-            menu.Insert(at + 7, probe);
+            menu.Insert(at + 8, probe);
         }
 
         /// <summary>
@@ -1117,6 +1123,46 @@ namespace GrblPlotter
             {
                 _webcoords_form.Visible = true;
                 _webcoords_form.WindowState = FormWindowState.Normal;
+            }
+        }
+
+        /// <summary>
+        /// Yon C'nin HAZIRLIK kipi - Katmanlar ve Ozellikler panelleri.
+        ///
+        /// SIMDILIK AYRI PENCERE. Ana pencereye yerlestirmek Designer ameliyati
+        /// demek; once ekranin dogru calistigi ve dogru gorundugu dogrulanacak,
+        /// sonra yerine konacak. Dort ureteC ekrani da boyle gitti.
+        ///
+        /// Bir ozellik degisince dosya yeniden okunmali - bunlar ice aktarma
+        /// ayarlari, yani zaten uretilmis G-code'u degistirmiyorlar. Kopru
+        /// ReimportNeeded ile bildiriyor, eski formlarin kullandigi AYNI isleyici
+        /// (ReStartConvertFileFromSetup) isi yapiyor - ayar ekrani da bunu kullaniyor.
+        /// </summary>
+        private void FormOpenWebPrepare(object sender, EventArgs e)
+        {
+            if (_webprepare_form == null)
+            {
+                _webprepare_bridge = new WebUI.PrepareBridge();
+                _webprepare_bridge.ReimportNeeded += ReStartConvertFileFromSetup;
+
+                _webprepare_form = new WebUI.WebPanelForm("Hazırlık", "prepare/index.html");
+                _webprepare_form.FormClosed += (s, a) =>
+                {
+                    Properties.Settings.Default.Save();
+                    _webprepare_bridge = null;
+                    _webprepare_form = null;
+                };
+                _webprepare_form.MessageReceived += (s, json) =>
+                {
+                    string reply = _webprepare_bridge?.Handle(json);
+                    if (reply != null) _webprepare_form?.Post(reply);
+                };
+                _webprepare_form.Show(this);
+            }
+            else
+            {
+                _webprepare_form.Visible = true;
+                _webprepare_form.WindowState = FormWindowState.Normal;
             }
         }
 

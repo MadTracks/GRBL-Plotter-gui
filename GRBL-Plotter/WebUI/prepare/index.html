@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hazırlık</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<style>
+  body { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+
+  header {
+    flex-shrink: 0; height: 56px; display: flex; align-items: center; gap: 14px;
+    padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  header h1 { margin: 0; font-size: 14px; font-weight: 600; }
+  header .spacer { flex-grow: 1; }
+
+  main {
+    flex-grow: 1; min-height: 0; display: grid; gap: var(--gap);
+    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-rows: minmax(0, 1fr);
+    padding: var(--gap);
+  }
+  @media (max-width: 820px) {
+    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow-y: auto; }
+  }
+  .col { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
+  .panel { display: flex; flex-direction: column; min-height: 0; }
+  .panel-body { padding: var(--pad-panel); display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .scroll { overflow-y: auto; }
+
+  /* Katman satırı: renk örneği, ad, genişlik. Renk örneği solda ve büyük,
+     çünkü kullanıcı katmanları renkten tanıyor - addan değil. */
+  .layer {
+    display: grid; grid-template-columns: 22px 1fr 92px; align-items: center;
+    gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line);
+  }
+  .layer:last-child { border-bottom: 0; }
+  .swatch { width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--line); }
+  .layer .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .layer .nm small { color: var(--muted-2); display: block; font-size: 11px; }
+  .layer input {
+    width: 100%; padding: 5px 8px; font: inherit; font-size: 12px; color: var(--ink);
+    font-family: var(--font-mono);
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+  }
+  .layer input:focus { outline: none; border-color: var(--accent); }
+
+  .row { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+  .row > span:first-child { color: var(--muted); }
+  .row .v { font-family: var(--font-mono); font-size: 12px; }
+
+  .check { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+  .check input { margin: 2px 0 0 0; flex-shrink: 0; }
+  .check small { display: block; color: var(--muted-2); font-size: 11px; line-height: 1.4; }
+
+  .empty { color: var(--muted-2); font-size: 13px; padding: 18px 0; text-align: center; }
+  .hint { color: var(--muted-2); font-size: 12px; line-height: 1.45; margin: 0; }
+
+  footer {
+    flex-shrink: 0; display: flex; align-items: center; gap: 12px;
+    padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line);
+  }
+  #status { color: var(--muted); font-size: 12px; }
+  #status.err { color: var(--alarm); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Hazırlık</h1>
+  <span class="spacer"></span>
+  <span class="chip"><span class="dot"></span><span id="size">—</span></span>
+</header>
+
+<main>
+  <div class="col">
+    <div class="panel" style="flex-grow: 1;">
+      <div class="panel-head">Katmanlar</div>
+      <div class="panel-body scroll" id="layers">
+        <div class="empty">Henüz dosya yüklenmedi.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="panel">
+      <div class="panel-head">Özellikler</div>
+      <div class="panel-body">
+        <div class="row"><span>Boyut</span><span class="v" id="dim">—</span></div>
+
+        <label class="check">
+          <input type="checkbox" id="widthFromToolTable">
+          <span>Kalem genişliği araç tablosundan
+            <small>Kapalıysa dosyadaki çizgi kalınlığı kullanılır.</small></span>
+        </label>
+
+        <label class="check">
+          <input type="checkbox" id="sortByDistance">
+          <span>Yolu mesafeye göre sırala
+            <small>Boşta gezinmeyi azaltır, işi kısaltır.</small></span>
+        </label>
+
+        <label class="check">
+          <input type="checkbox" id="origin">
+          <span>Orijine taşı
+            <small>Çizimin sol alt köşesini 0,0'a getirir.</small></span>
+        </label>
+
+        <label class="check">
+          <input type="checkbox" id="unitMm">
+          <span>Ölçü birimi mm
+            <small>Kapalıysa inç olarak okunur.</small></span>
+        </label>
+
+        <p class="hint">Bir özelliği değiştirmek dosyanın yeniden okunmasını
+          gerektirir — bunlar üretim değil <b>içe aktarma</b> ayarları.</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span id="status">Yükleniyor…</span>
+</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const bridge = window.chrome && window.chrome.webview;
+
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+function status(text, isError) {
+  const el = $('#status');
+  el.textContent = text;
+  el.classList.toggle('err', !!isError);
+}
+
+const PROPS = ['widthFromToolTable', 'sortByDistance', 'origin', 'unitMm'];
+
+for (const key of PROPS) {
+  $('#' + key).addEventListener('change', () => {
+    status('Uygulanıyor…');
+    post({ type: 'setProperty', key: key, value: $('#' + key).checked });
+  });
+}
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type === 'error') { status(msg.reason || 'hata', true); return; }
+    if (msg.type !== 'state') return;
+    render(msg);
+  });
+}
+
+function render(msg) {
+  const p = msg.properties || {};
+  for (const key of PROPS) $('#' + key).checked = !!p[key];
+
+  const s = msg.size || {};
+  const unit = p.unitMm ? 'mm' : 'inç';
+  $('#dim').textContent = s.loaded
+    ? Number(s.x).toFixed(1) + ' × ' + Number(s.y).toFixed(1) + ' ' + unit
+    : '—';
+  $('#size').textContent = s.loaded ? ($('#dim').textContent) : 'dosya yok';
+
+  const list = $('#layers');
+  list.innerHTML = '';
+
+  const layers = msg.layers || [];
+  if (!layers.length) {
+    list.innerHTML = '<div class="empty">Henüz dosya yüklenmedi.</div>';
+    status('Hazır.');
+    return;
+  }
+
+  for (const layer of layers) {
+    const row = document.createElement('div');
+    row.className = 'layer';
+
+    const swatch = document.createElement('span');
+    swatch.className = 'swatch';
+    swatch.style.background = layer.color || '#888';
+
+    const name = document.createElement('span');
+    name.className = 'nm';
+    /* Ad boş olabilir - dosyadan gelen katman adı her zaman dolu değil.
+       O zaman kalem numarası kimliği taşıyor. */
+    name.innerHTML = '<span>' + esc(layer.name || layer.layer || ('Kalem ' + layer.tool)) + '</span>'
+                   + '<small>' + esc(layer.layer || ('araç ' + layer.tool)) + '</small>';
+
+    const width = document.createElement('input');
+    width.type = 'number';
+    width.step = '0.05';
+    width.min = '0.01';
+    width.value = Number(layer.width).toFixed(2);
+    width.title = 'Kalem genişliği (mm)';
+    /* change, input değil: her rakamda yeniden içe aktarma tetiklenmemeli. */
+    width.addEventListener('change', () => {
+      status('Uygulanıyor…');
+      post({ type: 'setWidth', tool: layer.tool, width: parseFloat(width.value) });
+    });
+
+    row.appendChild(swatch);
+    row.appendChild(name);
+    row.appendChild(width);
+    list.appendChild(row);
+  }
+
+  status(layers.length + ' katman.');
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+post({ type: 'load' });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,204 @@
+/*  Ana pencerenin HAZIRLIK kipi ile motor arasindaki kopru.
+ *
+ *  YON C'NIN MOCKUP'INDAKI iki panel: Katmanlar ve Ozellikler.
+ *
+ *  NE GOSTERIYOR, NE GOSTERMIYOR - bu ayrim bilerek yapildi:
+ *
+ *    Katmanlar   dosyadaki her kalem icin renk, ad, genislik. HEPSI BU.
+ *                Arac tablosundaki feed hizi, mil devri ve Z derinligi BURAYA
+ *                GELMIYOR: onlar makine kurulumuna ait, ise degil. Bugunku arac
+ *                listesi hepsini gosteriyor ve kalabaligin bir sebebi bu.
+ *
+ *    Ozellikler  is basina degisen dort sey: boyut (salt okunur), kalem
+ *                genisliginin kaynagi, yol siralamasi, orijin. Geri kalan 492
+ *                ayar ayarlar ekraninda kaliyor.
+ *
+ *  Bu bir urun karari ve zayif noktasi su: hangi ayarin gercekten is basina
+ *  degistigine dair OLCUM YOK. Dordu mockup'tan ve sagduyudan. Kullanimda
+ *  "buna surekli ayarlara gidiyorum" denen bir ayar cikarsa buraya tasinmali.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using GrblPlotter.Helper;
+using System.Globalization;
+using System.Web.Script.Serialization;
+
+namespace GrblPlotter.WebUI
+{
+    internal sealed class PrepareBridge
+    {
+        private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
+
+        /// <summary>
+        /// Bir ayar degisti; dosyanin yeniden ice aktarilmasi gerekiyor. MainForm
+        /// bunu bagliyor - kopru kendi basina yeniden yukleyemez, hangi dosyanin
+        /// yuklu oldugunu bilmiyor.
+        /// </summary>
+        public event EventHandler ReimportNeeded;
+
+        public string Handle(string json)
+        {
+            JavaScriptSerializer js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            Dictionary<string, object> msg;
+            try { msg = js.Deserialize<Dictionary<string, object>>(json); }
+            catch (Exception err) { Logger.Warn(err, "Cozulemeyen mesaj: {0}", json); return null; }
+
+            object type;
+            if (msg == null || !msg.TryGetValue("type", out type)) return null;
+
+            switch (Text(type))
+            {
+                case "load":
+                    return js.Serialize(BuildState());
+
+                case "setProperty":
+                    return js.Serialize(SetProperty(Text(Get(msg, "key")), Get(msg, "value")));
+
+                case "setWidth":
+                    return js.Serialize(SetWidth((int)Num(msg, "tool", -1), Num(msg, "width", 0)));
+
+                default:
+                    return null;
+            }
+        }
+
+        private static Dictionary<string, object> BuildState()
+        {
+            ImportSettings.Refresh();
+
+            List<Dictionary<string, object>> layers = new List<Dictionary<string, object>>();
+            foreach (ToolProperty tool in ToolList.toolListArray)
+            {
+                layers.Add(new Dictionary<string, object> {
+                    { "tool", (int)tool.ToolNr },
+                    { "name", tool.ToolName ?? "" },
+                    { "layer", tool.GroupLayer ?? "" },
+                    { "color", ColorTranslator.ToHtml(tool.GroupColor) },
+                    { "width", tool.GroupWidth } });
+            }
+
+            return new Dictionary<string, object>
+            {
+                { "type", "state" },
+                { "layers", layers },
+                { "size", Size() },
+                { "properties", new Dictionary<string, object> {
+                    { "widthFromToolTable", ImportSettings.Current.importGCToolDefNrUse },
+                    { "sortByDistance", ImportSettings.Current.importGraphicSortDistance },
+                    { "origin", ImportSettings.Current.importGraphicOffsetOrigin },
+                    { "unitMm", ImportSettings.Current.importUnitmm } } }
+            };
+        }
+
+        /// <summary>
+        /// Yuklu grafigin olculeri. SALT OKUNUR: boyut degistirmek bir donusum,
+        /// ayar degil - o is donusum araclarinda kaliyor.
+        /// </summary>
+        private static Dictionary<string, object> Size()
+        {
+            Dimensions d = VisuGCode.xyzSize;
+            return new Dictionary<string, object> {
+                { "x", d.dimx }, { "y", d.dimy }, { "z", d.dimz },
+                { "loaded", d.dimx > 0 || d.dimy > 0 } };
+        }
+
+        /// <summary>
+        /// Bir ozelligi degistirir ve yeniden ice aktarma gerektigini bildirir.
+        ///
+        /// NEDEN YENIDEN ICE AKTARMA: bunlarin hepsi IMPORT ayari, yani zaten
+        /// uretilmis G-code'u degistirmiyorlar. Dosya yeniden okunmazsa kullanici
+        /// ayari degistirir ve hicbir sey olmaz - sessiz bir yalan.
+        /// </summary>
+        private Dictionary<string, object> SetProperty(string key, object raw)
+        {
+            bool changed;
+
+            switch (key)
+            {
+                case "widthFromToolTable":
+                    Properties.Settings.Default.importGCToolDefNrUse = Flag(raw);
+                    changed = true;
+                    break;
+
+                case "sortByDistance":
+                    Properties.Settings.Default.importGraphicSortDistance = Flag(raw);
+                    changed = true;
+                    break;
+
+                case "origin":
+                    Properties.Settings.Default.importGraphicOffsetOrigin = Flag(raw);
+                    changed = true;
+                    break;
+
+                case "unitMm":
+                    Properties.Settings.Default.importUnitmm = Flag(raw);
+                    changed = true;
+                    break;
+
+                default:
+                    Logger.Warn("Bilinmeyen ozellik: {0}", key);
+                    return Failed("bilinmeyen özellik: " + key);
+            }
+
+            if (changed) ReimportNeeded?.Invoke(this, EventArgs.Empty);
+            return BuildState();
+        }
+
+        /// <summary>
+        /// Bir kalemin genisligini degistirir. En sik yapilan is: genislik yolun
+        /// nasil ciziliecegini belirliyor, ve dosyadan gelen deger cogu zaman
+        /// gercek kalemle ayni degil.
+        /// </summary>
+        private Dictionary<string, object> SetWidth(int toolNr, double width)
+        {
+            if (width <= 0) return Failed("genişlik sıfırdan büyük olmalı");
+
+            bool found = false;
+            foreach (ToolProperty tool in ToolList.toolListArray)
+            {
+                if (tool.ToolNr == toolNr) { tool.GroupWidth = (float)width; found = true; break; }
+            }
+
+            if (!found) return Failed("kalem bulunamadı: " + toolNr);
+
+            ReimportNeeded?.Invoke(this, EventArgs.Empty);
+            return BuildState();
+        }
+
+        private static Dictionary<string, object> Failed(string reason)
+        {
+            return new Dictionary<string, object> {
+                { "type", "error" }, { "reason", reason } };
+        }
+
+        private static object Get(Dictionary<string, object> p, string key)
+        {
+            object value;
+            return p.TryGetValue(key, out value) ? value : null;
+        }
+
+        private static string Text(object raw, string fallback = "")
+        {
+            if (raw == null) return fallback;
+            return Convert.ToString(raw, CultureInfo.InvariantCulture);
+        }
+
+        private static bool Flag(object raw)
+        {
+            if (raw is bool b) return b;
+            bool parsed;
+            return bool.TryParse(Text(raw), out parsed) && parsed;
+        }
+
+        private static double Num(Dictionary<string, object> p, string key, double fallback)
+        {
+            object raw = Get(p, key);
+            if (raw == null) return fallback;
+            double parsed;
+            return double.TryParse(Text(raw), NumberStyles.Float,
+                                   CultureInfo.InvariantCulture, out parsed) ? parsed : fallback;
+        }
+    }
+}
