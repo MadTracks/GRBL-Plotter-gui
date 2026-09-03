@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRBL-Plotter</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<style>
+  /* Bant ana pencerede 56 px yüksekliğe sabitlenmiş bir ada. Kendi içinde
+     kaydırma YOK: dar pencerede öncelik sırası dosya adı > durum > kip.
+     Kip anahtarı asla kısalmıyor - tıklanamayan bir anahtar bandın tek
+     işlevini yok ederdi. */
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    display: flex; align-items: center; gap: 18px; padding: 0 16px;
+    background: var(--panel); border-bottom: 1px solid var(--line);
+    user-select: none; cursor: default;
+  }
+
+  .brand { font-weight: 600; font-size: 14px; flex-shrink: 0; }
+
+  .modes { display: flex; padding: 3px; background: var(--surface); border-radius: 4px; gap: 3px; flex-shrink: 0; }
+  .modes button {
+    padding: 6px 16px; border: 0; border-radius: 3px; background: transparent;
+    font: inherit; font-weight: 500; color: var(--muted); cursor: pointer;
+  }
+  .modes button:hover { color: var(--ink); }
+  .modes button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+
+  .spacer { flex-grow: 1; min-width: 8px; }
+
+  .file {
+    display: flex; align-items: center; gap: 7px; color: var(--muted);
+    min-width: 0; flex-shrink: 1;
+  }
+  .file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file.empty { color: var(--muted-2); font-style: italic; }
+
+  .conn { flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<div class="brand">GRBL-Plotter</div>
+
+<div class="modes" id="modes">
+  <button data-mode="all" aria-pressed="false">Tümü</button>
+  <button data-mode="prepare" aria-pressed="false">Hazırlık</button>
+  <button data-mode="run" aria-pressed="false">Çalıştırma</button>
+</div>
+
+<span class="spacer"></span>
+
+<div class="file empty" id="file" title="">
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+    <path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M13 3v6h6"/>
+  </svg>
+  <span id="fileName">dosya yok</span>
+</div>
+
+<span class="chip conn" id="conn"><span class="dot"></span><span id="connText">—</span></span>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const bridge = window.chrome && window.chrome.webview;
+
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+$('#modes').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-mode]');
+  if (!b) return;
+  /* İyimser boyama YOK: düğme, form kipi gerçekten uyguladıktan sonra
+     yanıyor. Aksi halde form reddederse bant yalan söylerdi. */
+  post({ type: 'setMode', mode: b.dataset.mode });
+});
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type !== 'state') return;
+    render(msg);
+  });
+}
+
+function render(msg) {
+  for (const b of document.querySelectorAll('#modes button'))
+    b.setAttribute('aria-pressed', String(b.dataset.mode === msg.mode));
+
+  const file = $('#file');
+  file.classList.toggle('empty', !msg.fileName);
+  file.title = msg.filePath || '';
+  set('#fileName', msg.fileName || 'dosya yok');
+
+  /* Bağlıyken port ADI ve durum birlikte: "COM3 · Çalışıyor". Bağlı değilken
+     port adı bilgi değil gürültü - hangi porta bağlanılacağı ayrı bir soru. */
+  set('#connText', msg.connected
+    ? (msg.port ? msg.port + ' · ' + msg.stateLabel : msg.stateLabel)
+    : 'bağlı değil');
+
+  const conn = $('#conn');
+  conn.classList.toggle('running', msg.stateTone === 'running');
+  conn.classList.toggle('alarm', msg.stateTone === 'alarm' || !msg.connected);
+}
+
+/* Bant saniyede beş kez tazeleniyor. Değişmeyen metni yeniden yazmak
+   gereksiz düzen hesabı demek - sayfa kaydırmasız ve küçük ama bu iş
+   sürekli tekrarlanıyor. */
+function set(id, text) {
+  const el = $(id);
+  if (el.textContent !== text) el.textContent = text;
+}
+
+post({ type: 'load' });
+</script>
+
+</body>
+</html>

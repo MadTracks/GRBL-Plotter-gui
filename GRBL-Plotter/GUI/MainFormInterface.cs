@@ -105,6 +105,7 @@ namespace GrblPlotter
             /* Sayfa sormuyor, kopru yaziyor - bu yon onceki web panellerinin
              * tersi. Panel kapaliysa _webrun_bridge null, yani maliyet sifir. */
             _webrun_bridge?.PushState();
+            RefreshTopBar();
 
             if (_diyControlPad != null)
             {

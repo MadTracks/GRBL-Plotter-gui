@@ -78,8 +78,8 @@ namespace GrblPlotter.WebUI
                 { "type", "state" },
                 { "connected", Grbl.isConnected },
                 { "machineState", Grbl.Status.ToString() },
-                { "stateLabel", Label(Grbl.Status) },
-                { "stateTone", Tone(Grbl.Status) },
+                { "stateLabel", StateNames.Label(Grbl.Status) },
+                { "stateTone", StateNames.Tone(Grbl.Status) },
                 { "work", Coord(Grbl.posWork) },
                 { "machine", Coord(Grbl.posMachine) }
             };
@@ -159,56 +159,6 @@ namespace GrblPlotter.WebUI
         private void Raise(GuiControl control)
         {
             GuiAction?.Invoke(this, new UserControlGuiControlEventArgs(control));
-        }
-
-        /// <summary>
-        /// GRBL durumunun Turkce karsiligi. Enum adi ("idle", "hold") protokolun
-        /// kelimesi; ekranda okunan sey kullanicinin dili olmali. Ham ad
-        /// machineState alaninda kaliyor - gunluge ve hata ayiklamaya o lazim.
-        /// </summary>
-        private static string Label(GrblState state)
-        {
-            switch (state)
-            {
-                case GrblState.idle: return "Boşta";
-                case GrblState.run: return "Çalışıyor";
-                case GrblState.hold: return "Duraklatıldı";
-                case GrblState.jog: return "Elle hareket";
-                case GrblState.alarm: return "ALARM";
-                case GrblState.door: return "Kapak açık";
-                case GrblState.check: return "Kod denetimi";
-                case GrblState.home: return "Referansa gidiyor";
-                case GrblState.sleep: return "Uyku";
-                case GrblState.probe: return "Yoklama";
-                case GrblState.reset: return "Sıfırlanıyor";
-                case GrblState.notConnected: return "Bağlı değil";
-                default: return "Bilinmiyor";
-            }
-        }
-
-        /// <summary>
-        /// Gostergenin rengi. Uc hal yetiyor: dikkat gerektiren (alarm/kapak),
-        /// hareket eden, ve sakin. Renk sayfada karar verilmiyor cunku hangi
-        /// durumun tehlikeli oldugunu bilen taraf burasi.
-        /// </summary>
-        private static string Tone(GrblState state)
-        {
-            switch (state)
-            {
-                case GrblState.alarm:
-                case GrblState.door:
-                case GrblState.notConnected:
-                    return "alarm";
-
-                case GrblState.run:
-                case GrblState.jog:
-                case GrblState.home:
-                case GrblState.probe:
-                    return "running";
-
-                default:
-                    return "";
-            }
         }
 
         private static Dictionary<string, object> Coord(XyzPoint p)

@@ -246,6 +246,8 @@
     <Compile Include="WebUI\CoordSystemBridge.cs" />
     <Compile Include="WebUI\PrepareBridge.cs" />
     <Compile Include="WebUI\RunBridge.cs" />
+    <Compile Include="WebUI\TopBarBridge.cs" />
+    <Compile Include="WebUI\StateNames.cs" />
     <Content Include="WebUI\tokens.css">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -286,6 +288,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="WebUI\run\index.html">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebUI\main\topbar.html">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Compile Include="GUI\MainFormProcessAutomation.cs">

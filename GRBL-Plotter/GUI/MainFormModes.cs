@@ -1,4 +1,4 @@
-/*  Ana pencerenin calisma kipleri - Yon C'nin "iki mod" fikri.
+﻿/*  Ana pencerenin calisma kipleri - Yon C'nin "iki mod" fikri.
  *
  *  SORUN: bugun her sey ayni anda ekranda. Dosya hazirlarken jog kollari, akis
  *  kontrolu ve override'lar duruyor; is calisirken arac listesi ve cihaz profili
@@ -24,7 +24,8 @@
  *  yukseklikler acilista saklaniyor. Yalnizca Visible ile birakilsa arayuz
  *  "bozuk" gorunurdu.
  *
- *  UST BANDA DOKUNMAK ISTEYENE UYARI: oradaki gorunurlugu ZATEN baska kod
+ *  ARAC LISTESI BANDINA (tLPRechtsOben) DOKUNMAK ISTEYENE UYARI - bu, yeni ust
+ *  bant DEGIL, onun altindaki eski serit. Oradaki gorunurlugu ZATEN baska kod
  *  suruyor. TC_RouterPlotterLaser_SelectedIndexChanged (MainFormUserControls.cs)
  *  cihaz sekmesi her degistiginde ucToolList.Visible = true ve
  *  GbCustomButtons.Visible = false yapiyor. Kip mantigi o iki kontrole dokunsa,
@@ -51,8 +52,19 @@ namespace GrblPlotter
             Run = 2
         }
 
+        /// <summary>
+        /// lastLoadSource / lastLoadFile alanlarinin baslangic metni (MainForm.cs).
+        /// Dosya adi degil, "henuz bir sey yok" anlamina geliyor.
+        /// </summary>
+        private const string NothingLoaded = "Nothing loaded";
+
         private UiMode uiMode = UiMode.All;
-        private ToolStrip modeStrip;
+
+        /* Ust bant artik bir WebView2 adasi (WebUI/main/topbar.html). Eskiden
+         * ToolStrip'ti; mockup'in segment anahtarini ve durum noktasini WinForms'ta
+         * elle cizmek gerekiyordu ve stil ikinci bir kaynaktan gelirdi. */
+        private WebUI.WebPanel topBar;
+        private WebUI.TopBarBridge topBarBridge;
         private readonly Dictionary<int, float> tLPLinksRowHeights = new Dictionary<int, float>();
 
         /* tLPLinks satir indeksleri - MainForm.resx'teki LayoutSettings ile ayni.
@@ -64,7 +76,7 @@ namespace GrblPlotter
         private const int RowSetOffset = 3;
 
         /// <summary>
-        /// Kip secicisini menunun altina yerlestirir. MainForm_Load'dan cagriliyor.
+        /// Ust bandi kurar ve saklanan kipi uygular. MainForm_Load'dan cagriliyor.
         /// </summary>
         private void InstallModeSwitch()
         {
@@ -74,35 +86,86 @@ namespace GrblPlotter
                 tLPLinksRowHeights[row.Key] = tLPLinks.RowStyles[row.Key].Height;
             }
 
-            modeStrip = new ToolStrip
+            topBarBridge = new WebUI.TopBarBridge();
+            topBarBridge.ModeChanged += (s, mode) => ApplyMode(ParseMode(mode));
+
+            topBar = new WebUI.WebPanel("main/topbar.html")
             {
-                GripStyle = ToolStripGripStyle.Hidden,
-                RenderMode = ToolStripRenderMode.System,
-                Dock = DockStyle.Top
+                Dock = DockStyle.Top,
+                Height = 56
+            };
+            topBarBridge.StateChanged += (s, payload) => topBar.Post(payload);
+            topBar.MessageReceived += (s, json) =>
+            {
+                string reply = topBarBridge.Handle(json);
+                if (reply != null) topBar.Post(reply);
+            };
+            /* WebView2 Runtime yoksa bant bos kalir. Uygulamanin geri kalani
+             * calismaya devam etmeli - kip anahtari bir kolaylik, zorunluluk degil.
+             * Bandi tamamen kaldiriyoruz ki 56 px'lik bos beyaz serit kalmasin. */
+            topBar.RuntimeMissing += (s, err) =>
+            {
+                Logger.Warn(err, "Ust bant yuklenemedi - WebView2 Runtime yok");
+                topBar.Visible = false;
             };
 
-            modeStrip.Items.Add(NewModeButton("Tümü", UiMode.All));
-            modeStrip.Items.Add(NewModeButton("Hazırlık", UiMode.Prepare));
-            modeStrip.Items.Add(NewModeButton("Çalıştırma", UiMode.Run));
-
-            Controls.Add(modeStrip);
-            /* Menu en ustte kalmali. WinForms Dock'u koleksiyonun SONUNDAN basa
-             * dogru uyguluyor, yani en son eleman ust kenari aliyor. */
+            Controls.Add(topBar);
+            /* Dock sirasi: WinForms koleksiyonun SONUNDAN basa dogru uyguluyor,
+             * yani koleksiyonun sonundaki kontrol ust kenari alir. topBar en sona
+             * eklendi, yani menunun ustune otururdu - menuyu sona alarak duzeltiyoruz.
+             * TEK cagri yetiyor; birden fazla SendToBack birbirini geri alir. */
             menuStrip1.SendToBack();
 
             ApplyMode((UiMode)Properties.Settings.Default.guiMainMode);
+
+            /* Sayfa yuklendikten sonra kendi "load" mesajini gonderiyor, yani
+             * ilk durumu oradan aliyor - burada Post etmek erken olurdu. */
+            _ = topBar.StartAsync();
         }
 
-        private ToolStripButton NewModeButton(string text, UiMode mode)
+        private static UiMode ParseMode(string mode)
         {
-            ToolStripButton button = new ToolStripButton(text)
+            switch (mode)
             {
-                DisplayStyle = ToolStripItemDisplayStyle.Text,
-                Tag = mode,
-                AutoToolTip = false
-            };
-            button.Click += (s, e) => ApplyMode(mode);
-            return button;
+                case "prepare": return UiMode.Prepare;
+                case "run": return UiMode.Run;
+                default: return UiMode.All;
+            }
+        }
+
+        private static string ModeName(UiMode mode)
+        {
+            switch (mode)
+            {
+                case UiMode.Prepare: return "prepare";
+                case UiMode.Run: return "run";
+                default: return "all";
+            }
+        }
+
+        /// <summary>
+        /// Ust bandi tazeler: kip, dosya adi, baglanti ve makine durumu.
+        /// OnRaisePosEvent her konum raporunda cagiriyor - saniyede bes.
+        /// </summary>
+        internal void RefreshTopBar()
+        {
+            if (topBarBridge == null) return;
+            topBarBridge.Mode = ModeName(uiMode);
+
+            /* "Bir sey yuklu mu" sorusunun cevabi lastLoaded: bos string "hayir"
+             * demek, ve ana pencerenin basligi da (ShowFormText) ayni gostergeyi
+             * kullaniyor - yani bant ile baslik ayni seyi soyluyor.
+             *
+             * lastLoadSource ve lastLoadFile ikisi de "Nothing loaded" METNIYLE
+             * basliyor; onlara bakmak dosya adi olarak o cumleyi gostermek olurdu.
+             *
+             * Dosya yolu bos olabilir - uretilen G-code'un (metin, barkod, sekil,
+             * goruntu) dosyasi yok. O zaman kaynak aciklamasi gosteriliyor. */
+            string path = (lastLoadFile ?? "").Trim();
+            topBarBridge.FilePath = string.IsNullOrEmpty(lastLoaded) ? null
+                : (path.Length > 0 && path != NothingLoaded) ? path : lastLoadSource;
+
+            topBarBridge.PushState();
         }
 
         /// <summary>
@@ -167,11 +230,7 @@ namespace GrblPlotter
                 machineToolStripMenuItem.Visible = run;
                 workpieceToolStripMenuItem.Visible = run;
 
-                foreach (ToolStripItem item in modeStrip.Items)
-                {
-                    ToolStripButton button = item as ToolStripButton;
-                    if (button != null) button.Checked = (UiMode)button.Tag == mode;
-                }
+                RefreshTopBar();
             }
             finally
             {

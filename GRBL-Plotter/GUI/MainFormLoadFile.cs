@@ -922,6 +922,7 @@ namespace GrblPlotter
             lastLoadSource = text; showPaths = true;
             lastLoadFile = file;
             _setup_form?.SetLastLoadedFile(lastLoadSource);
+            RefreshTopBar();      // ust banttaki dosya adi
         }
         private void GetURL(string filename)
         {
