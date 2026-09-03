@@ -1191,8 +1191,9 @@ namespace GrblPlotter
             if (_webrun_form == null)
             {
                 _webrun_bridge = new WebUI.RunBridge();
-                _webrun_bridge.GuiAction += OnRaiseGuiControlEvent;
+                _webrun_bridge.GuiAction += OnRaiseWebRunGuiAction;
                 _webrun_bridge.CommandReady += OnRaiseWebRunCommand;
+                _webrun_bridge.RealtimeCommand += OnRaiseCmdEvent;
 
                 _webrun_form = new WebUI.WebPanelForm("Çalıştırma", "run/index.html");
                 _webrun_form.FormClosed += (s, a) =>
@@ -1224,6 +1225,21 @@ namespace GrblPlotter
         private void OnRaiseWebRunCommand(object sender, CmdEventArgs e)
         {
             SendCommand(e.Command);
+        }
+
+        /// <summary>
+        /// Akis eylemi: eski akis kontrolunun kullandigi AYNI yola giriyor, ve
+        /// hemen ardindan koprunun akis durumu tazeleniyor.
+        ///
+        /// NEDEN TAZELEME: olay ES ZAMANLI, yani donduğunde is ya baslamistir ya
+        /// baslamamistir. Tazelemezsek kopru cevabi ESKI durumla kurar ve sayfa
+        /// "baslatildi" der ama panel "beklemede" gosterir - birbiriyle celisen
+        /// iki cumle.
+        /// </summary>
+        private void OnRaiseWebRunGuiAction(object sender, UserControls.UserControlGuiControlEventArgs e)
+        {
+            OnRaiseGuiControlEvent(sender, e);
+            FeedWebRunFlow();
         }
 
         private void FormOpenWebUiProbe(object sender, EventArgs e)

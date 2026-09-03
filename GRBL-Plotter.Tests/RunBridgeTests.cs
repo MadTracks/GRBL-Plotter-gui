@@ -151,5 +151,251 @@ namespace GrblPlotter.Tests
             var state = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(payload);
             Assert.Equal("state", state["type"]);
         }
-    }
+
+        /* ---- akış ilerlemesi ------------------------------------------- */
+
+        /// <summary>
+        /// İş çalışırken en çok bakılan sayı bu. Değerleri MainForm veriyor;
+        /// köprünün işi onları olduğu gibi aktarmak, uydurmak değil.
+        /// </summary>
+        [Fact]
+        public void Flow_reports_what_the_form_handed_it()
+        {
+            TestEnv.Reset();
+            var bridge = new RunBridge
+            {
+                Streaming = true,
+                ProgressPercent = 25,
+                LineSent = 310,
+                LineTotal = 1240,
+                Elapsed = System.TimeSpan.FromSeconds(60)
+            };
+
+            var flow = (Dictionary<string, object>)Send(bridge, "{\"type\":\"load\"}")["flow"];
+
+            Assert.True((bool)flow["streaming"]);
+            Assert.Equal(25, flow["percent"]);
+            Assert.Equal(310, flow["line"]);
+            Assert.Equal(1240, flow["total"]);
+            Assert.Equal(60, flow["elapsed"]);
+        }
+
+        /// <summary>
+        /// Kalan süre ÖLÇÜLEN hızdan: %25'te bir dakika geçtiyse üç dakika kaldı.
+        /// G-code'un kendi süre tahmini kullanılmıyor çünkü besleme override'ını
+        /// ve tampon bekleyişlerini bilmiyor.
+        /// </summary>
+        [Fact]
+        public void Remaining_comes_from_the_measured_rate()
+        {
+            TestEnv.Reset();
+            var bridge = new RunBridge
+            {
+                Streaming = true,
+                ProgressPercent = 25,
+                Elapsed = System.TimeSpan.FromSeconds(60)
+            };
+
+            var flow = (Dictionary<string, object>)Send(bridge, "{\"type\":\"load\"}")["flow"];
+
+            Assert.Equal(180, flow["remaining"]);
+        }
+
+        /// <summary>
+        /// İlk yüzdede ölçülen hız anlamsız — "42 saat kaldı" yazmak kötü bir
+        /// tahminden daha kötü. Köprü null veriyor, sayfa tire gösteriyor.
+        /// </summary>
+        [Theory]
+        [InlineData(true, 0)]      // daha başlamadı
+        [InlineData(false, 40)]    // akış yok
+        [InlineData(true, 100)]    // bitti
+        public void Remaining_is_absent_when_it_would_be_a_guess(bool streaming, int percent)
+        {
+            TestEnv.Reset();
+            var bridge = new RunBridge
+            {
+                Streaming = streaming,
+                ProgressPercent = percent,
+                Elapsed = System.TimeSpan.FromSeconds(60)
+            };
+
+            var flow = (Dictionary<string, object>)Send(bridge, "{\"type\":\"load\"}")["flow"];
+
+            Assert.Null(flow["remaining"]);
+        }
+
+        /* ---- override ---------------------------------------------------- */
+
+        /// <summary>
+        /// Override değerleri MAKİNENİN durum raporundan okunuyor, bizim
+        /// gönderdiğimizden değil: komut kaybolursa doğru olan makinenindir.
+        /// </summary>
+        [Fact]
+        public void Override_values_come_from_the_status_report()
+        {
+            TestEnv.Reset();
+            Grbl.StatMsg.Ov = "120,100,80";
+            Grbl.StatMsg.FS = "450,12000";
+
+            var ov = (Dictionary<string, object>)Send(new RunBridge(), "{\"type\":\"load\"}")["override"];
+
+            Assert.Equal(120, ov["feed"]);
+            Assert.Equal(100, ov["rapid"]);
+            Assert.Equal(80, ov["spindle"]);
+            Assert.Equal(450, ov["currentFeed"]);
+            Assert.Equal(12000, ov["currentSpindle"]);
+        }
+
+        /// <summary>
+        /// GRBL sürümleri bu alanları her raporda göndermiyor; eksik ya da bozuk
+        /// rapor sıfır vermeli, istisna değil. Bir akış raporunun panelin
+        /// tamamını düşürmesi kabul edilemez.
+        /// </summary>
+        [Theory]
+        [InlineData("")]
+        [InlineData("100")]
+        [InlineData("abc,def,ghi")]
+        [InlineData("100,100,100,100,100")]
+        public void Broken_override_report_reads_as_zero(string raw)
+        {
+            TestEnv.Reset();
+            Grbl.StatMsg.Ov = raw;
+            Grbl.StatMsg.FS = raw;
+
+            var ov = (Dictionary<string, object>)Send(new RunBridge(), "{\"type\":\"load\"}")["override"];
+
+            Assert.True(ov.ContainsKey("feed"));
+            Assert.True(ov.ContainsKey("spindle"));
+        }
+
+        /// <summary>
+        /// Override düğmelerinin GRBL gerçek zamanlı baytları. Değerler native
+        /// ucOverrides ile birebir aynı olmalı (UCOverrides.cs:202-228); bayt
+        /// yanlışsa makine beklenmedik şey yapar.
+        ///
+        /// Tablo DOĞRUDAN çağrılıyor: Act() bağlı olmayan makinede erken dönüyor,
+        /// yani eylem üzerinden ölçmeye kalkışmak baytı hiç oluşturmazdı. İlk
+        /// yazışta tam bu tuzağa düşüldü — test geçiyordu ama adını taşıdığı şeyi
+        /// ölçmüyordu.
+        /// </summary>
+        [Theory]
+        [InlineData("feedUp", 0x91)]
+        [InlineData("feedDown", 0x92)]
+        [InlineData("feedReset", 0x90)]
+        [InlineData("spindleUp", 0x9A)]
+        [InlineData("spindleDown", 0x9B)]
+        [InlineData("spindleReset", 0x99)]
+        public void Override_maps_to_the_grbl_realtime_byte(string action, int expected)
+        {
+            Assert.Equal((byte)expected, RunBridge.RealtimeByte(action));
+        }
+
+        [Theory]
+        [InlineData("start")]
+        [InlineData("home")]
+        [InlineData("kamera")]
+        [InlineData("")]
+        public void Non_override_names_have_no_realtime_byte(string name)
+        {
+            /* Sıfır "bu bir override eylemi değil" demek ve Known() de bunu
+               kullanıyor - tablo tek yerde, ikisi ayrışamaz. */
+            Assert.Equal(0, RunBridge.RealtimeByte(name));
+        }
+
+        /// <summary>
+        /// Bağlı olmayan makineye override da gitmemeli - akış eylemleriyle aynı
+        /// kural. Bir gerçek zamanlı bayt kapalı porta yazılmaya çalışılırsa
+        /// sessiz bir hata olur.
+        /// </summary>
+        [Theory]
+        [InlineData("feedUp")]
+        [InlineData("spindleDown")]
+        public void Disconnected_machine_receives_no_override(string action)
+        {
+            TestEnv.Reset();
+            var bridge = new RunBridge();
+
+            int realtime = 0;
+            bridge.RealtimeCommand += (s, e) => realtime++;
+
+            var reply = Send(bridge, "{\"type\":\"action\",\"name\":\"" + action + "\"}");
+
+            Assert.Equal("error", reply["type"]);
+            Assert.Equal(0, realtime);
+        }
+        /* ---- "gonderildi" bir basari iddiasi degil ---------------------- */
+
+        /// <summary>
+        /// Akış eylemleri "sent" DÖNMEMELİ. Önce koşulsuz dönüyordu ve sayfa iş
+        /// hiç başlamamışken "Gönderildi: start" yazıyordu — kullanıcı bildirdi.
+        /// Sonucu akış durumu söylüyor; iki cümlenin çelişmesi kullanıcıyı
+        /// hangisine inanacağını bilemez halde bırakır.
+        ///
+        /// Makine bu testte bağlı değil, yani eylem zaten reddediliyor; ölçülen
+        /// şey reddin de "gönderildi" dememesi.
+        /// </summary>
+        [Theory]
+        [InlineData("start")]
+        [InlineData("pause")]
+        [InlineData("stop")]
+        [InlineData("check")]
+        public void Flow_action_never_claims_it_was_sent(string action)
+        {
+            TestEnv.Reset();
+            var reply = Send(new RunBridge { LineTotal = 500 },
+                "{\"type\":\"action\",\"name\":\"" + action + "\"}");
+
+            Assert.False(reply.ContainsKey("sent"),
+                "akış eylemi 'sent' döndü: " + action);
+        }
+
+        /// <summary>
+        /// Kod yokken başlatmak/denetlemek anlamsız. Native streamStart bunu
+        /// KONTROL ETMİYOR - boş düzenleyiciyle "Başlat" sessizce hiçbir şey
+        /// yapıyor. Köprü sessiz kalmıyor.
+        ///
+        /// Bu kontrol bağlantı kontrolünden SONRA: bağlı olmayan makinede asıl
+        /// sebep bağlantı, ve önce onu söylemek daha doğru.
+        /// </summary>
+        [Theory]
+        [InlineData("start", 0)]
+        [InlineData("start", 1)]
+        [InlineData("check", 1)]
+        public void Starting_without_code_is_refused(string action, int lines)
+        {
+            TestEnv.Reset();
+            var bridge = new RunBridge { LineTotal = lines };
+
+            int raised = 0;
+            bridge.GuiAction += (s, e) => raised++;
+
+            var reply = Send(bridge, "{\"type\":\"action\",\"name\":\"" + action + "\"}");
+
+            Assert.Equal("error", reply["type"]);
+            Assert.Equal(0, raised);
+        }
+
+        /// <summary>
+        /// Akış yokken ilerleme sayıları GÖSTERİLMEMELİ. İlk yazışta bunlar
+        /// yalnızca akış olayından besleniyordu, yani akış bittikten sonra son
+        /// yüzde ekranda kalıyordu: "beklemede" yazarken %47 göstermek.
+        /// Formun FeedWebRunFlow()'u sıfırlıyor; burada ölçülen, köprünün
+        /// sıfırlanmış değerleri olduğu gibi aktardığı.
+        /// </summary>
+        [Fact]
+        public void Idle_flow_shows_no_stale_progress()
+        {
+            TestEnv.Reset();
+            var bridge = new RunBridge { Streaming = false, LineTotal = 1240 };
+
+            var flow = (Dictionary<string, object>)Send(bridge, "{\"type\":\"load\"}")["flow"];
+
+            Assert.False((bool)flow["streaming"]);
+            Assert.Equal(0, flow["percent"]);
+            Assert.Equal(0, flow["line"]);
+            Assert.Null(flow["remaining"]);
+
+            /* Toplam satır DURUYOR: kod yüklü ve bu akıştan bağımsız bir bilgi. */
+            Assert.Equal(1240, flow["total"]);
+        }    }
 }

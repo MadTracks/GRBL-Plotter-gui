@@ -49,6 +49,27 @@
   .state .big { font-size: 15px; font-weight: 600; }
 
   .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  /* İlerleme: iş çalışırken en çok bakılan yer. Yüzde çubuğun İÇİNDE değil
+     yanında - çubuğun üstündeki metin dolgu ilerledikçe okunamaz hale
+     geliyor. */
+  .prog { display: flex; flex-direction: column; gap: 6px; }
+  .prog .top { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
+  .prog .top .pct { font-family: var(--font-mono); font-size: 15px; font-weight: 500; }
+  .prog .top .spacer { flex-grow: 1; }
+  .prog .top .sub { color: var(--muted); font-family: var(--font-mono); }
+  .bar { height: 6px; border-radius: 3px; background: var(--surface); overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); }
+  .prog.idle .bar > i { background: var(--faint); }
+
+  /* Override: değer solda büyük, düğmeler sağda. Gösterilen değer MAKİNENİN
+     bildirdiği değer - bizim gönderdiğimiz değil. */
+  .ovr { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 10px; align-items: center; }
+  .ovr .lbl { color: var(--muted); font-size: 12px; }
+  .ovr .val { font-family: var(--font-mono); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .ovr .val small { color: var(--muted-2); font-size: 11px; }
+  .ovr .btns { display: flex; gap: 4px; }
+  .ovr .btns .btn { padding: 3px 8px; font-size: 12px; min-width: 30px; }
   .btn-move { border-color: #d9a441; background: #fdf3e3; color: #6b4c14; }
   .btn-move:hover { background: #f9e9cd; }
   .btn-stop { border-color: #c8553d; background: #fdeceb; color: #8c2f21; }
@@ -98,6 +119,20 @@
     <div class="panel">
       <div class="panel-head">Akış</div>
       <div class="panel-body">
+        <div class="prog idle" id="prog">
+          <div class="top">
+            <span class="pct" id="pct">—</span>
+            <span class="spacer"></span>
+            <span class="sub" id="lines">—</span>
+          </div>
+          <div class="bar"><i id="barFill"></i></div>
+          <div class="top">
+            <span class="sub" id="elapsed">—</span>
+            <span class="spacer"></span>
+            <span class="sub" id="remaining">—</span>
+          </div>
+        </div>
+
         <div class="acts">
           <button class="btn btn-primary" data-act="start">Başlat</button>
           <button class="btn" data-act="pause">Duraklat</button>
@@ -115,6 +150,31 @@
       <div class="panel-head">Durum</div>
       <div class="panel-body">
         <div class="state" id="stateBox"><span class="dot"></span><span class="big" id="mstate">—</span></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">Override</div>
+      <div class="panel-body">
+        <div class="ovr">
+          <span class="lbl">Besleme</span>
+          <span class="val"><span id="ovFeed">—</span>% <small id="curFeed"></small></span>
+          <span class="btns">
+            <button class="btn" data-act="feedDown" title="-10%">−</button>
+            <button class="btn" data-act="feedReset" title="%100">100</button>
+            <button class="btn" data-act="feedUp" title="+10%">+</button>
+          </span>
+
+          <span class="lbl">Mil</span>
+          <span class="val"><span id="ovSpindle">—</span>% <small id="curSpindle"></small></span>
+          <span class="btns">
+            <button class="btn" data-act="spindleDown" title="-10%">−</button>
+            <button class="btn" data-act="spindleReset" title="%100">100</button>
+            <button class="btn" data-act="spindleUp" title="+10%">+</button>
+          </span>
+        </div>
+        <p class="hint">Değerler makinenin durum raporundan okunuyor — gönderilen
+          değil, <b>uygulanan</b> override.</p>
       </div>
     </div>
 
@@ -178,19 +238,71 @@ function render(msg) {
   box.classList.toggle('running', msg.stateTone === 'running');
   box.classList.toggle('alarm', msg.stateTone === 'alarm');
 
-  set('#wx', msg.work && msg.work.x);
-  set('#wy', msg.work && msg.work.y);
-  set('#wz', msg.work && msg.work.z);
-  set('#mx', msg.machine && msg.machine.x);
-  set('#my', msg.machine && msg.machine.y);
-  set('#mz', msg.machine && msg.machine.z);
+  coord('#wx', msg.work && msg.work.x);
+  coord('#wy', msg.work && msg.work.y);
+  coord('#wz', msg.work && msg.work.z);
+  coord('#mx', msg.machine && msg.machine.x);
+  coord('#my', msg.machine && msg.machine.y);
+  coord('#mz', msg.machine && msg.machine.z);
 
+  renderFlow(msg.flow || {});
+  renderOverride(msg['override'] || {});
+
+  /* Akış eylemlerinde "gönderildi" YAZILMIYOR - köprü de göndermiyor. Sonucu
+     durum söylüyor: iş başladıysa yukarıda "Çalışıyor" ve dolan bir çubuk var,
+     başlamadıysa "beklemede". İkisini birden yazmak, iş başlamamışken
+     "Gönderildi: start" demek olurdu; kullanıcı bunu bildirdi. */
   if (msg.sent) status('Gönderildi: ' + msg.sent);
-  else if ($('#status').textContent === 'Yükleniyor…') status('Hazır.');
+  else status(msg.flow && msg.flow.streaming ? 'Çalışıyor.' : 'Hazır.');
 }
 
-function set(id, value) {
-  const text = (value === undefined || value === null) ? '—' : Number(value).toFixed(3);
+function renderFlow(f) {
+  const running = !!f.streaming;
+  $('#prog').classList.toggle('idle', !running);
+
+  const pct = Number(f.percent) || 0;
+  set('#pct', running ? pct + '%' : (f.paused ? 'duraklatıldı' : 'beklemede'));
+  $('#barFill').style.width = pct + '%';
+
+  /* Toplam sıfırsa henüz kod yok - "0 / 0" yazmak bilgi değil gürültü. */
+  set('#lines', f.total ? (f.line || 0) + ' / ' + f.total + ' satır' : '—');
+  set('#elapsed', running ? 'geçen ' + clock(f.elapsed) : '—');
+
+  /* Kalan süre köprüde null olabilir: ilk yüzdede ölçülen hız anlamsız.
+     Uydurmak yerine tire gösteriyoruz. */
+  set('#remaining', f.remaining === null || f.remaining === undefined
+    ? '—' : 'kalan ~' + clock(f.remaining));
+}
+
+function renderOverride(o) {
+  set('#ovFeed', o.feed ? String(o.feed) : '—');
+  set('#ovSpindle', o.spindle ? String(o.spindle) : '—');
+
+  /* Yürürlükteki besleme/devir - override yüzdesinin ne demeye geldiğini
+     somutlaştırıyor. Sıfırsa gösterilmiyor: duran mil "0" olarak okunur ve
+     bir arıza gibi görünür. */
+  set('#curFeed', o.currentFeed ? '(' + o.currentFeed + ' mm/dk)' : '');
+  set('#curSpindle', o.currentSpindle ? '(' + o.currentSpindle + ' dev/dk)' : '');
+}
+
+function clock(seconds) {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  const two = (n) => String(n).padStart(2, '0');
+  return h ? h + ':' + two(m) + ':' + two(s % 60) : two(m) + ':' + two(s % 60);
+}
+
+/* İKİ AYRI YAZICI. Konum göstergesi sayıyı üç haneye yuvarlıyor; ilerleme ve
+   override alanları ise hazır METİN yazıyor ("12 / 340 satır"). Tek işlevle
+   ikisini yapmaya kalkışmak "12 / 340 satır" ifadesini Number() ile NaN'a
+   çevirirdi. */
+function coord(id, value) {
+  write(id, (value === undefined || value === null) ? '—' : Number(value).toFixed(3));
+}
+
+function set(id, text) { write(id, String(text)); }
+
+function write(id, text) {
   const el = $(id);
   if (el.textContent !== text) el.textContent = text;
 }

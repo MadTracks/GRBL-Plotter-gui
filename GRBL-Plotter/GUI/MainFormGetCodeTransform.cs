@@ -997,6 +997,7 @@ namespace GrblPlotter
             ucSetOffset.SetDimensionText(dimensions);
             CheckMachineLimit();
             RefreshPrepareDocks();  // gomulu Hazirlik yuvalari - katman listesi ve boyut
+            FeedWebRunFlow();       // web Calistirma paneli - satir sayisi
             try
             {
                 toolStrip_tb_XY_X_scale.Text = string.Format("{0:0.000}", VisuGCode.xyzSize.dimx);

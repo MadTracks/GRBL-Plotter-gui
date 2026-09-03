@@ -1,4 +1,4 @@
-﻿/*  Ana pencerenin CALISTIRMA kipi ile makine arasindaki kopru.
+/*  Ana pencerenin CALISTIRMA kipi ile makine arasindaki kopru.
  *
  *  ONCEKI KOPRULERDEN FARKI: veri TERS YONDE de akiyor. Simdiye kadar sayfa
  *  soruyordu, kopru cevapliyordu. Burada makine saniyede bes durum raporu
@@ -37,7 +37,40 @@ namespace GrblPlotter.WebUI
         /// </summary>
         public event EventHandler<string> StateChanged;
 
+        /// <summary>
+        /// Gercek zamanli GRBL bayti (0x90-0x9B). MainForm'un OnRaiseCmdEvent'ine
+        /// baglaniyor - override'lari native panel de ayni yoldan gonderiyor,
+        /// yani gonderme mantigi tek yerde kaliyor.
+        /// </summary>
+        public event EventHandler<UserControlCmdEventArgs> RealtimeCommand;
+
         private readonly JavaScriptSerializer js = new JavaScriptSerializer();
+
+        /* --- AKIS BILGISI ---------------------------------------------------
+         *
+         * Bunlari MainForm veriyor; kopru hesaplayamaz. Ilerleme akis olayindan
+         * (StreamEventArgs), toplam satir duzenleyiciden, gecen sure formun
+         * sayacindan geliyor. Kopru bunlari sahiplenirse ikinci bir dogruluk
+         * kaynagi olur.
+         */
+
+        /// <summary>Akis surüyor mu (MainForm.isStreaming).</summary>
+        public bool Streaming { get; set; }
+
+        /// <summary>Duraklatildi mi (MainForm.isStreamingPause).</summary>
+        public bool Paused { get; set; }
+
+        /// <summary>Tamamlanan yuzde - StreamEventArgs.CodeProgress.</summary>
+        public int ProgressPercent { get; set; }
+
+        /// <summary>Gonderilen satir - StreamEventArgs.CodeLineSent.</summary>
+        public int LineSent { get; set; }
+
+        /// <summary>Kodun toplam satir sayisi.</summary>
+        public int LineTotal { get; set; }
+
+        /// <summary>Akisin basindan bu yana gecen sure.</summary>
+        public TimeSpan Elapsed { get; set; }
 
         /// <summary>
         /// Konum raporu geldi; sayfayi tazele. MainForm her durum raporunda
@@ -71,7 +104,7 @@ namespace GrblPlotter.WebUI
             }
         }
 
-        private static Dictionary<string, object> BuildState()
+        private Dictionary<string, object> BuildState()
         {
             return new Dictionary<string, object>
             {
@@ -81,8 +114,84 @@ namespace GrblPlotter.WebUI
                 { "stateLabel", StateNames.Label(Grbl.Status) },
                 { "stateTone", StateNames.Tone(Grbl.Status) },
                 { "work", Coord(Grbl.posWork) },
-                { "machine", Coord(Grbl.posMachine) }
+                { "machine", Coord(Grbl.posMachine) },
+                { "flow", Flow() },
+                { "override", Override() }
             };
+        }
+
+        /// <summary>
+        /// Akis ilerlemesi. Is calisirken en cok bakilan sayi bu - "ne kadar
+        /// kaldi" sorusunun cevabi.
+        /// </summary>
+        private Dictionary<string, object> Flow()
+        {
+            return new Dictionary<string, object>
+            {
+                { "streaming", Streaming },
+                { "paused", Paused },
+                { "percent", ProgressPercent },
+                { "line", LineSent },
+                { "total", LineTotal },
+                { "elapsed", (int)Elapsed.TotalSeconds },
+                { "remaining", RemainingSeconds() }
+            };
+        }
+
+        /// <summary>
+        /// Kalan sure, OLCULEN hizdan: gecen sure x (100/yuzde - 1).
+        ///
+        /// NEDEN G-CODE TAHMINI DEGIL: VisuGCode.gcodeExecutionSeconds var ama
+        /// besleme override'ini, tampon bekleyislerini ve arac degisimlerini
+        /// bilmiyor. Kullanici %50'de override'i %150'e cektiyse tahmin yalan
+        /// soyler; olculen hiz soylemez.
+        ///
+        /// Yuzde 1'in altindaysa null: ilk saniyelerde olculen hiz anlamsiz ve
+        /// "42 saat kaldi" yazmak kotu bir tahminden daha kotu. Sayfa null'i
+        /// tire olarak gosteriyor.
+        /// </summary>
+        private int? RemainingSeconds()
+        {
+            if (!Streaming || ProgressPercent < 1 || ProgressPercent >= 100) return null;
+            return (int)(Elapsed.TotalSeconds * (100.0 / ProgressPercent - 1.0));
+        }
+
+        /// <summary>
+        /// Yururlukteki override degerleri. GRBL durum raporundan geliyor
+        /// ("Ov:100,100,100" ve "FS:0,10") - yani MAKINENIN soyledigi deger,
+        /// bizim gonderdigimiz degil. Ikisi ayrisirsa (komut kaybolduysa)
+        /// dogru olan makinenindir.
+        /// </summary>
+        private static Dictionary<string, object> Override()
+        {
+            int[] ov = Numbers(Grbl.StatMsg.Ov, 3);
+            int[] fs = Numbers(Grbl.StatMsg.FS, 2);
+
+            return new Dictionary<string, object>
+            {
+                { "feed", ov[0] }, { "rapid", ov[1] }, { "spindle", ov[2] },
+                { "currentFeed", fs[0] }, { "currentSpindle", fs[1] }
+            };
+        }
+
+        /// <summary>
+        /// Virgulle ayrilmis tam sayilar. Rapor bozuksa ya da alan hic gelmediyse
+        /// sifir donuyor - GRBL surumleri bu alanlari her raporda gondermiyor.
+        /// </summary>
+        private static int[] Numbers(string raw, int count)
+        {
+            int[] values = new int[count];
+            if (string.IsNullOrEmpty(raw)) return values;
+
+            string[] parts = raw.Split(',');
+            for (int i = 0; i < count && i < parts.Length; i++)
+            {
+                int parsed;
+                if (int.TryParse(parts[i].Trim(), NumberStyles.Integer,
+                                 CultureInfo.InvariantCulture, out parsed))
+                { values[i] = parsed; }
+            }
+            return values;
         }
 
         /// <summary>
@@ -104,8 +213,20 @@ namespace GrblPlotter.WebUI
                 return Failed("bilinmeyen eylem: " + name);
             }
 
+            /* "Bagli" burada SERI PORT ACIK demek, "makine cevap veriyor" demek
+             * DEGIL - Grbl.isConnected serialPort.IsOpen'dan geliyor
+             * (ControlSerialFormConnect.cs:210). Bos bir USB adaptor de portu
+             * acar. Bunu daha kati hale getirmek seri katmanin isi ve native
+             * dugmeler de ayni bayragi kullaniyor; burada tek basina
+             * degistirmek iki dugmeyi farkli davranir hale getirirdi. */
             if (!Grbl.isConnected)
                 return Failed("makine bağlı değil");
+
+            /* Kod yoksa baslatmak/denetlemek anlamsiz. Native streamCheck bunu
+             * zaten kontrol ediyor ama streamStart ETMIYOR - yani bos
+             * duzenleyiciyle "Baslat" bugun sessizce hicbir sey yapiyor. */
+            if ((name == "start" || name == "check") && LineTotal <= 1)
+                return Failed("yüklü kod yok");
 
             switch (name)
             {
@@ -125,15 +246,36 @@ namespace GrblPlotter.WebUI
                     break;
 
                 default:
-                    /* Known() ile ayni listeyi tasiyor; buraya dusmek ikisinin
-                     * ayrisdigini gosterir. */
-                    Logger.Error("Known() ile switch ayrismis: {0}", name);
-                    return Failed("bilinmeyen eylem: " + name);
+                    /* Override'lar. Byte'i Realtime() cozuyor; buraya dusen her
+                     * ad Known() tarafindan onaylanmis, yani bilinmeyen degil. */
+                    Realtime(RealtimeByte(name));
+                    break;
+
             }
 
+            /* Cevap eylemden SONRA kuruluyor: GuiAction es zamanli, yani MainForm
+             * donduğunde is ya baslamistir ya baslamamistir ve BuildState taze
+             * degerleri gorur.
+             *
+             * "sent" ARTIK BASARI IDDIASI DEGIL. Once kosulsuz konuyordu ve sayfa
+             * "Gonderildi: start" yaziyordu - is hic baslamasa bile. Kullanici
+             * bunu bildirdi. Simdi akis eylemleri icin sonucu DURUM soyluyor;
+             * "sent" yalnizca durumdan okunamayan eylemlerde (sifirlama, referans,
+             * override) kaliyor. */
             Dictionary<string, object> reply = BuildState();
-            reply["sent"] = name;
+            if (!IsFlowAction(name)) reply["sent"] = name;
             return reply;
+        }
+
+        /// <summary>
+        /// Sonucu akis durumundan okunabilen eylemler. Bunlarda ayrica "gonderildi"
+        /// demek gereksiz ve yaniltici: durum zaten "Calisiyor" ya da "beklemede"
+        /// diyor, ve ikisi celisirse kullanici hangisine inanacagini bilemez.
+        /// </summary>
+        private static bool IsFlowAction(string name)
+        {
+            return name == "start" || name == "pause"
+                || name == "stop" || name == "check";
         }
 
         /// <summary>
@@ -152,8 +294,40 @@ namespace GrblPlotter.WebUI
                 case "home":
                     return true;
                 default:
-                    return false;
+                    return RealtimeByte(name) != 0;
             }
+        }
+
+        /// <summary>
+        /// Override eylemlerinin GRBL gercek zamanli baytlari. Sifir "bu bir
+        /// override eylemi degil" demek - Known() de bunu kullaniyor, yani
+        /// tablo TEK yerde ve ikisi ayrisamaz.
+        ///
+        /// Degerler native ucOverrides ile birebir ayni (UCOverrides.cs:202-228).
+        /// Besleme ve mil icin +-%10 ve %100'e donus var; +-%1 BILEREK yok -
+        /// dokunmatik/fare ile is calisirken bir birimlik ayar kullanilmiyor ve
+        /// her dugme bir yanlis tiklama riski.
+        /// </summary>
+        internal static byte RealtimeByte(string name)
+        {
+            switch (name)
+            {
+                case "feedUp": return 0x91;      // +10%
+                case "feedDown": return 0x92;    // -10%
+                case "feedReset": return 0x90;   // 100%
+
+                case "spindleUp": return 0x9A;   // +10%
+                case "spindleDown": return 0x9B; // -10%
+                case "spindleReset": return 0x99;// 100%
+
+                default: return 0;
+            }
+        }
+
+        private void Realtime(byte code)
+        {
+            RealtimeCommand?.Invoke(this,
+                new UserControlCmdEventArgs("", code, this, EventArgs.Empty));
         }
 
         private void Raise(GuiControl control)

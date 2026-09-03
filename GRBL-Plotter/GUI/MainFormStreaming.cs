@@ -1,4 +1,4 @@
-/*  GRBL-Plotter. Another GCode sender for GRBL.
+﻿/*  GRBL-Plotter. Another GCode sender for GRBL.
     This file is part of the GRBL-Plotter application.
    
     Copyright (C) 2015-2026 Sven Hasemann contact: svenhb@web.de
@@ -103,6 +103,54 @@ namespace GrblPlotter
         private bool notifierUpdateMarkerFinish = false;
         private bool loggerUpdateMarker = false;
         private int lastErrorLine = 0;
+        /// <summary>
+        /// Web calistirma panelinin akis bilgisini besler.
+        ///
+        /// NEDEN FORMDAN: yuzde akis olayindan, toplam satir duzenleyiciden,
+        /// gecen sure formun sayacindan geliyor. Kopru bunlari kendisi
+        /// hesaplayamaz ve hesaplamaya kalkarsa ikinci bir dogruluk kaynagi olur.
+        ///
+        /// PushState BURADA CAGRILMIYOR: konum raporu zaten saniyede bes kez
+        /// (OnRaisePosEvent) itiyor ve akis olayi da o sikliktan hizli gelebiliyor.
+        /// Iki yerden itmek sayfaya gereksiz mesaj yagdirirdi; degerleri burada
+        /// birakip itmeyi tek yere birakiyoruz.
+        /// </summary>
+        private void FeedWebRunFlow(StreamEventArgs e)
+        {
+            if (_webrun_bridge == null) return;
+
+            FeedWebRunFlow();
+            _webrun_bridge.ProgressPercent = e.CodeProgress;
+            _webrun_bridge.LineSent = e.CodeLineSent;
+            _webrun_bridge.Elapsed = elapsed;
+        }
+
+        /// <summary>
+        /// Akis DISINDA da gecerli olan alanlar: akiyor mu, duraklatildi mi, kac
+        /// satir kod var.
+        ///
+        /// NEDEN AYRI: ilk yazista bunlarin hepsi akis olayindan besleniyordu,
+        /// yani akis BASLAMADAN once LineTotal sifirdi - panel kod yuklu olsa
+        /// bile "-" gosteriyordu, ve "kod var mi" kontrolu de yapilamiyordu.
+        /// Kod yuklendiginde ve her akis eyleminden sonra cagriliyor.
+        /// </summary>
+        internal void FeedWebRunFlow()
+        {
+            if (_webrun_bridge == null) return;
+
+            _webrun_bridge.Streaming = isStreaming;
+            _webrun_bridge.Paused = isStreamingPause;
+            _webrun_bridge.LineTotal = fCTBCode.LinesCount;
+
+            if (!isStreaming)
+            {
+                /* Akis bitti ya da hic baslamadi: ilerleme sayilarini birakmak
+                 * "beklemede" yazarken %47 gostermek olurdu. */
+                _webrun_bridge.ProgressPercent = 0;
+                _webrun_bridge.LineSent = 0;
+                _webrun_bridge.Elapsed = TimeSpan.Zero;
+            }
+        }
         private void OnRaiseStreamEvent(object sender, StreamEventArgs e)
         {
             // only notify if estimated process-time > notifier intervall
@@ -110,6 +158,7 @@ namespace GrblPlotter
             if (isStreaming)
             {
                 UpdateProgressBar(e.CodeProgress, e.BuffProgress);
+                FeedWebRunFlow(e);
 
                 if ((e.CodeProgress % 5) == 0)
                 {
