@@ -71,12 +71,20 @@ namespace GrblPlotter.WebUI
             List<Dictionary<string, object>> layers = new List<Dictionary<string, object>>();
             foreach (ToolProperty tool in ToolList.toolListArray)
             {
+                /* GENISLIK ToolList.GetToolDiameter'DAN OKUNUYOR, tool.GroupWidth'ten
+                 * DEGIL. Ikisi ayni sey degil: arac listesi uygulaniyorsa genislik
+                 * cihaza ozel alandan (Laser/Plotter/Router.Diameter) geliyor ve
+                 * GroupWidth yok sayiliyor.
+                 *
+                 * Ilk yazista GroupWidth gosterilip GroupWidth yaziliyordu; cihaz
+                 * profili etkinken degeri degistirmek hicbir sey yapmiyordu -
+                 * denemede cikti. */
                 layers.Add(new Dictionary<string, object> {
                     { "tool", (int)tool.ToolNr },
                     { "name", tool.ToolName ?? "" },
                     { "layer", tool.GroupLayer ?? "" },
                     { "color", ColorTranslator.ToHtml(tool.GroupColor) },
-                    { "width", tool.GroupWidth } });
+                    { "width", ToolList.GetToolDiameter(tool.ToolNr) } });
             }
 
             return new Dictionary<string, object>
@@ -84,6 +92,11 @@ namespace GrblPlotter.WebUI
                 { "type", "state" },
                 { "layers", layers },
                 { "size", Size() },
+                /* Genisligin hangi alandan geldigi. Kullanici degeri degistirdiginde
+                 * neyi degistirdigini bilmeli - ayni sayi iki farkli yerde durabilir. */
+                { "widthSource", DeviceProfile.ApplyToolList
+                    ? DeviceProfile.GetSelectedDeviceName() + " profili"
+                    : "araç listesi (genel)" },
                 { "properties", new Dictionary<string, object> {
                     { "widthFromToolTable", ImportSettings.Current.importGCToolDefNrUse },
                     { "sortByDistance", ImportSettings.Current.importGraphicSortDistance },
@@ -158,7 +171,24 @@ namespace GrblPlotter.WebUI
             bool found = false;
             foreach (ToolProperty tool in ToolList.toolListArray)
             {
-                if (tool.ToolNr == toolNr) { tool.GroupWidth = (float)width; found = true; break; }
+                if (tool.ToolNr != toolNr) continue;
+
+                /* YURURLUKTEKI alana yaz. Esleme ToolList.GetToolDiameter ile ayni
+                 * olmali - okunan alandan baskasina yazmak, degeri degistirip
+                 * hicbir sey olmamasi demek. */
+                if (!DeviceProfile.ApplyToolList)
+                    tool.GroupWidth = (float)width;
+                else if (DeviceProfile.SelectedDevice == DeviceSelection.Laser)
+                    tool.Laser.Diameter = (float)width;
+                else if (DeviceProfile.SelectedDevice == DeviceSelection.Plotter)
+                    tool.Plotter.Diameter = (float)width;
+                else if (DeviceProfile.SelectedDevice == DeviceSelection.Router)
+                    tool.Router.Diameter = (float)width;
+                else
+                    tool.GroupWidth = (float)width;
+
+                found = true;
+                break;
             }
 
             if (!found) return Failed("kalem bulunamadı: " + toolNr);

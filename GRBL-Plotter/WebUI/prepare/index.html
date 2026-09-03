@@ -78,6 +78,8 @@
   <div class="col">
     <div class="panel" style="flex-grow: 1;">
       <div class="panel-head">Katmanlar</div>
+      <p class="hint" style="padding: 8px var(--pad-panel) 0;">
+        Genişlik kaynağı: <b id="widthSource">—</b></p>
       <div class="panel-body scroll" id="layers">
         <div class="empty">Henüz dosya yüklenmedi.</div>
       </div>
@@ -158,6 +160,8 @@ if (bridge) {
 function render(msg) {
   const p = msg.properties || {};
   for (const key of PROPS) $('#' + key).checked = !!p[key];
+
+  $('#widthSource').textContent = msg.widthSource || '—';
 
   const s = msg.size || {};
   const unit = p.unitMm ? 'mm' : 'inç';
