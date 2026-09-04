@@ -248,6 +248,9 @@
     <Compile Include="WebUI\RunBridge.cs" />
     <Compile Include="WebUI\TopBarBridge.cs" />
     <Compile Include="WebUI\StateNames.cs" />
+    <Compile Include="GUI\MainFormPalette2D.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Content Include="WebUI\tokens.css">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

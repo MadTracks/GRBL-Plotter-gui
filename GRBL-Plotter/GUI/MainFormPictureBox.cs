@@ -1071,21 +1071,24 @@ namespace GrblPlotter
         {
             try
             {
-                pictureBox1.BackColor = Properties.Settings.Default.gui2DColorBackground;
-                penUp.Color = Properties.Settings.Default.gui2DColorPenUp;
-                penDown.Color = Properties.Settings.Default.gui2DColorPenDown;
-                penRotary.Color = Properties.Settings.Default.gui2DColorRotaryInfo;
-                penHeightMap.Color = Properties.Settings.Default.gui2DColorHeightMap;
-                penRuler.Color = Properties.Settings.Default.gui2DColorRuler;
+                /* Renkler kipe bagli: "Tumu" kullanicinin ayari, Hazirlik ve
+                 * Calistirma Yon C paleti (MainFormPalette2D.cs). Hicbir ayar
+                 * YAZILMIYOR - kip degistirmek geri donulemez bir sey yapmiyor. */
+                pictureBox1.BackColor = Palette2D(Properties.Settings.Default.gui2DColorBackground, TokenBg);
+                penUp.Color = Palette2D(Properties.Settings.Default.gui2DColorPenUp, TokenFaint);
+                penDown.Color = Palette2D(Properties.Settings.Default.gui2DColorPenDown, TokenInk);
+                penRotary.Color = Palette2D(Properties.Settings.Default.gui2DColorRotaryInfo, TokenPenBlue);
+                penHeightMap.Color = Palette2D(Properties.Settings.Default.gui2DColorHeightMap, TokenPenBlue);
+                penRuler.Color = Palette2D(Properties.Settings.Default.gui2DColorRuler, TokenMuted2);
                 //	penGrid1.GroupColor = ControlPaint.LightLight(penRuler.GroupColor);
                 //	penGrid10.GroupColor = ControlPaint.Light(penRuler.GroupColor);
 
-                penTool.Color = Properties.Settings.Default.gui2DColorTool;
-                penMarker.Color = Properties.Settings.Default.gui2DColorMarker;
-                penSimulation.Color = Properties.Settings.Default.gui2DColorSimulation;
-                penBackgroundPath.Color = Properties.Settings.Default.gui2DColorBackgroundPath;
-                brushBackgroundPath.Color = Properties.Settings.Default.gui2DColorBackgroundPath;
-                penDimension.Color = Properties.Settings.Default.gui2DColorDimension;
+                penTool.Color = Palette2D(Properties.Settings.Default.gui2DColorTool, TokenInk);
+                penMarker.Color = Palette2D(Properties.Settings.Default.gui2DColorMarker, TokenAccent);
+                penSimulation.Color = Palette2D(Properties.Settings.Default.gui2DColorSimulation, TokenAccent);
+                penBackgroundPath.Color = Palette2D(Properties.Settings.Default.gui2DColorBackgroundPath, TokenMuted2);
+                brushBackgroundPath.Color = penBackgroundPath.Color;
+                penDimension.Color = Palette2D(Properties.Settings.Default.gui2DColorDimension, TokenLine);
 
                 float factorWidth = 1;
                 if (!Properties.Settings.Default.importUnitmm) factorWidth = 0.0393701f;
@@ -1115,7 +1118,8 @@ namespace GrblPlotter
                 penSimulation.Width = (float)Properties.Settings.Default.gui2DWidthSimulation * factorWidth;
                 penSimulation.LineJoin = LineJoin.Round;
 
-                brushMachineLimit = new HatchBrush(HatchStyle.DiagonalCross, Properties.Settings.Default.gui2DColorMachineLimit, Color.Transparent);
+                brushMachineLimit = new HatchBrush(HatchStyle.DiagonalCross,
+                    Palette2D(Properties.Settings.Default.gui2DColorMachineLimit, TokenAlarm), Color.Transparent);
                 picBoxBackround = new Bitmap(pictureBox1.Width, pictureBox1.Height);
 
                 myFont1 = new Font("Lucida Console", (float)Properties.Settings.Default.gui2DInfoSize1);

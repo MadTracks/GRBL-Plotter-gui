@@ -550,6 +550,13 @@ namespace GrblPlotter
                 machineToolStripMenuItem.Visible = run;
                 workpieceToolStripMenuItem.Visible = run;
 
+                /* 2D gorunumun kalemleri kipe gore renk degistiriyor
+                 * (MainFormPalette2D.cs). Kalemler bir kez kuruluyor ve
+                 * saklaniyor, yani kip degisince YENIDEN kurulmali - yoksa
+                 * renkler bir sonraki ayar degisikligine kadar eski kalir. */
+                GraphicPropertiesSetup();
+                pictureBox1.Invalidate();
+
                 RefreshTopBar();
             }
             finally
