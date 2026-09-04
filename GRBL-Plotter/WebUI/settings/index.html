@@ -65,6 +65,15 @@
     font-family: var(--font-mono); font-size: var(--fs-label); color: var(--muted-2);
     overflow-wrap: anywhere;
   }
+
+  /* Şüpheli etiket işareti. Küçük ve soluk: uyarı değil, "buna güvenme" notu -
+     ekranın %5'i işaretli ve her biri bağırsa ekran okunmaz olurdu. */
+  .row .name .guess {
+    display: inline-block; margin-left: 5px; width: 14px; height: 14px;
+    line-height: 14px; text-align: center; border-radius: 50%;
+    background: var(--surface); color: var(--muted); font-size: 10px;
+    cursor: help; vertical-align: middle;
+  }
   .row .name .col { font-size: var(--fs-label); color: var(--muted); }
 
   .row input[type=text], .row input[type=number], .row select {
@@ -276,9 +285,11 @@ function row(s) {
   const title = s.labelTr || s.label || s.setting;
   name.innerHTML =
       '<span class="t">' + esc(title) + '</span>'
+    + (uncertain(s) ? '<span class="guess" title="' + esc(provenance(s)) + '">?</span>' : '')
     + (s.ustBaslikTr || s.ustBaslik
         ? '<span class="col">' + esc(s.ustBaslikTr || s.ustBaslik) + '</span>' : '')
     + '<span class="k">' + esc(s.setting) + '</span>';
+  if (s.labelFrom) name.title = provenance(s);
   el.appendChild(name);
 
   const right = document.createElement('div');
@@ -309,6 +320,40 @@ function row(s) {
 /** Satırın "değiştirilmiş" işaretini tazeler. */
 function markRow(el, s) {
   el.classList.toggle('changed', !isDefault(s));
+}
+
+/* ETİKETLERİN YARISI TAHMİN. Bu ekranın verisi ControlSetupForm.Designer.cs'ten
+   üretiliyor ve WinForms'ta bir ayarın adı diye bir şey yok - çıkarıcı, kontrolün
+   yanındaki en yakın metni etiket sayıyor. 492 ayarın 246'sında etiket böyle
+   "ödünç" alınmış ve şema bunu kaydediyor: nereden (labelFrom), hangi yönde
+   (labelHow), kaç piksel uzaktan (labelUzaklik).
+
+   EŞİK ÖLÇÜLEREK SEÇİLDİ, yüzdelikle değil. 135-160 px bandına bakıldı ve
+   etiketler DOĞRU çıktı ("çizgi açısı", "Kalem rengi"). 160'ın üstünde bozulmaya
+   başlıyor; en kötüsü importGCToolDefNr, etiketi 212 px uzaktaki BAŞKA bir
+   ayarın metni. Tam o aile bu depoda bir hataya yol açmıştı - araç tablosu
+   anahtarı yanlış ayara bağlanmıştı.
+
+   İlk sınıflandırmam yanlıştı: etiketi bir Button'dan alınanları şüpheli
+   saymıştım, ama bakınca 6 px uzaktaydılar ve doğruydular (Setup'ta renk düğmesi
+   genişlik alanının yanında ve metni gerçekten o alanın adı). Tür değil, uzaklık
+   anlamlı sinyal.
+
+   İşaretlenen: 24 ayar (%5). "Bu etiket yanlış" DEMİYORUZ, "bu etikete güvenme,
+   ham ada ve eski Setup ekranına bak" diyoruz. */
+const UNCERTAIN_PX = 160;
+
+function uncertain(s) {
+  return s.labelUzaklik !== undefined && s.labelUzaklik > UNCERTAIN_PX;
+}
+
+function provenance(s) {
+  if (!s.labelFrom) return '';
+  return 'Etiket "' + s.labelFrom + '" kontrolünden alındı ('
+       + s.labelHow + ', ' + s.labelUzaklik + ' px). '
+       + (uncertain(s)
+           ? 'Bu uzaklıkta tahmin güvenilmez — doğrulamak için eski Setup ekranına bak.'
+           : 'Ayarın gerçek adı aşağıda.');
 }
 
 function control(s) {
