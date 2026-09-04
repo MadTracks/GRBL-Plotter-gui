@@ -535,5 +535,26 @@ namespace GrblPlotter.Tests
                      in (System.Collections.IEnumerable)state["buttons"])
                 list.Add(item);
             return list;
+        }
+        /// <summary>
+        /// "Bilinmiyor" YEŞİL gösterilmemeli.
+        ///
+        /// unknown ve reset varsayılana düşüyordu ve varsayılanın rengi sakin/
+        /// yeşil - yani "Bilinmiyor" yazan göstergenin noktası "her şey yolunda"
+        /// diyordu. Makine yokken ekranda tam bu görüldü.
+        ///
+        /// Doğru cevap gri: bilmiyoruz, iyi ya da kötü demiyoruz. Kırmızı da
+        /// yanlış olurdu - bağlandıktan hemen sonraki normal bir durum.
+        /// </summary>
+        [Fact]
+        public void Unknown_state_is_not_toned_like_idle()
+        {
+            TestEnv.Reset();
+
+            Assert.Equal("unknown", StateNames.Tone(GrblState.unknown));
+            Assert.Equal("unknown", StateNames.Tone(GrblState.reset));
+
+            Assert.NotEqual(StateNames.Tone(GrblState.idle), StateNames.Tone(GrblState.unknown));
+            Assert.NotEqual("alarm", StateNames.Tone(GrblState.unknown));
         }    }
 }

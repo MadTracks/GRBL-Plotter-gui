@@ -195,8 +195,6 @@ namespace GrblPlotter
          * delik kalir - kullanici bunu bir kez gordu ve "cirkin" dedi. */
         private float toolBandHeight;
 
-        private const double RunDockShare = 0.55;
-        private const int RunDockMinHeight = 300;
 
         private const double LeftDockShare = 0.55;
         private const int LeftDockMinHeight = 220;
@@ -333,9 +331,26 @@ namespace GrblPlotter
              * bolerdi - pencere ve yuva ayni koprüyü paylasiyor. */
             EnsureRunBridge();
 
+            /* TEK YUVA, SOL SUTUNUN TAMAMI.
+             *
+             * Iki deneme yanlis cikti ve ikisini de kullanici gordu:
+             *
+             *   1. Yedi panel dar bir seride yigildi -> iki ekran boyu kaydirma,
+             *      akis ilerlemesi gorunmuyor.
+             *   2. Yarisi sag sutuna tasindi -> sag sutun ~200 px genis ve zaten
+             *      jog'la dolu; icerik hem yatay hem dikey tasti.
+             *
+             * Dogru cevap mockup'ta zaten yaziliydi: CALISTIRMA KIPINDE KOD
+             * DUZENLEYICI YOK. Yuva sol sutunun tamamini alinca yedi panel de
+             * rahatca siginiyor ve hicbir yon tasmiyor.
+             *
+             * NE KAYBEDILIYOR: akis sirasinda duzenleyicinin isaretledigi
+             * yururlukteki satir. Bunun karsiligi panelde var (satir X / Y ve
+             * yuzde) ve konumu 2D gorunum gosteriyor; metnin satir satir akmasi
+             * ucunun en az bakilan. "Tumu" kipinde her sey yerinde duruyor. */
             runDock = new WebUI.WebPanel("run/index.html?embed=1")
             {
-                Dock = DockStyle.Top,
+                Dock = DockStyle.Fill,
                 Visible = false
             };
             runDock.MessageReceived += (s, json) =>
@@ -350,8 +365,6 @@ namespace GrblPlotter
             };
 
             splitContainer1.Panel1.Controls.Add(runDock);
-            splitContainer1.Panel1.Resize += (s, e) => SizeRunDock();
-            SizeRunDock();
         }
 
         private void ShowRunDock(bool visible)
@@ -359,22 +372,25 @@ namespace GrblPlotter
             if (runDock == null) return;
 
             runDock.Visible = visible;
+
+            /* Kod duzenleyicisini tasiyan tLPLinks Calistirma kipinde gizleniyor;
+             * yuva Dock=Fill oldugu icin sol sutunun tamamini aliyor.
+             *
+             * BringToFront SART: WinForms Dock'u koleksiyonun SONUNDAN basa dogru
+             * uyguluyor, yani Fill olan kontrol EN BASTA olmali ki kalani alsin.
+             * Yuva en son eklendi - one almazsak once o yerlesir ve tLPLinks'e
+             * yer kalmaz (kip degistirince geri donusu de bozardi). */
+            tLPLinks.Visible = !visible;
+            if (visible) runDock.BringToFront();
+
             if (!visible) return;
 
-            SizeRunDock();
             FeedWebRunFlow();       // satir sayisi ve akis durumu taze olsun
 
             if (runDockStarted) { _webrun_bridge?.PushState(); return; }
 
             runDockStarted = true;
             _ = runDock.StartAsync();
-        }
-
-        private void SizeRunDock()
-        {
-            if (runDock == null) return;
-            SetHeight(runDock, Math.Max(RunDockMinHeight,
-                (int)(splitContainer1.Panel1.ClientSize.Height * RunDockShare)));
         }
 
         private static UiMode ParseMode(string mode)

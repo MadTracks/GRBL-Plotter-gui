@@ -22,10 +22,24 @@
     grid-template-rows: minmax(0, 1fr);
     padding: var(--gap);
   }
+  .col { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; overflow-y: auto; }
+
   @media (max-width: 780px) {
     main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow-y: auto; }
+
+    /* Tek sütuna inince sütunların KENDİ kaydırması kapanıyor. Açık kalırsa
+       alt alta iki minik kaydırma kutusu oluyor ve hiçbirinde içerik sığmıyor -
+       ana pencereye gömülünce tam bu görüldü. Kaydırmayı main devralıyor. */
+    .col { overflow-y: visible; }
   }
-  .col { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; overflow-y: auto; }
+
+  /* HİÇBİR ŞEY YATAYA TAŞMAMALI. Panel dar bir sütuna gömülebiliyor (~200 px
+     denendi) ve orada override satırları yan yana sığmayıp yatay kaydırma
+     çubuğu çıkardı - bir kontrol panelinde yatay kaydırma, düğmenin yarısını
+     görünmez yapmak demek. */
+  main { overflow-x: hidden; }
+  .row { flex-wrap: wrap; }
+  .acts { flex-wrap: wrap; }
   .panel { flex-shrink: 0; }
   .panel-body { padding: var(--pad-panel); display: flex; flex-direction: column; gap: 10px; }
 
@@ -45,6 +59,8 @@
   .state .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
   .state.running .dot { background: var(--accent); }
   .state.alarm .dot { background: var(--alarm); }
+  .state.unknown .dot { background: var(--faint); }
+  .state.unknown .big { color: var(--muted); }
   .state.alarm .big { color: var(--alarm); }
   .state .big { font-size: 15px; font-weight: 600; }
 
@@ -117,9 +133,16 @@
 </header>
 
 <main>
-  <div class="col">
+  <div class="col" id="colWatch">
     <div class="warn" id="offline">
       <span>⚠</span><span>Makine bağlı değil — hiçbir komut gönderilmez.</span>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">Durum</div>
+      <div class="panel-body">
+        <div class="state" id="stateBox"><span class="dot"></span><span class="big" id="mstate">—</span></div>
+      </div>
     </div>
 
     <div class="panel">
@@ -163,14 +186,7 @@
     </div>
   </div>
 
-  <div class="col">
-    <div class="panel">
-      <div class="panel-head">Durum</div>
-      <div class="panel-body">
-        <div class="state" id="stateBox"><span class="dot"></span><span class="big" id="mstate">—</span></div>
-      </div>
-    </div>
-
+  <div class="col" id="colAct">
     <div class="panel">
       <div class="panel-head">Makine</div>
       <div class="panel-body">
@@ -334,8 +350,8 @@ function render(msg) {
      karar veren taraf sayfa değil. Ham enum adı msg.machineState'te duruyor. */
   $('#mstate').textContent = msg.stateLabel || msg.machineState || '—';
   const box = $('#stateBox');
-  box.classList.toggle('running', msg.stateTone === 'running');
-  box.classList.toggle('alarm', msg.stateTone === 'alarm');
+  for (const tone of ['running', 'alarm', 'unknown'])
+    box.classList.toggle(tone, msg.stateTone === tone);
 
   coord('#wx', msg.work && msg.work.x);
   coord('#wy', msg.work && msg.work.y);

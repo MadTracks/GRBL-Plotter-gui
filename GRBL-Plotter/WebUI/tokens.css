@@ -121,6 +121,9 @@ a:hover { color: #7d400a; }
 .chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
 .chip.running .dot { background: var(--accent); }
 .chip.alarm .dot { background: var(--alarm); }
+/* Bilgi yok: gri. Yeşil "yolunda" der, kırmızı "tehlike" - ikisi de bilmediğimiz
+   bir durum için yanlış bir iddia. */
+.chip.unknown .dot { background: var(--faint); }
 
 .btn {
   padding: 9px 14px;

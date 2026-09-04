@@ -33,9 +33,15 @@ namespace GrblPlotter.WebUI
         }
 
         /// <summary>
-        /// Gostergenin rengi. Uc hal yetiyor: dikkat gerektiren, hareket eden,
-        /// sakin. Sayfa karar vermiyor cunku hangi durumun tehlikeli oldugunu
-        /// bilen taraf burasi.
+        /// Gostergenin rengi. Sayfa karar vermiyor cunku hangi durumun
+        /// tehlikeli oldugunu bilen taraf burasi.
+        ///
+        /// DORT HAL: tehlike, hareket, BILGI YOK, sakin.
+        ///
+        /// "Bilgi yok" sonradan eklendi: unknown ve reset varsayilana dusuyordu
+        /// ve varsayilanin rengi YESIL - yani "Bilinmiyor" yazan gostergenin
+        /// noktasi "her sey yolunda" diyordu. Makine yokken tam bu goruldu.
+        /// Gri dogru cevap: bilmiyoruz, iyi ya da kotu demiyoruz.
         /// </summary>
         public static string Tone(GrblState state)
         {
@@ -51,6 +57,10 @@ namespace GrblPlotter.WebUI
                 case GrblState.home:
                 case GrblState.probe:
                     return "running";
+
+                case GrblState.unknown:
+                case GrblState.reset:
+                    return "unknown";
 
                 default:
                     return "";

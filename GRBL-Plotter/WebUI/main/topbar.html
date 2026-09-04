@@ -156,6 +156,7 @@ function render(msg) {
   const conn = $('#conn');
   conn.classList.toggle('running', msg.stateTone === 'running');
   conn.classList.toggle('alarm', msg.stateTone === 'alarm' || !msg.connected);
+  conn.classList.toggle('unknown', msg.connected && msg.stateTone === 'unknown');
 }
 
 /* Bant saniyede beş kez tazeleniyor. Değişmeyen metni yeniden yazmak
