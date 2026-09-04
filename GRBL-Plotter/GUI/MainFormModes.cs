@@ -35,6 +35,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Windows.Forms;
 
 namespace GrblPlotter
@@ -87,6 +88,7 @@ namespace GrblPlotter
             }
 
             toolBandHeight = tLPRechts.RowStyles[0].Height;
+            promoBackground = pictureBox1.BackgroundImage;
 
             topBarBridge = new WebUI.TopBarBridge();
             topBarBridge.ModeChanged += (s, mode) => ApplyMode(ParseMode(mode));
@@ -194,6 +196,19 @@ namespace GrblPlotter
          * 182 px; gizlemek TEK BASINA yetmiyor, satir durur ve 182 px'lik bos
          * delik kalir - kullanici bunu bir kez gordu ve "cirkin" dedi. */
         private float toolBandHeight;
+
+        /* Acilistaki tanitim gorseli (resx'te gomulu 3D makine resmi). Ilk dosya
+         * yuklenene kadar tuvali komple ortuyor - yani yeni kiplerde modern bir
+         * cercevenin ortasinda bir urun reklami duruyor.
+         *
+         * REFERANSLA karsilastiriliyor, "null mu" diye degil: pictureBox1'in
+         * BackgroundImage'i IKINCI bir is daha yapiyor - akis sirasinda takim
+         * yolu bir bitmap'e cizilip oraya konuyor (OnPaint_setBackground).
+         * Ikisini ayirt etmenin dogru yolu, sakladigimiz nesneyle ayni mi diye
+         * bakmak; "doluysa temizle" deseydik akis sirasinda kip degistirmek
+         * onbellegi silerdi. */
+        private Image promoBackground;
+        private bool promoHidden;
 
 
         private const double LeftDockShare = 0.55;
@@ -501,6 +516,22 @@ namespace GrblPlotter
                  * SelectedIndex'ini suruyor ve gizli bir kontrolde bu sorunsuz.
                  * Cihaz mantigi hala tek yerde. */
                 bool toolBand = mode == UiMode.All;
+
+                /* Tanitim gorseli yalnizca "Tumu"de. Dosya yuklendiyse zaten
+                 * temizlenmis (MainFormLoadFile.cs:337) ve geri KOYULMAMALI -
+                 * yuklu cizimin ustune reklam basmak olurdu. */
+                if (!toolBand && ReferenceEquals(pictureBox1.BackgroundImage, promoBackground)
+                    && promoBackground != null)
+                {
+                    pictureBox1.BackgroundImage = null;
+                    promoHidden = true;
+                }
+                else if (toolBand && promoHidden)
+                {
+                    if (string.IsNullOrEmpty(lastLoaded))
+                        pictureBox1.BackgroundImage = promoBackground;
+                    promoHidden = false;
+                }
                 tLPRechtsOben.Visible = toolBand;
                 tLPRechts.RowStyles[0].Height = toolBand ? toolBandHeight : 0;
 
