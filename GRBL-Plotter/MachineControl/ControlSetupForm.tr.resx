@@ -741,7 +741,7 @@ Lazer kesici için kullanışlıdır.</value>
     <comment>ok</comment>
   </data>
   <data name="cBImportGraphicHatchFill.Text" xml:space="preserve">
-    <value>ambar dolgusu</value>
+    <value>Tarama dolgusu</value>
     <comment>ok</comment>
   </data>
   <data name="tab1_3gB5.Text" xml:space="preserve">
@@ -4135,5 +4135,23 @@ Bu dizeyi ayarlamak için Grbl $I=xxx gönderin; burada xxx, 80 karakterden kıs
   </data>
   <data name="CbImportVectorizeOptimize1.Text" xml:space="preserve">
     <value>Kenar yumuşatma</value>
+  </data>
+  <data name="tab1_3lbl34.Text" xml:space="preserve">
+    <value>Z &gt; 0 iken S</value>
+  </data>
+  <data name="checkBox5.Text" xml:space="preserve">
+    <value>Tarama dolgusu</value>
+  </data>
+  <data name="CbImportVectorizeOptimize3.Text" xml:space="preserve">
+    <value>Kenar bulucu günlüğü</value>
+  </data>
+  <data name="CbImportVectorizeOptimize4.Text" xml:space="preserve">
+    <value>Segment denetimi günlüğü</value>
+  </data>
+  <data name="cBImageTypeClipboard.Text" xml:space="preserve">
+    <value>Pano</value>
+  </data>
+  <data name="CbImportVectorizeAutomatic.Text" xml:space="preserve">
+    <value>Otomatik (renk)</value>
   </data>
 </root>

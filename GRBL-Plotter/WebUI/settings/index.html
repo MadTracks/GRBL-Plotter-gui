@@ -171,6 +171,55 @@ const $ = (s) => document.querySelector(s);
 const bridge = window.chrome && window.chrome.webview;
 
 let schema = null;      // schema.json
+
+/* AYNI AYAR İKİ KEZ LİSTELENİYORDU. Eski Setup'ta 9 ayarın iki kutusu var:
+   biri kendi grubunda ayrıntılı, biri genel bir sekmede özet. WinForms ikisini
+   veri bağıyla senkron tutuyor. Şema Designer'ın sadık dökümü olduğu için
+   ikisini de içeriyor - ve içermeli; birleştirme GÖSTERİM kararı, veri kararı
+   değil.
+
+   Ekranda ikisini birden göstermek aynı anahtarı iki kez çizmek demek: kullanıcı
+   birini kapatıyor, diğeri hâlâ açık görünüyor. Üstelik özet olanın grup başlığı
+   yanıltıcı olabiliyor - "Tarama dolgusu" ekranda "Otomatik vektörleştirme"
+   altında duruyordu, oysa tarama dolgusunun onunla ilgisi yok. Kullanıcı bildirdi.
+
+   HANGİSİ KALIYOR - kural ölçülerek seçildi, dokuz çiftin hepsine bakıldı:
+   UZUN ETİKETLİ olan. Her çiftte kısa olan özet ("PWM"), uzun olan ayrıntılı
+   ("PWM Olarak İş Mili Hızı"). Eşitlikte otomatik üretilmiş kontrol adı olan
+   (checkBox5, label12 gibi) eleniyor - "Tarama dolgusu" çiftini doğru çözen şey
+   buydu.
+
+   Elenen yer KAYBOLMUYOR: satır, ayarın Setup'ta başka nerede göründüğünü
+   yazıyor. Kural yanılsa bile bilgi durur. */
+const AUTO_NAME = /^(checkBox|label|numericUpDown|textBox|comboBox|radioButton|button)\d+$/;
+
+function dedupe(s) {
+  const byKey = new Map();
+  for (const a of s.ayarlar) {
+    const list = byKey.get(a.setting) || [];
+    list.push(a);
+    byKey.set(a.setting, list);
+  }
+
+  const out = [];
+  for (const list of byKey.values()) {
+    if (list.length === 1) { out.push(list[0]); continue; }
+
+    const best = list.slice().sort((x, y) => {
+      const lx = (x.labelTr || x.label || '').length;
+      const ly = (y.labelTr || y.label || '').length;
+      if (lx !== ly) return ly - lx;
+      return (AUTO_NAME.test(x.control) ? 1 : 0) - (AUTO_NAME.test(y.control) ? 1 : 0);
+    })[0];
+
+    best.alsoIn = list.filter(x => x !== best)
+                      .map(x => x.groupLabelTr || x.groupLabel || x.tabLabelTr || x.tabLabel)
+                      .filter(Boolean);
+    out.push(best);
+  }
+
+  return Object.assign({}, s, { ayarlar: out });
+}
 let values = {};        // C#'tan gelen anlık değerler
 let current = null;     // seçili sekme (null = hepsi / arama)
 let query = '';
@@ -199,7 +248,7 @@ if (bridge) {
 /* ---- şema + değerler ---- */
 fetch('/settings/schema.json')
   .then(r => r.json())
-  .then(s => { schema = s; buildNav(); post({ type: 'load' }); if (!bridge) render(); })
+  .then(s => { schema = dedupe(s); buildNav(); post({ type: 'load' }); if (!bridge) render(); })
   .catch(err => { $('#list').innerHTML = '<div class="empty">Şema okunamadı: ' + err + '</div>'; });
 
 /* ---- gezinme ---- */
@@ -288,7 +337,9 @@ function row(s) {
     + (uncertain(s) ? '<span class="guess" title="' + esc(provenance(s)) + '">?</span>' : '')
     + (s.ustBaslikTr || s.ustBaslik
         ? '<span class="col">' + esc(s.ustBaslikTr || s.ustBaslik) + '</span>' : '')
-    + '<span class="k">' + esc(s.setting) + '</span>';
+    + '<span class="k">' + esc(s.setting) + '</span>'
+    + (s.alsoIn && s.alsoIn.length
+        ? '<span class="col">Setup ekranında ayrıca: ' + esc(s.alsoIn.join(', ')) + '</span>' : '');
   if (s.labelFrom) name.title = provenance(s);
   el.appendChild(name);
 
