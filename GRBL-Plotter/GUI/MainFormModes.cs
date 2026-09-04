@@ -86,6 +86,8 @@ namespace GrblPlotter
                 tLPLinksRowHeights[row.Key] = tLPLinks.RowStyles[row.Key].Height;
             }
 
+            toolBandHeight = tLPRechts.RowStyles[0].Height;
+
             topBarBridge = new WebUI.TopBarBridge();
             topBarBridge.ModeChanged += (s, mode) => ApplyMode(ParseMode(mode));
 
@@ -187,6 +189,11 @@ namespace GrblPlotter
          */
         private WebUI.WebPanel runDock;
         private bool runDockStarted;
+
+        /* Arac listesi bandinin (tLPRechtsOben) ilk yuksekligi. Satir Absolute
+         * 182 px; gizlemek TEK BASINA yetmiyor, satir durur ve 182 px'lik bos
+         * delik kalir - kullanici bunu bir kez gordu ve "cirkin" dedi. */
+        private float toolBandHeight;
 
         private const double RunDockShare = 0.55;
         private const int RunDockMinHeight = 300;
@@ -463,8 +470,30 @@ namespace GrblPlotter
                 ShowPrepareDocks(mode == UiMode.Prepare);
                 ShowRunDock(mode == UiMode.Run);
 
-                /* --- sag sutun: AutoSize, Visible yetiyor --- */
-                ucdro.Visible = run;
+                /* --- ARAC LISTESI BANDI (tLPRechtsOben) ---
+                 *
+                 * Mockup'ta yok ve artik icindeki dort seyin de yeni evi var:
+                 *
+                 *   ozel makro dugmeleri -> Calistirma paneli
+                 *   DRO                  -> Calistirma paneli
+                 *   arac listesi         -> Hazirlik / Katmanlar paneli
+                 *   cihaz sekmeleri      -> ust bant
+                 *
+                 * "Tumu" kipinde duruyor - orasi bugunku ana pencere.
+                 *
+                 * SEKME KONTROLU GIZLI AMA CALISIYOR: ust bant hala onun
+                 * SelectedIndex'ini suruyor ve gizli bir kontrolde bu sorunsuz.
+                 * Cihaz mantigi hala tek yerde. */
+                bool toolBand = mode == UiMode.All;
+                tLPRechtsOben.Visible = toolBand;
+                tLPRechts.RowStyles[0].Height = toolBand ? toolBandHeight : 0;
+
+                /* --- sag sutun: AutoSize, Visible yetiyor ---
+                 *
+                 * ucdro BANDIN ICINDE, yani band kalkinca o da kalkiyor. Yine de
+                 * acikca yaziyoruz: "run" demek, kapsayicisi gizliyken gorunur
+                 * yapmaya calismak olurdu - kodu okuyan icin celiski. */
+                ucdro.Visible = toolBand;
                 ucJogControlAll.Visible = run;
                 ucMoveToZero.Visible = run;
                 ucSetCoordinateSystem.Visible = run;

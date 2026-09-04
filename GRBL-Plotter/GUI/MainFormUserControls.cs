@@ -410,7 +410,7 @@ namespace GrblPlotter
                 ucDevicePlotter.Enabled = enable;
                 ucDeviceRouter.Enabled = enable;
                 PanelDeviceDisabled.Visible = !enable;
-                PanelDeviceDisabled.Width = splitContainer2.Panel2.Width - 40;
+                PanelDeviceDisabled.Width = Math.Max(0, splitContainer2.Panel2.Width - 40);   // band gizliyken negatife dusebilir
             }
         }
 
@@ -418,7 +418,7 @@ namespace GrblPlotter
         {
             int pageCount2 = tC_RouterPlotterLaser2.TabCount;
             MyControl.SetSelectedDevice(tC_RouterPlotterLaser.SelectedIndex);
-            PanelDeviceDisabled.Width = splitContainer2.Panel2.Width - 40;
+            PanelDeviceDisabled.Width = Math.Max(0, splitContainer2.Panel2.Width - 40);   // band gizliyken negatife dusebilir
             if (tC_RouterPlotterLaser.SelectedIndex < pageCount2)
             {
                 ucToolList.Visible = true;
