@@ -16,29 +16,34 @@
   header h1 { margin: 0; font-size: 14px; font-weight: 600; }
   header .spacer { flex-grow: 1; }
 
+  /* TEK KAYDIRICI: main. Sütunlar kaydırmıyor.
+   *
+   * Bunu ÜÇ KEZ yamadım ve üçünde de yanlış yerden tuttum. Sütunlarda
+   * "overflow-y: auto" vardı; sütun sabit yükseklikte kalınca içeriği KENDİ
+   * kenarından kesiyor - ekranda "Akış" panelinin düğmeleri yarıdan
+   * kesilmiş göründü, panelin kutusu değil sütunun kenarı kesiyordu.
+   * Medya sorgusuyla düzeltmeye çalışmak, kuralın hangi genişlikte
+   * kazandığına bağlı bir davranış bırakıyordu.
+   *
+   * Şimdi tek bir kaydırma alanı var ve panel ne kadar dar olursa olsun
+   * hiçbir panel kesilmiyor. Geniş bağımsız pencerede iki sütun birlikte
+   * kayıyor - öngörülebilir ve yeterli.
+   *
+   * YATAY KAYDIRMA YOK: bir kontrol panelinde yatay kaydırma, düğmenin
+   * yarısını görünmez yapmak demek. Satırlar sarıyor. */
   main {
     flex-grow: 1; min-height: 0; display: grid; gap: var(--gap);
     grid-template-columns: minmax(0, 1fr) 260px;
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-rows: auto;
     padding: var(--gap);
+    overflow-x: hidden;
+    overflow-y: auto;
   }
-  .col { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; overflow-y: auto; }
-
   @media (max-width: 780px) {
-    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; overflow-y: auto; }
-
-    /* Tek sütuna inince sütunların KENDİ kaydırması kapanıyor. Açık kalırsa
-       alt alta iki minik kaydırma kutusu oluyor ve hiçbirinde içerik sığmıyor -
-       ana pencereye gömülünce tam bu görüldü. Kaydırmayı main devralıyor. */
-    .col { overflow-y: visible; }
+    main { grid-template-columns: minmax(0, 1fr); }
   }
 
-  /* HİÇBİR ŞEY YATAYA TAŞMAMALI. Panel dar bir sütuna gömülebiliyor (~200 px
-     denendi) ve orada override satırları yan yana sığmayıp yatay kaydırma
-     çubuğu çıkardı - bir kontrol panelinde yatay kaydırma, düğmenin yarısını
-     görünmez yapmak demek. */
-  main { overflow-x: hidden; }
-  .row { flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; gap: var(--gap); align-content: start; }
   .acts { flex-wrap: wrap; }
   .panel { flex-shrink: 0; }
   .panel-body { padding: var(--pad-panel); display: flex; flex-direction: column; gap: 10px; }
