@@ -1,4 +1,4 @@
-﻿# GRBL-Plotter — çalışma kuralları
+# GRBL-Plotter — çalışma kuralları
 
 Bu depo `svenhb/GRBL-Plotter`'ın hard fork'u. Upstream ile birleştirme kaygısı yok.
 Hedef: import motorunu UI'dan ayırmak, sonra UI'ı kademeli modernleştirmek.
@@ -92,10 +92,28 @@ yoksa tuzak bir sonraki çağıran için orada kalır.
 
 ## Bilinen açık hata
 
-**`ToolList` sızıntısı.** Kalem genişlikleri statik `ToolList.toolListArray`'den geliyor
-ve import'lar arasında sıfırlanmıyor; `MainFormLoadFile.cs`'te `ToolList.Init()` çağrısı
-yorum satırında. Aynı süreçte A sonra B dosyasını import etmek B'ye yanlış kalem
-genişliği verebiliyor. **Uygulamada hâlâ düzeltilmedi.**
+**`ToolList` sızıntısı — ÜRETİLEMEDİ (2026-09-04).** Buradaki eski not "kalem
+genişlikleri import'lar arasında sızıyor, uygulamada hâlâ düzeltilmedi" diyordu.
+Düzeltmeye girişmeden önce hata üretilmeye çalışıldı; üremedi.
+
+Ölçülen: sıfırlama olmadan iki farklı dosya arka arkaya import edilince
+`ToolList.toolListArray` **1 → 1**, büyümüyor; ikinci dosyanın çıktısı tek başına
+import edildiğindekiyle birebir aynı. Denenen koşullar: varsayılan ayarlar,
+`importGraphicHatchFillEnable`, `importGroupObjects`, ve `ApplyToolList = false`
+(sızıntıyı yapan `ToolList.Add`'in tek çalıştığı hâl).
+
+Anlatılan mekanizma `GraphicGenerateHatchFill.cs:128` — dolgu rengi başına listeye
+sentetik kalem ekliyor. O satıra denenen fixture'larla **ulaşılamadı**: ekleme
+yalnızca kapalı ve dolgulu yollarda, belirli gruplama seçenekleriyle çalışıyor.
+
+**Sınır: iki SVG denendi, 28 fixture'ın tamamı değil.** "Hata yok" değil, "bu
+koşullarda üremiyor". `ToolListLeakTests` bu yüzden duruyor — bir gün üremeye
+başlarsa yakalasın. Sızıntıyı gören olursa hangi dosya ve hangi ayarlarla olduğunu
+not etmeli; mekanizma o zaman ölçülebilir hale gelir.
+
+`MainFormLoadFile.cs:1607`'deki yorumlu `ToolList.Init()` **açılmamalı**: `Init()`
+XML'i yeniden okuyor, yani Hazırlık panelinden yapılan genişlik düzenlemesini —
+ki o yalnızca bellekte — her yeniden içe aktarmada silerdi.
 
 Testlerde ise `TestEnv.Reset()` artık `ToolList.Reset()` çağırıyor. Bunun bedeli iki
 golden'ın yenilenmesi oldu: `graphic_Hershey_Fonts.svg` ve
