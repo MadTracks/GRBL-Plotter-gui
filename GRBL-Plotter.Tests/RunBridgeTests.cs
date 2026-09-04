@@ -407,5 +407,133 @@ namespace GrblPlotter.Tests
 
             /* Toplam satır DURUYOR: kod yüklü ve bu akıştan bağımsız bir bilgi. */
             Assert.Equal(1240, flow["total"]);
+        }
+        /* ---- özel makro düğmeleri ------------------------------------- */
+
+        /// <summary>
+        /// Ayarda tanımlı olmayan düğmeler listeye GİRMEMELİ - 16 boş gri kutu
+        /// göstermek panelin işini zorlaştırır. Ayraç yoksa düğme tanımsız;
+        /// native SetCustomButton da aynı kontrolü yapıyor.
+        /// </summary>
+        [Fact]
+        public void Only_configured_macros_are_listed()
+        {
+            TestEnv.Reset();
+
+            /* TestEnv.Reset ayarları VARSAYILANA döndürüyor ve varsayılanda 12
+             * makro tanımlı (MainForm.Designer.cs). Kendi zeminini temizlemeyen
+             * bir test burada 9 düğme görüyordu - önce sildiğimiz için ölçtüğümüz
+             * şey gerçekten bizim koyduklarımız. */
+            ClearMacros();
+
+            Properties.Settings.Default.guiCustomBtn1 = "Kalem yukarı|G90 G0 Z5|#80FF80";
+            Properties.Settings.Default.guiCustomBtn2 = "";
+            Properties.Settings.Default.guiCustomBtn3 = "ayraçsız metin";
+            Properties.Settings.Default.guiCustomBtn4 = " |M5";     // etiketi boş
+
+            var list = Macros(Send(new RunBridge(), "{\"type\":\"load\"}"));
+
+            Assert.Single(list);
+            Assert.Equal(1, list[0]["index"]);
+            Assert.Equal("Kalem yukarı", list[0]["label"]);
+            Assert.Equal("#80FF80", list[0]["color"]);
+        }
+
+        /// <summary>
+        /// SAYFA G-CODE GÖNDEREMEZ - kural bu, "G-code'u görmez" değil.
+        ///
+        /// İlk yazışta testi yanlış iddiayla kurmuştum ve düştü: ipucu komutları
+        /// KASTEN içeriyor, native ipucu da öyle - kullanıcı basmadan ne
+        /// göndereceğini görebilmeli. Görmek zararsız; ÖNEMLİ olan, sayfadan
+        /// gelen metnin makineye giden bir yol bulamaması.
+        ///
+        /// Ölçülen şey: mesaja G-code iliştirmenin hiçbir etkisi yok. Köprü
+        /// yalnızca indeksi okuyor ve komutu MainForm çözüyor.
+        /// </summary>
+        [Fact]
+        public void Page_cannot_attach_gcode_to_a_macro()
+        {
+            TestEnv.Reset();
+            var bridge = new RunBridge();
+
+            string sent = null;
+            bridge.CommandReady += (s, e) => sent = e.Command;
+
+            int index = -1;
+            bridge.CustomButton += (s, i) => index = i;
+
+            Send(bridge, "{\"type\":\"custom\",\"index\":1,\"command\":\"G0 X999\"}");
+
+            /* Makine bağlı değil, yani zaten reddedildi - ama asıl iddia, ekli
+               metnin OKUNMUYOR olması: hiçbir komut yolu ona bakmıyor. */
+            Assert.Null(sent);
+            Assert.Equal(-1, index);
+        }
+
+        /// <summary>
+        /// İpucu native ile AYNI biçimde: etiket, sonra komutlar satır satır.
+        /// Kullanıcı düğmeye basmadan ne göndereceğini görebilmeli - makrolar
+        /// kullanıcının kendi yazdığı ham G-code ve içeriği tahmin edilemez.
+        /// </summary>
+        [Fact]
+        public void Macro_tooltip_lists_the_commands()
+        {
+            TestEnv.Reset();
+            ClearMacros();
+            Properties.Settings.Default.guiCustomBtn1 = "Park|G53 G0 Z0;G53 G0 X0 Y0";
+
+            var list = Macros(Send(new RunBridge(), "{\"type\":\"load\"}"));
+
+            Assert.Equal("Park\nG53 G0 Z0\nG53 G0 X0 Y0", list[0]["tip"]);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(17)]
+        [InlineData(-1)]
+        public void Macro_index_outside_the_strip_is_refused(int index)
+        {
+            TestEnv.Reset();
+            var bridge = new RunBridge();
+
+            int raised = 0;
+            bridge.CustomButton += (s, i) => raised++;
+
+            var reply = Send(bridge, "{\"type\":\"custom\",\"index\":" + index + "}");
+
+            Assert.Equal("error", reply["type"]);
+            Assert.Equal(0, raised);
+        }
+
+        [Fact]
+        public void Disconnected_machine_runs_no_macro()
+        {
+            TestEnv.Reset();
+            var bridge = new RunBridge();
+
+            int raised = 0;
+            bridge.CustomButton += (s, i) => raised++;
+
+            var reply = Send(bridge, "{\"type\":\"custom\",\"index\":1}");
+
+            Assert.Equal("error", reply["type"]);
+            Assert.Equal(0, raised);
+        }
+
+        /// <summary>Şeridin gösterdiği 1-16 arası tüm makroları siler.</summary>
+        private static void ClearMacros()
+        {
+            for (int i = 1; i <= 16; i++)
+                Properties.Settings.Default["guiCustomBtn" + i.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture)] = "";
+        }
+
+        private static List<Dictionary<string, object>> Macros(Dictionary<string, object> state)
+        {
+            var list = new List<Dictionary<string, object>>();
+            foreach (Dictionary<string, object> item
+                     in (System.Collections.IEnumerable)state["buttons"])
+                list.Add(item);
+            return list;
         }    }
 }

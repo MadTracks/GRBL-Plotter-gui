@@ -70,6 +70,20 @@
   .ovr .val small { color: var(--muted-2); font-size: 11px; }
   .ovr .btns { display: flex; gap: 4px; }
   .ovr .btns .btn { padding: 3px 8px; font-size: 12px; min-width: 30px; }
+  /* Makro düğmeleri: kullanıcının kendi tanımladığı G-code kısayolları.
+     Renk AYARDAN geliyor ve kullanıcı onu kendi seçmiş - bizim damga
+     paletimizle ezmiyoruz. Metin rengi arka plana göre hesaplanıyor, yoksa
+     koyu bir düğmede siyah yazı okunmaz. */
+  .macros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .macro {
+    padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--panel); font: inherit; font-size: 12px; color: var(--ink);
+    cursor: pointer; text-align: left; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .macro:hover:not(:disabled) { border-color: var(--muted-2); }
+  .macro:disabled { opacity: .45; cursor: not-allowed; }
+
   .btn-move { border-color: #d9a441; background: #fdf3e3; color: #6b4c14; }
   .btn-move:hover { background: #f9e9cd; }
   .btn-stop { border-color: #c8553d; background: #fdeceb; color: #8c2f21; }
@@ -175,6 +189,15 @@
       </div>
     </div>
 
+    <div class="panel" id="macroPanel" hidden>
+      <div class="panel-head">Makrolar</div>
+      <div class="panel-body">
+        <div class="macros" id="macros"></div>
+        <p class="hint">Kendi tanımladığın G-code kısayolları. İş çalışırken
+          kapalı — akışın ortasına komut sokmak sırayı bozar.</p>
+      </div>
+    </div>
+
     <div class="panel">
       <div class="panel-head">Override</div>
       <div class="panel-body">
@@ -252,6 +275,57 @@ if (bridge) {
 /* Konum saniyede beş kez geliyor ve köprü kendiliğinden gönderiyor - sayfa
    sormuyor. Yazma maliyeti düşük tutuluyor: yalnızca değişen metin
    güncelleniyor, DOM yeniden kurulmuyor. */
+/* Makrolar durum itmesinde geliyor ama saniyede beş kez yeniden çizmek
+   gereksiz: ayar değişmedikçe liste aynı. İmza karşılaştırması DOM'u
+   korumanın en ucuz yolu - aksi halde her raporda tıklamaya çalıştığın
+   düğme ayağının altından çekilirdi. */
+let macroSignature = null;
+
+function renderMacros(list, streaming) {
+  const box = document.getElementById('macros');
+  const signature = JSON.stringify(list);
+
+  if (signature !== macroSignature) {
+    macroSignature = signature;
+    box.innerHTML = '';
+
+    for (const item of list) {
+      const b = document.createElement('button');
+      b.className = 'macro';
+      b.textContent = item.label;
+      b.title = item.tip || item.label;
+      b.dataset.index = item.index;
+      if (item.color) {
+        b.style.background = item.color;
+        b.style.borderColor = item.color;
+        b.style.color = contrast(item.color);
+      }
+      box.appendChild(b);
+    }
+  }
+
+  document.getElementById('macroPanel').hidden = list.length === 0;
+  for (const b of box.children) b.disabled = streaming;
+}
+
+/* Kullanıcının seçtiği arka plan üzerinde okunur metin rengi. Native taraf
+   Colors.ContrastColor ile aynı işi yapıyor; burada sayfa kendi başına
+   karar veriyor çünkü renk zaten sayfaya geldi. */
+function contrast(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return '';
+  const n = parseInt(m[1], 16);
+  const luma = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+  return luma > 150 ? '#1c1a17' : '#ffffff';
+}
+
+document.getElementById('macros').addEventListener('click', (e) => {
+  const b = e.target.closest('.macro');
+  if (!b || b.disabled) return;
+  /* Sayfa G-code değil, İNDEKS gönderiyor - komutu köprü çözüyor. */
+  post({ type: 'custom', index: Number(b.dataset.index) });
+});
+
 function render(msg) {
   $('#conn').textContent = msg.connected ? 'bağlı' : 'bağlı değil';
   $('#offline').classList.toggle('on', !msg.connected);
@@ -266,6 +340,8 @@ function render(msg) {
   coord('#wx', msg.work && msg.work.x);
   coord('#wy', msg.work && msg.work.y);
   coord('#wz', msg.work && msg.work.z);
+  renderMacros(msg.buttons || [], !!(msg.flow && msg.flow.streaming));
+
   coord('#mx', msg.machine && msg.machine.x);
   coord('#my', msg.machine && msg.machine.y);
   coord('#mz', msg.machine && msg.machine.z);

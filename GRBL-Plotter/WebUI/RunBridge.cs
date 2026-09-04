@@ -15,6 +15,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Configuration;
 using System.Globalization;
 using System.Web.Script.Serialization;
 using GrblPlotter.UserControls;
@@ -27,6 +28,16 @@ namespace GrblPlotter.WebUI
 
         /// <summary>Akis eylemi - MainForm'un OnRaiseGuiControlEvent'ine baglaniyor.</summary>
         public event EventHandler<UserControlGuiControlEventArgs> GuiAction;
+
+        /// <summary>
+        /// Ozel makro dugmesine basildi; indeks veriyoruz.
+        ///
+        /// SAYFA G-CODE GONDERMIYOR, INDEKS GONDERIYOR - koprunun butun
+        /// kurallariyla ayni. Komutu MainForm'un kendi yolu cozuyor
+        /// (BtnCustomButtonProcess), yani #GMIX gibi degisken yerine koymalar ve
+        /// dosyadan komut okuma tek yerde kaliyor.
+        /// </summary>
+        public event EventHandler<int> CustomButton;
 
         /// <summary>Makineye gonderilecek komut hazir.</summary>
         public event EventHandler<CmdEventArgs> CommandReady;
@@ -99,6 +110,9 @@ namespace GrblPlotter.WebUI
                 case "action":
                     return js.Serialize(Act(Text(Get(msg, "name"))));
 
+                case "custom":
+                    return js.Serialize(Custom((int)Num(msg, "index", -1)));
+
                 default:
                     return null;
             }
@@ -115,6 +129,7 @@ namespace GrblPlotter.WebUI
                 { "stateTone", StateNames.Tone(Grbl.Status) },
                 { "work", Coord(Grbl.posWork) },
                 { "machine", Coord(Grbl.posMachine) },
+                { "buttons", CustomButtons() },
                 { "flow", Flow() },
                 { "override", Override() }
             };
@@ -352,6 +367,72 @@ namespace GrblPlotter.WebUI
                 new UserControlCmdEventArgs("", code, this, EventArgs.Empty));
         }
 
+        /// <summary>
+        /// Ana penceredeki serit hangi ozel dugmeleri gosteriyorsa onlar: 1-16.
+        /// Kalanlar (30 gibi) cihaz kontrollerinde yasiyor ve bu serit ile
+        /// degistirilmiyor - buraya almak onlari IKI yerde gosterirdi.
+        /// </summary>
+        private const int FirstCustomButton = 1;
+        private const int LastCustomButton = 16;
+
+        private static List<Dictionary<string, object>> CustomButtons()
+        {
+            List<Dictionary<string, object>> list = new List<Dictionary<string, object>>();
+
+            for (int i = FirstCustomButton; i <= LastCustomButton; i++)
+            {
+                string raw = Setting(i);
+                /* Ayrac yoksa dugme TANIMSIZ - native SetCustomButton da ayni
+                 * kontrolu yapiyor. Bos dugmeleri gostermek 16 gri kutu demek. */
+                if (string.IsNullOrEmpty(raw) || !raw.Contains("|")) continue;
+
+                string[] parts = raw.Split('|');
+                if (parts[0].Trim().Length == 0) continue;
+
+                list.Add(new Dictionary<string, object> {
+                    { "index", i },
+                    { "label", parts[0] },
+                    /* Ipucu native ile ayni: komutlar satir satir. Komut bir DOSYA
+                     * yolu da olabilir; o zaman icerigini okumak yerine yolu
+                     * gosteriyoruz - panelde on izleme yeri yok ve dosyayi her
+                     * durum itmesinde (saniyede bes) okumak olmaz. */
+                    { "tip", parts.Length > 1 ? parts[0] + "\n" + parts[1].Replace(";", "\n") : parts[0] },
+                    { "color", parts.Length > 2 && parts[2].Length > 3 ? parts[2] : null } });
+            }
+            return list;
+        }
+
+        private static string Setting(int index)
+        {
+            try { return Convert.ToString(
+                Properties.Settings.Default["guiCustomBtn" + index.ToString(CultureInfo.InvariantCulture)],
+                CultureInfo.InvariantCulture); }
+            catch (SettingsPropertyNotFoundException) { return null; }
+        }
+
+        /// <summary>
+        /// Ozel dugmeye basildi.
+        ///
+        /// AKIS SIRASINDA ENGEL BURADA DEGIL, MainForm'da: native yol da ayni
+        /// kurali uyguluyor ve iki kopya tutmak birinin unutulmasi demek. Sayfa
+        /// ise akis sirasinda dugmeleri zaten devre disi biraktigi icin buraya
+        /// normalde hic gelinmiyor.
+        /// </summary>
+        private Dictionary<string, object> Custom(int index)
+        {
+            if (index < FirstCustomButton || index > LastCustomButton)
+            {
+                Logger.Warn("Gecersiz ozel dugme: {0}", index);
+                return Failed("geçersiz düğme: " + index);
+            }
+
+            if (!Grbl.isConnected)
+                return Failed("makine bağlı değil");
+
+            CustomButton?.Invoke(this, index);
+            return BuildState();
+        }
+
         private void Raise(GuiControl control)
         {
             GuiAction?.Invoke(this, new UserControlGuiControlEventArgs(control));
@@ -373,6 +454,20 @@ namespace GrblPlotter.WebUI
         {
             object value;
             return p.TryGetValue(key, out value) ? value : null;
+        }
+
+        /// <summary>
+        /// Sayisal alan - HER ZAMAN InvariantCulture. JSON nokta ondalikli;
+        /// tr-TR altinda okunursa deger sessizce baska bir sey olur
+        /// (CLAUDE.md, degismez #4).
+        /// </summary>
+        private static double Num(Dictionary<string, object> p, string key, double fallback)
+        {
+            object raw = Get(p, key);
+            if (raw == null) return fallback;
+            double parsed;
+            return double.TryParse(Text(raw), NumberStyles.Float,
+                                   CultureInfo.InvariantCulture, out parsed) ? parsed : fallback;
         }
 
         private static string Text(object raw, string fallback = "")

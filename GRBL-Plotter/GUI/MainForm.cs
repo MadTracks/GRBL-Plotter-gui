@@ -746,13 +746,7 @@ namespace GrblPlotter
         private void BtnCustomButton_Click(object sender, MouseEventArgs e)
         {
             Button clickedButton = sender as Button;
-            if (isStreaming)
-            {
-                Logger.Warn("BtnCustomButton clicked while streaming: {0}", clickedButton.Name);
-                StatusStripSet(2, Localization.GetString("statusStripeButtonBlocked"), Color.Fuchsia);  // "Custom button is blocked while streaming"
-                delayedStatusStripClear2 = 8;
-                return;
-            }
+            if (CustomButtonBlocked(clickedButton.Name)) return;
             int index;
             try
             {
@@ -761,6 +755,23 @@ namespace GrblPlotter
             catch (Exception err) { Logger.Error(err, "BtnCustomButton_Click {0}", clickedButton.Name); return; }
             BtnCustomButtonProcess(index, (e.Button == MouseButtons.Right), clickedButton.Text);
         }
+        /// <summary>
+        /// Ozel dugme akis sirasinda calistirilamaz.
+        ///
+        /// TEK KOPYA: hem native dugmeler hem web Calistirma paneli buradan
+        /// geciyor. Kural iki yerde dursaydi birinde unutulurdu ve bedeli, is
+        /// calisirken makineye alakasiz bir komut gitmesi olurdu.
+        /// </summary>
+        internal bool CustomButtonBlocked(string who)
+        {
+            if (!isStreaming) return false;
+
+            Logger.Warn("BtnCustomButton clicked while streaming: {0}", who);
+            StatusStripSet(2, Localization.GetString("statusStripeButtonBlocked"), Color.Fuchsia);
+            delayedStatusStripClear2 = 8;
+            return true;
+        }
+
         private void BtnCustomButtonProcess(int index, bool right, string btnText)
         {
             Logger.Trace("BtnCustomButtonProcess i:{0}  max:{1}  right:{2}  txt:{3}  command:{4}", index, btnCustomCommand.Length, right, btnText, btnCustomCommand[index]);

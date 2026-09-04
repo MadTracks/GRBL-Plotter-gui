@@ -1207,6 +1207,7 @@ namespace GrblPlotter
             _webrun_bridge.GuiAction += OnRaiseWebRunGuiAction;
             _webrun_bridge.CommandReady += OnRaiseWebRunCommand;
             _webrun_bridge.RealtimeCommand += OnRaiseCmdEvent;
+            _webrun_bridge.CustomButton += OnRaiseWebRunCustomButton;
 
             /* Durum IKI hedefe birden gidiyor; hangisinin acik oldugunu kopru
              * bilmiyor ve bilmemeli. */
@@ -1259,6 +1260,21 @@ namespace GrblPlotter
         /// "baslatildi" der ama panel "beklemede" gosterir - birbiriyle celisen
         /// iki cumle.
         /// </summary>
+        /// <summary>
+        /// Ozel makro dugmesi: NATIVE YOLUN AYNISI. Sayfa yalnizca indeks
+        /// gonderiyor, komutu (ve #GMIX gibi degisken yerine koymalari)
+        /// BtnCustomButtonProcess cozuyor - yani makro mantiginin ikinci bir
+        /// kopyasi yok.
+        ///
+        /// "right: false": sag tik dugme duzenleme kutusunu aciyor ve bu bir
+        /// AYAR islemi; calistirma panelinden makro duzenlemek istemiyoruz.
+        /// </summary>
+        private void OnRaiseWebRunCustomButton(object sender, int index)
+        {
+            if (CustomButtonBlocked("web:" + index)) return;
+            BtnCustomButtonProcess(index, false, "");
+        }
+
         private void OnRaiseWebRunGuiAction(object sender, UserControls.UserControlGuiControlEventArgs e)
         {
             OnRaiseGuiControlEvent(sender, e);
