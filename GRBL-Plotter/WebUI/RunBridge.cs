@@ -87,6 +87,26 @@ namespace GrblPlotter.WebUI
         /// Konum raporu geldi; sayfayi tazele. MainForm her durum raporunda
         /// cagiriyor - saniyede bes.
         /// </summary>
+        /// <summary>
+        /// Son akis hatasi ve KACINCI SATIRDA oldugu.
+        ///
+        /// NEDEN GEREKLI: hata satiri normalde kod duzenleyicide isaretleniyor
+        /// (MarkErrorLine). Calistirma kipinde duzenleyici gizli, yani o isaret
+        /// gorunmuyor - durum cubugu mesaji gosteriyor ama satiri gostermiyor.
+        /// Bu bosluk duzenleyiciyi gizleyen degisiklikle acildi; kapatan da o
+        /// olmali.
+        ///
+        /// Satir -1 ise "hata yok" demek.
+        /// </summary>
+        public string ErrorMessage { get; set; }
+        public int ErrorLine { get; set; } = -1;
+
+        public void ClearError()
+        {
+            ErrorMessage = null;
+            ErrorLine = -1;
+        }
+
         public void PushState()
         {
             if (StateChanged == null) return;
@@ -130,6 +150,7 @@ namespace GrblPlotter.WebUI
                 { "work", Coord(Grbl.posWork) },
                 { "machine", Coord(Grbl.posMachine) },
                 { "buttons", CustomButtons() },
+                { "error", Error() },
                 { "flow", Flow() },
                 { "override", Override() }
             };
@@ -245,7 +266,12 @@ namespace GrblPlotter.WebUI
 
             switch (name)
             {
-                case "start": Raise(GuiControl.streamStart); break;
+                case "start":
+                    /* Yeni is, eski hata degil. Temizlemezsek gecen isin hatasi
+                     * ekranda kalir ve bu isin hatasi sanilir. */
+                    ClearError();
+                    Raise(GuiControl.streamStart);
+                    break;
                 case "pause": Raise(GuiControl.streamPause); break;
                 case "stop": Raise(GuiControl.streamStop); break;
                 case "check": Raise(GuiControl.streamCheck); break;
@@ -436,6 +462,20 @@ namespace GrblPlotter.WebUI
         private void Raise(GuiControl control)
         {
             GuiAction?.Invoke(this, new UserControlGuiControlEventArgs(control));
+        }
+
+        /// <summary>
+        /// Satir numarasi 1'DEN baslayan haliyle gidiyor: kullanicinin gordugu
+        /// duzenleyici de 1'den sayiyor ve ekranda "satir 0" diye bir sey yok.
+        /// Ic dizi 0-tabanli, cevirisi burada - sayfada degil.
+        /// </summary>
+        private Dictionary<string, object> Error()
+        {
+            if (string.IsNullOrEmpty(ErrorMessage)) return null;
+
+            return new Dictionary<string, object> {
+                { "message", ErrorMessage },
+                { "line", ErrorLine >= 0 ? (object)(ErrorLine + 1) : null } };
         }
 
         private static Dictionary<string, object> Coord(XyzPoint p)

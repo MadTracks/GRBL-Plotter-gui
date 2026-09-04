@@ -556,5 +556,75 @@ namespace GrblPlotter.Tests
 
             Assert.NotEqual(StateNames.Tone(GrblState.idle), StateNames.Tone(GrblState.unknown));
             Assert.NotEqual("alarm", StateNames.Tone(GrblState.unknown));
+        }
+        /* ---- akış hatası ----------------------------------------------- */
+
+        /// <summary>
+        /// Hata satırı normalde kod düzenleyicide işaretleniyor. Çalıştırma
+        /// kipinde düzenleyici gizli, yani o işaret görünmüyor — bu boşluğu
+        /// düzenleyiciyi gizleyen değişiklik açtı ve panel kapatmalı.
+        ///
+        /// SATIR 1'DEN BAŞLAR: iç dizi 0-tabanlı, kullanıcının gördüğü
+        /// düzenleyici 1'den sayıyor. Çeviri köprüde; sayfada olsaydı her
+        /// sayfanın kendi başına doğru yapması gerekirdi.
+        /// </summary>
+        [Fact]
+        public void Error_line_is_reported_the_way_the_editor_counts()
+        {
+            TestEnv.Reset();
+            var bridge = new RunBridge { ErrorMessage = "error:33", ErrorLine = 41 };
+
+            var error = (Dictionary<string, object>)Send(bridge, "{\"type\":\"load\"}")["error"];
+
+            Assert.Equal("error:33", error["message"]);
+            Assert.Equal(42, error["line"]);
+        }
+
+        [Fact]
+        public void No_error_reports_nothing()
+        {
+            TestEnv.Reset();
+            Assert.Null(Send(new RunBridge(), "{\"type\":\"load\"}")["error"]);
+        }
+
+        /// <summary>
+        /// Satırı bilinmeyen hata da gösterilmeli - mesaj tek başına da bilgi.
+        /// </summary>
+        [Fact]
+        public void Error_without_a_line_still_shows_the_message()
+        {
+            TestEnv.Reset();
+            var bridge = new RunBridge { ErrorMessage = "Lost connection" };
+
+            var error = (Dictionary<string, object>)Send(bridge, "{\"type\":\"load\"}")["error"];
+
+            Assert.Equal("Lost connection", error["message"]);
+            Assert.Null(error["line"]);
+        }
+
+        /// <summary>
+        /// Yeni iş başlarken eski hata temizlenmeli, yoksa geçen işin hatası
+        /// bu işin hatası sanılır.
+        /// </summary>
+        [Fact]
+        public void Starting_clears_the_previous_error()
+        {
+            TestEnv.Reset();
+            var bridge = new RunBridge
+            {
+                ErrorMessage = "error:33",
+                ErrorLine = 41,
+                LineTotal = 500
+            };
+
+            /* Makine bağlı değil, yani eylem bağlantı kontrolünde reddediliyor -
+               ve hata O SIRADA temizlenmemeli. Temizleme başlatmaya bağlı,
+               düğmeye basmaya değil. */
+            Send(bridge, "{\"type\":\"action\",\"name\":\"start\"}");
+            Assert.Equal("error:33", bridge.ErrorMessage);
+
+            bridge.ClearError();
+            Assert.Null(bridge.ErrorMessage);
+            Assert.Equal(-1, bridge.ErrorLine);
         }    }
 }

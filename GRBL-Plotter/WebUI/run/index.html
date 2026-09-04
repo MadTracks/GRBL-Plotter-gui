@@ -110,6 +110,18 @@
   .btn-stop { border-color: #c8553d; background: #fdeceb; color: #8c2f21; }
   .btn-stop:hover { background: #f9dcd9; }
 
+  /* Akış hatası: makinenin reddettiği satır. Uyarı kutusundan AYRI ve kırmızı -
+     "bağlı değil" bir engel, bu ise olmuş bir olay ve kullanıcının okuması
+     gereken tek şey. */
+  .err {
+    display: none; flex-direction: column; gap: 4px;
+    padding: 9px 12px; border-radius: var(--radius);
+    background: #fdeceb; border: 1px solid #eec9c5; color: #8c2f21; font-size: 12px;
+  }
+  .err.on { display: flex; }
+  .err .msg { word-break: break-word; }
+  .err .where { font-family: var(--font-mono); font-size: 11px; opacity: .85; }
+
   .warn {
     display: none; gap: 8px; padding: 9px 12px; border-radius: var(--radius);
     background: #fdf3e3; border: 1px solid #e8d5ae; color: #6b4c14; font-size: 12px;
@@ -177,6 +189,11 @@
             <span class="spacer"></span>
             <span class="sub" id="remaining">—</span>
           </div>
+        </div>
+
+        <div class="err" id="err">
+          <span class="msg" id="errMsg"></span>
+          <span class="where" id="errWhere"></span>
         </div>
 
         <div class="acts">
@@ -367,6 +384,7 @@ function render(msg) {
   coord('#my', msg.machine && msg.machine.y);
   coord('#mz', msg.machine && msg.machine.z);
 
+  renderError(msg.error);
   renderFlow(msg.flow || {});
   renderOverride(msg['override'] || {});
 
@@ -376,6 +394,19 @@ function render(msg) {
      "Gönderildi: start" demek olurdu; kullanıcı bunu bildirdi. */
   if (msg.sent) status('Gönderildi: ' + msg.sent);
   else status(msg.flow && msg.flow.streaming ? 'Çalışıyor.' : 'Hazır.');
+}
+
+/* Hata kod düzenleyicide de işaretleniyor ama Çalıştırma kipinde düzenleyici
+   gizli - o yüzden satır numarası BURADA yazılı olmalı, yoksa kullanıcı neyin
+   nerede patladığını göremez. */
+function renderError(e) {
+  const box = document.getElementById('err');
+  box.classList.toggle('on', !!(e && e.message));
+  if (!e || !e.message) return;
+
+  document.getElementById('errMsg').textContent = e.message;
+  document.getElementById('errWhere').textContent =
+    e.line ? 'satır ' + e.line : '';
 }
 
 function renderFlow(f) {

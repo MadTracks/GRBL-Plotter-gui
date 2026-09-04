@@ -343,6 +343,15 @@ namespace GrblPlotter
                         ErrorLines.Add(errorLine);
                         MarkErrorLine(errorLine);
 
+                        /* Ayni bilgi web Calistirma paneline de gidiyor: orada
+                         * kod duzenleyici gizli, yani yukaridaki isaret
+                         * gorunmuyor. */
+                        if (_webrun_bridge != null)
+                        {
+                            _webrun_bridge.ErrorMessage = tmpMessage;
+                            _webrun_bridge.ErrorLine = errorLine;
+                        }
+
                         SetInfoLabel(Localization.GetString("mainInfoErrorLine") + errorLine.ToString(), Color.Fuchsia);
                         try
                         {

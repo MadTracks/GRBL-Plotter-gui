@@ -998,6 +998,7 @@ namespace GrblPlotter
             CheckMachineLimit();
             RefreshPrepareDocks();  // gomulu Hazirlik yuvalari - katman listesi ve boyut
             FeedWebRunFlow();       // web Calistirma paneli - satir sayisi
+            _webrun_bridge?.ClearError();   // yeni kod, eski hatanin satiri artik anlamsiz
             try
             {
                 toolStrip_tb_XY_X_scale.Text = string.Format("{0:0.000}", VisuGCode.xyzSize.dimx);
