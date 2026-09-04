@@ -39,6 +39,16 @@ namespace GrblPlotter.WebUI
         public event EventHandler ReimportNeeded;
 
         /// <summary>
+        /// Kullanici hazirligi bitirdi, calistirmaya geciyor.
+        ///
+        /// Ust banttaki kip anahtari zaten iki yone de gidiyor; bu dugme
+        /// GEZINME degil, IS AKISI: mockup'ta (design/Main.dc.html) Ozellikler
+        /// panelinin altinda duruyor ve "burasi bitti, sirada su var" diyor.
+        /// Kipi kopru degil MainForm uyguluyor - kip anahtariyla ayni gerekce.
+        /// </summary>
+        public event EventHandler SwitchToRun;
+
+        /// <summary>
         /// Sayfaya gonderilecek durum. MainForm WebPanel.Post'a bagliyor.
         /// </summary>
         public event EventHandler<string> StateChanged;
@@ -77,6 +87,10 @@ namespace GrblPlotter.WebUI
 
                 case "setProperty":
                     return js.Serialize(SetProperty(Text(Get(msg, "key")), Get(msg, "value")));
+
+                case "switchToRun":
+                    SwitchToRun?.Invoke(this, EventArgs.Empty);
+                    return js.Serialize(BuildState());
 
                 case "setWidth":
                     return js.Serialize(SetWidth((int)Num(msg, "tool", -1), Num(msg, "width", 0)));

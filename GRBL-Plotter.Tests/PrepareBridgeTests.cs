@@ -227,5 +227,44 @@ namespace GrblPlotter.Tests
 
             throw new Xunit.Sdk.XunitException("Kalem durumda yok: " + tool);
         }
-    }
+
+        /// <summary>
+        /// "Çalıştırmaya geç" kipi KÖPRÜDE uygulanmıyor, yalnızca haber
+        /// veriliyor — kip anahtarıyla aynı gerekçe: tek doğru kaynak
+        /// MainForm.ApplyMode, ve köprü kendi kararını verirse form reddettiğinde
+        /// ikisi ayrışır.
+        /// </summary>
+        [Fact]
+        public void Switch_to_run_is_only_announced()
+        {
+            TestEnv.Reset();
+            var bridge = new PrepareBridge();
+
+            int asked = 0;
+            bridge.SwitchToRun += (s, e) => asked++;
+
+            var reply = Send(bridge, "{\"type\":\"switchToRun\"}");
+
+            Assert.Equal(1, asked);
+            Assert.Equal("state", reply["type"]);
+        }
+
+        /// <summary>
+        /// Geçiş isteği yeniden içe aktarma TETİKLEMEMELİ - kip değiştirmek
+        /// dosyaya dokunmuyor, ve gereksiz bir yeniden okuma büyük bir dosyada
+        /// saniyeler sürer.
+        /// </summary>
+        [Fact]
+        public void Switch_to_run_does_not_reimport()
+        {
+            TestEnv.Reset();
+            var bridge = new PrepareBridge();
+
+            int reimports = 0;
+            bridge.ReimportNeeded += (s, e) => reimports++;
+
+            Send(bridge, "{\"type\":\"switchToRun\"}");
+
+            Assert.Equal(0, reimports);
+        }    }
 }

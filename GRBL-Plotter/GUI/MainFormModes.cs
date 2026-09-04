@@ -220,6 +220,7 @@ namespace GrblPlotter
         {
             prepareBridge = new WebUI.PrepareBridge();
             prepareBridge.ReimportNeeded += ReStartConvertFileFromSetup;
+            prepareBridge.SwitchToRun += (s, e) => ApplyMode(UiMode.Run);
             prepareBridge.StateChanged += (s, payload) => PostToPrepareDocks(payload);
 
             leftDock = NewPrepareDock("layers");

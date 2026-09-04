@@ -55,6 +55,12 @@
   .check input { margin: 2px 0 0 0; flex-shrink: 0; }
   .check small { display: block; color: var(--muted-2); font-size: 11px; line-height: 1.4; }
 
+  /* İş akışı düğmesi: "burası bitti, sırada şu var". Üst banttaki kip anahtarı
+     gezinme; bu ondan farklı bir şey söylüyor ve o yüzden panelin ALTINDA,
+     ayrı bir satırda. */
+  .next { display: flex; justify-content: flex-end; padding-top: 4px; }
+  .next button:disabled { opacity: .5; cursor: not-allowed; }
+
   .empty { color: var(--muted-2); font-size: 13px; padding: 18px 0; text-align: center; }
   .hint { color: var(--muted-2); font-size: 12px; line-height: 1.45; margin: 0; }
 
@@ -139,6 +145,10 @@
 
         <p class="hint">Bir özelliği değiştirmek dosyanın yeniden okunmasını
           gerektirir — bunlar üretim değil <b>içe aktarma</b> ayarları.</p>
+
+        <div class="next">
+          <button class="btn btn-primary" id="toRun" disabled>Çalıştırmaya geç →</button>
+        </div>
       </div>
     </div>
   </div>
@@ -182,6 +192,8 @@ for (const key of PROPS) {
   });
 }
 
+$('#toRun').addEventListener('click', () => post({ type: 'switchToRun' }));
+
 if (bridge) {
   bridge.addEventListener('message', (e) => {
     let msg; try { msg = JSON.parse(e.data); } catch { return; }
@@ -206,6 +218,9 @@ function render(msg) {
     ? Number(s.x).toFixed(1) + ' × ' + Number(s.y).toFixed(1) + ' ' + unit
     : '—';
   $('#size').textContent = s.loaded ? ($('#dim').textContent) : 'dosya yok';
+
+  /* Yüklü bir şey yokken çalıştırmaya geçmek anlamsız - düğme kapalı. */
+  $('#toRun').disabled = !s.loaded;
 
   const list = $('#layers');
   list.innerHTML = '';
