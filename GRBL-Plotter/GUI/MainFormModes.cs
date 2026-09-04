@@ -89,6 +89,18 @@ namespace GrblPlotter
             topBarBridge = new WebUI.TopBarBridge();
             topBarBridge.ModeChanged += (s, mode) => ApplyMode(ParseMode(mode));
 
+            /* Cihaz secimi: yalnizca SelectedIndex'i degistiriyoruz ve mevcut
+             * isleyici (TC_RouterPlotterLaser_SelectedIndexChanged) geri kalan
+             * her seyi yapiyor - arac listesi gorunumu, ikinci sekme kontrolunun
+             * senkronu, panel genislikleri. Ust bant bir UZAKTAN KUMANDA;
+             * cihaz mantiginin ikinci bir kopyasi yok. */
+            topBarBridge.DeviceChanged += (s, index) =>
+            {
+                if (index >= 0 && index < tC_RouterPlotterLaser.TabCount)
+                    tC_RouterPlotterLaser.SelectedIndex = index;
+                RefreshTopBar();
+            };
+
             topBar = new WebUI.WebPanel("main/topbar.html")
             {
                 Dock = DockStyle.Top,
@@ -386,6 +398,17 @@ namespace GrblPlotter
         {
             if (topBarBridge == null) return;
             topBarBridge.Mode = ModeName(uiMode);
+
+            /* Etiketler sekme kontrolunden okunuyor, koprude sabit yazili degil:
+             * resx'ten geliyorlar, yani dil ayariyla degisiyorlar. Sekmelerdeki
+             * "-Laser-" gibi tireler serit icin bir gorsel aliskanlik; bantta
+             * gereksiz, o yuzden kirpiliyor. */
+            List<string> devices = new List<string>();
+            foreach (TabPage page in tC_RouterPlotterLaser.TabPages)
+                devices.Add(page.Text.Trim().Trim('-').Trim());
+
+            topBarBridge.Devices = devices;
+            topBarBridge.DeviceIndex = tC_RouterPlotterLaser.SelectedIndex;
 
             /* "Bir sey yuklu mu" sorusunun cevabi lastLoaded: bos string "hayir"
              * demek, ve ana pencerenin basligi da (ShowFormText) ayni gostergeyi

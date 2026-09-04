@@ -30,6 +30,19 @@
 
   .spacer { flex-grow: 1; min-width: 8px; }
 
+  /* Cihaz seçimi kip anahtarından AYRI bir eksen: kip "ne yapıyorum",
+     cihaz "hangi makineyle". Aynı görünümde iki segment şeridi ikisini
+     karıştırırdı, o yüzden bu bir açılır liste ve sağda duruyor. */
+  .device { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+  .device label { color: var(--muted); font-size: 12px; }
+  .device select {
+    font: inherit; font-size: 12px; color: var(--ink); padding: 4px 6px;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--panel); cursor: pointer;
+  }
+  .device select:focus { outline: none; border-color: var(--accent); }
+  .device[hidden] { display: none; }
+
   .file {
     display: flex; align-items: center; gap: 7px; color: var(--muted);
     min-width: 0; flex-shrink: 1;
@@ -52,6 +65,11 @@
 
 <span class="spacer"></span>
 
+<div class="device" id="device" hidden>
+  <label for="deviceSelect">Cihaz</label>
+  <select id="deviceSelect"></select>
+</div>
+
 <div class="file empty" id="file" title="">
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
     <path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M13 3v6h6"/>
@@ -66,6 +84,10 @@ const $ = (s) => document.querySelector(s);
 const bridge = window.chrome && window.chrome.webview;
 
 function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+$('#deviceSelect').addEventListener('change', (e) => {
+  post({ type: 'setDevice', index: Number(e.target.value) });
+});
 
 $('#modes').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-mode]');
@@ -83,9 +105,42 @@ if (bridge) {
   });
 }
 
+/* Cihaz listesi saniyede beş kez geliyor ama değişmiyor. Listeyi her seferinde
+   yeniden kurmak, kullanıcı açılır listeyi açmışken onu kapatırdı - imza
+   karşılaştırması bunu önlüyor. */
+let deviceSignature = null;
+
+function renderDevices(msg) {
+  const box = $('#device');
+  const sel = $('#deviceSelect');
+  const list = msg.devices || [];
+
+  box.hidden = list.length === 0;
+  if (box.hidden) return;
+
+  const signature = JSON.stringify(list);
+  if (signature !== deviceSignature) {
+    deviceSignature = signature;
+    sel.innerHTML = '';
+    list.forEach((name, i) => {
+      const o = document.createElement('option');
+      o.value = i;
+      o.textContent = name;
+      sel.appendChild(o);
+    });
+  }
+
+  /* Değeri yalnızca farklıysa yazıyoruz: aynı değeri atamak açık bir listeyi
+     kapatmaz ama gereksiz olay üretir. */
+  const want = String(msg.deviceIndex);
+  if (sel.value !== want) sel.value = want;
+}
+
 function render(msg) {
   for (const b of document.querySelectorAll('#modes button'))
     b.setAttribute('aria-pressed', String(b.dataset.mode === msg.mode));
+
+  renderDevices(msg);
 
   const file = $('#file');
   file.classList.toggle('empty', !msg.fileName);

@@ -156,5 +156,100 @@ namespace GrblPlotter.Tests
             Assert.Equal(run["stateLabel"], top["stateLabel"]);
             Assert.Equal(run["stateTone"], top["stateTone"]);
         }
-    }
+
+        /* ---- cihaz seçimi ---------------------------------------------- */
+
+        [Fact]
+        public void Device_list_and_selection_are_reported()
+        {
+            TestEnv.Reset();
+            var bridge = new TopBarBridge
+            {
+                Devices = new List<string> { "Laser", "Plotter", "Router", "Individually" },
+                DeviceIndex = 2
+            };
+
+            var reply = Send(bridge, "{\"type\":\"load\"}");
+
+            Assert.Equal(2, reply["deviceIndex"]);
+            Assert.Equal(4, ((System.Collections.ICollection)reply["devices"]).Count);
+        }
+
+        [Fact]
+        public void Device_request_reaches_the_form()
+        {
+            TestEnv.Reset();
+            var bridge = new TopBarBridge
+            {
+                Devices = new List<string> { "Laser", "Plotter" },
+                DeviceIndex = 0
+            };
+
+            int asked = -1;
+            bridge.DeviceChanged += (s, i) => asked = i;
+
+            Send(bridge, "{\"type\":\"setDevice\",\"index\":1}");
+
+            Assert.Equal(1, asked);
+        }
+
+        /// <summary>
+        /// Köprü seçimi KENDİ yazmıyor - kip ile aynı gerekçe. Tek doğru kaynak
+        /// sekme kontrolü; form onu değiştirip RefreshTopBar ile geri bildiriyor.
+        /// Köprü kendi kopyasını güncelleseydi, form reddettiğinde bant
+        /// uygulanmamış bir cihazı seçili gösterirdi.
+        /// </summary>
+        [Fact]
+        public void Bridge_does_not_apply_the_device_itself()
+        {
+            TestEnv.Reset();
+            var bridge = new TopBarBridge
+            {
+                Devices = new List<string> { "Laser", "Plotter" },
+                DeviceIndex = 0
+            };
+
+            var reply = Send(bridge, "{\"type\":\"setDevice\",\"index\":1}");
+
+            Assert.Equal(0, reply["deviceIndex"]);
+            Assert.Equal(0, bridge.DeviceIndex);
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(2)]
+        [InlineData(99)]
+        public void Device_outside_the_list_is_refused(int index)
+        {
+            TestEnv.Reset();
+            var bridge = new TopBarBridge { Devices = new List<string> { "Laser", "Plotter" } };
+
+            int raised = 0;
+            bridge.DeviceChanged += (s, i) => raised++;
+
+            var reply = Send(bridge, "{\"type\":\"setDevice\",\"index\":" + index + "}");
+
+            Assert.Equal("error", reply["type"]);
+            Assert.Equal(0, raised);
+        }
+
+        /// <summary>
+        /// Cihaz listesi boşken (form henüz doldurmadıysa) hiçbir seçim
+        /// geçmemeli - aksi halde bant, form hazır olmadan sekme değiştirmeye
+        /// çalışırdı.
+        /// </summary>
+        [Fact]
+        public void No_device_passes_before_the_form_fills_the_list()
+        {
+            TestEnv.Reset();
+            var bridge = new TopBarBridge();
+
+            int raised = 0;
+            bridge.DeviceChanged += (s, i) => raised++;
+
+            var reply = Send(bridge, "{\"type\":\"setDevice\",\"index\":0}");
+
+            Assert.Equal("error", reply["type"]);
+            Assert.Equal(0, raised);
+        }    }
 }

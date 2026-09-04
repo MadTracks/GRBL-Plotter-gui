@@ -35,6 +35,17 @@ namespace GrblPlotter.WebUI
         /// <summary>Kullanici kip degistirdi: "all" | "prepare" | "run".</summary>
         public event EventHandler<string> ModeChanged;
 
+        /// <summary>
+        /// Kullanici cihaz secti (Lazer / Cizici / Freze / Serbest).
+        ///
+        /// KOPRU HICBIR SEY UYGULAMIYOR, yalnizca haber veriyor. Cihaz secimi
+        /// ana penceredeki sekme kontrolunde bir suru sey tetikliyor - arac
+        /// listesi gorunumu, ikinci sekme kontrolunun senkronu, panel
+        /// genislikleri. O mantigin ikinci bir kopyasi olmamali; MainForm
+        /// SelectedIndex'i degistiriyor ve mevcut isleyici isini yapiyor.
+        /// </summary>
+        public event EventHandler<int> DeviceChanged;
+
         /// <summary>Sayfaya gonderilecek durum. MainForm WebPanel.Post'a bagliyor.</summary>
         public event EventHandler<string> StateChanged;
 
@@ -48,6 +59,14 @@ namespace GrblPlotter.WebUI
 
         /// <summary>Yururlukteki kip; MainForm ApplyMode icinde tazeliyor.</summary>
         public string Mode { get; set; } = "all";
+
+        /// <summary>
+        /// Cihaz sekmelerinin etiketleri ve secili olan. MainForm veriyor -
+        /// etiketler resx'ten geliyor, yani dil ayariyla degisiyor ve koprude
+        /// SABIT OLARAK yazilmamalari gerekiyor.
+        /// </summary>
+        public IList<string> Devices { get; set; } = new List<string>();
+        public int DeviceIndex { get; set; } = -1;
 
         public void PushState()
         {
@@ -72,6 +91,9 @@ namespace GrblPlotter.WebUI
                 case "setMode":
                     return js.Serialize(SetMode(Text(Get(msg, "mode"))));
 
+                case "setDevice":
+                    return js.Serialize(SetDevice((int)Num(msg, "index", -1)));
+
                 default:
                     return null;
             }
@@ -93,6 +115,34 @@ namespace GrblPlotter.WebUI
             return BuildState();
         }
 
+        private Dictionary<string, object> SetDevice(int index)
+        {
+            if (index < 0 || index >= Devices.Count)
+            {
+                Logger.Warn("Gecersiz cihaz indeksi: {0}", index);
+                return Failed("geçersiz cihaz: " + index);
+            }
+
+            /* DeviceIndex'i BURADA yazmiyoruz - kip ile ayni gerekce. Tek dogru
+             * kaynak sekme kontrolu; MainForm onu degistirip RefreshTopBar ile
+             * geri bildiriyor. Kopru kendi kopyasini gunceller ve form kabul
+             * etmezse ikisi ayrisir. */
+            DeviceChanged?.Invoke(this, index);
+            return BuildState();
+        }
+
+        /// <summary>
+        /// Sayisal alan - HER ZAMAN InvariantCulture (CLAUDE.md, degismez #4).
+        /// </summary>
+        private static double Num(Dictionary<string, object> p, string key, double fallback)
+        {
+            object raw = Get(p, key);
+            if (raw == null) return fallback;
+            double parsed;
+            return double.TryParse(Text(raw), NumberStyles.Float,
+                                   CultureInfo.InvariantCulture, out parsed) ? parsed : fallback;
+        }
+
         private Dictionary<string, object> BuildState()
         {
             return new Dictionary<string, object>
@@ -101,6 +151,8 @@ namespace GrblPlotter.WebUI
                 { "mode", Mode },
                 { "fileName", ShortName(FilePath) },
                 { "filePath", FilePath ?? "" },
+                { "devices", Devices },
+                { "deviceIndex", DeviceIndex },
                 { "connected", Grbl.isConnected },
                 { "port", Properties.Settings.Default.serialPort1 ?? "" },
                 { "machineState", Grbl.Status.ToString() },
