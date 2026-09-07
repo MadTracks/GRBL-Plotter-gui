@@ -16,6 +16,27 @@
  *  Bu bir urun karari ve zayif noktasi su: hangi ayarin gercekten is basina
  *  degistigine dair OLCUM YOK. Dordu mockup'tan ve sagduyudan. Kullanimda
  *  "buna surekli ayarlara gidiyorum" denen bir ayar cikarsa buraya tasinmali.
+ *
+ *  KATMANLAR ARAC TABLOSUNDAN GELIYOR - denendi, geri alindi (2026-09-05).
+ *
+ *  Mockup'ta "Katmanlar" dosyanin renkleri. Kulagabatan dogru yol Graphic'in
+ *  ice aktarma gruplarini (groupedGraphic) gostermek: her renk/katman icin bir
+ *  kayit, ustelik yol uzunlugunu da tasiyorlar. Yazildi, sonra OLCULDU ve geri
+ *  alindi:
+ *
+ *    - Uygulamanin VARSAYILANI importGroupObjects = false (MainForm.Designer.cs).
+ *      Gruplama kapaliyken GroupAllGraphics false donuyor ve groupedGraphic BOS
+ *      kaliyor. Yani varsayilan kurulumda panel hic satir gostermezdi - bugun
+ *      hic degilse arac tablosunu gosteriyor.
+ *    - 28 golden fixture'in HICBIRI birden fazla grup uretmiyor.
+ *      graphic_grbl_4colors.svg'de dort ayri stroke rengi VAR (olculdu) ama
+ *      cikti tek grup: PenColor="000000". Yani iyilesmeyi gosterecek bir ornek
+ *      bile bulunamadi.
+ *
+ *  Kisacasi degisiklik varsayilan durumda paneli bosaltiyordu ve hicbir durumda
+ *  daha iyi oldugu gosterilemedi. Gruplama acikken gerceki katmanlari gormek
+ *  isteniyorsa once "gruplama acik + cok gruplu bir dosya" ornegi bulunmali;
+ *  o ornek olmadan bu yol tekrar denenmemeli.
  */
 
 using System;
