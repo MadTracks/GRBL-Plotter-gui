@@ -66,6 +66,15 @@
     overflow-wrap: anywhere;
   }
 
+  /* Ayırt edici parça. Etiketin kendisi bu satırı tanımlamıyor, o yüzden
+     başlığın YANINDA ve okunur - alttaki ham ad gibi ikincil değil, çünkü dar
+     pencerede o gizleniyor. */
+  .row .name .dis {
+    display: inline-block; margin-left: 6px; padding: 1px 6px;
+    border-radius: 3px; background: var(--surface); color: var(--muted);
+    font-family: var(--font-mono); font-size: var(--fs-label);
+  }
+
   /* Şüpheli etiket işareti. Küçük ve soluk: uyarı değil, "buna güvenme" notu -
      ekranın %5'i işaretli ve her biri bağırsa ekran okunmaz olurdu. */
   .row .name .guess {
@@ -218,7 +227,66 @@ function dedupe(s) {
     out.push(best);
   }
 
+  disambiguate(out);
   return Object.assign({}, s, { ayarlar: out });
+}
+
+/* 121 AYAR EKRANDA BİRBİRİNDEN AYIRT EDİLEMİYORDU: aynı etiket, aynı sütun
+   başlığı, aynı grup. Üç satır birden "1" yazıyor (kamera renk filtresi:
+   kırmızı, yeşil, mavi), iki satır "Kırpma / Döşeme boyutu genişlik / yükseklik"
+   (TileX ve TileY).
+
+   Ham ayar adı satırın altında yazılı, yani masaüstünde ayırt edilebiliyorlar -
+   ama dar pencerede CSS o satırı gizliyor ve orada gerçekten ayırt edilemez
+   oluyorlar.
+
+   AYIRT EDİCİ PARÇA UYDURULMUYOR, TÜRETİLİYOR: aynı görünen ayarların adlarından
+   ortak ön ek ve ortak son ek atılıyor, geriye kalan farkın kendisi.
+   camFilterRed2/Green2/Blue2 -> "Red"/"Green"/"Blue". importGraphicTileX/Y ->
+   "X"/"Y". Fark boş çıkarsa (bir ad diğerinin öneki ise) tam ad gösteriliyor -
+   yanlış bir şey göstermektense uzun olanı. */
+function disambiguate(list) {
+  const groups = new Map();
+  for (const a of list) {
+    const shown = [(a.labelTr || a.label || a.setting),
+                   (a.ustBaslikTr || a.ustBaslik || ''),
+                   (a.groupLabelTr || a.groupLabel || '')].join('|');
+    const g = groups.get(shown) || [];
+    g.push(a);
+    groups.set(shown, g);
+  }
+
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+
+    const names = g.map(a => a.setting);
+    const pre = commonPrefix(names);
+    const suf = commonSuffix(names.map(n => n.slice(pre)));
+
+    for (const a of g) {
+      const core = suf ? a.setting.slice(pre, a.setting.length - suf) : a.setting.slice(pre);
+      a.ayirtEdici = core || a.setting;
+    }
+  }
+}
+
+/* Ön ek KELİME SINIRINDA kesiliyor. Ham ortak ön ek kelimenin ortasından
+   geçebiliyor: camShapeSizeMax / camShapeSizeMin'in ortak öneki "camShapeSizeM"
+   ve geriye "ax" / "in" kalıyordu - okunmaz. Son büyük harfe geri sarınca
+   "Max" / "Min" oluyor. */
+function commonPrefix(v) {
+  let i = 0;
+  while (i < v[0].length && v.every(x => x[i] === v[0][i])) i++;
+
+  const name = v[0];
+  while (i > 0 && i < name.length && !/[A-Z0-9]/.test(name[i])) i--;
+  return i;
+}
+
+function commonSuffix(v) {
+  let i = 0;
+  while (i < v[0].length && v.every(x => x.length > i && x[x.length - 1 - i] === v[0][v[0].length - 1 - i])) i++;
+  return i;
 }
 let values = {};        // C#'tan gelen anlık değerler
 let current = null;     // seçili sekme (null = hepsi / arama)
@@ -334,6 +402,7 @@ function row(s) {
   const title = s.labelTr || s.label || s.setting;
   name.innerHTML =
       '<span class="t">' + esc(title) + '</span>'
+    + (s.ayirtEdici ? '<span class="dis">' + esc(s.ayirtEdici) + '</span>' : '')
     + (uncertain(s) ? '<span class="guess" title="' + esc(provenance(s)) + '">?</span>' : '')
     + (s.ustBaslikTr || s.ustBaslik
         ? '<span class="col">' + esc(s.ustBaslikTr || s.ustBaslik) + '</span>' : '')
