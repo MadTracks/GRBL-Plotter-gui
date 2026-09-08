@@ -636,6 +636,22 @@ namespace GrblPlotter
         private AForge.Point shapeCenterInPx, picCenter, refPointInPx;
         private bool shapeFound = false;
         private Bitmap original;
+        /// <summary>
+        /// Kamera karesinde sekil arar ve bulunani isaretler.
+        ///
+        /// TANIMA ARTIK BURADA DEGIL: filtreleme, blob bulma ve daire/dortgen
+        /// siniflama Core'daki ShapeDetector'da. Sebep, AForge'un
+        /// degistirilecek olmasi - kutuphaneyi degistirmeden once bugunku
+        /// davranisi testle dondurmek gerekiyordu ve o kod arayuze yapisik
+        /// oldugu surece test edilemezdi.
+        ///
+        /// BURADA KALAN: ayarlari okumak, cizmek ve HANGI seklin secilecegi.
+        /// Sonuncusu bir sunum karari - ve icinde eski bir tuhaflik var, oldugu
+        /// gibi korundu: daireler REFERANS NOKTASINA, dortgenler RESIM
+        /// MERKEZINE gore olculuyor. Iki ayri referans. Bunun kasitli mi yoksa
+        /// yillar once yapilmis bir hata mi oldugu bilinmiyor; degistirmek
+        /// kamerayla dogrulanmasi gereken bir davranis degisikligi olurdu.
+        /// </summary>
         private void ProcessShapeDetection(Bitmap bitmap)
         {	// http://www.aforgenet.com/articles/shape_checker/
 
@@ -644,150 +660,105 @@ namespace GrblPlotter
 
             bool showFiltered = cBShapeShowFilter.Checked;
 
-            // lock image
-            BitmapData bitmapData = bitmap.LockBits(
-                new Rectangle(0, 0, bitmap.Width, bitmap.Height),
-                ImageLockMode.ReadWrite, bitmap.PixelFormat);
-
-            //		HistogramEqualization histoFilter = new HistogramEqualization( );
-            //		histoFilter.ApplyInPlace( bitmapData );
-
-            // step 1 - turn background to black
-            ColorFiltering colorFilter = new ColorFiltering
-            {
-                Red = new IntRange(Properties.Settings.Default.camFilterRed1, Properties.Settings.Default.camFilterRed2),
-                Green = new IntRange(Properties.Settings.Default.camFilterGreen1, Properties.Settings.Default.camFilterGreen2),
-                Blue = new IntRange(Properties.Settings.Default.camFilterBlue1, Properties.Settings.Default.camFilterBlue2),
-                FillOutsideRange = Properties.Settings.Default.camFilterOutside
-            };
-
-            colorFilter.ApplyInPlace(bitmapData);
-
             double blobScaling = cameraScalingFix;
             if (CameraMount == CameraMounting.MoveXY)
             { blobScaling = cameraScalingXy / 2; }
 
             int shapeMin = (int)((float)Properties.Settings.Default.camShapeSizeMin * cameraZoom * blobScaling);
             int shapeMax = (int)((float)Properties.Settings.Default.camShapeSizeMax * cameraZoom * blobScaling);
-            // step 2 - locating objects
-            BlobCounter blobCounter = new BlobCounter
+
+            IReadOnlyList<DetectedShape> shapes = ShapeDetector.Detect(bitmap, new ShapeDetectorRequest
             {
-                FilterBlobs = true,
-                MinHeight = shapeMin,
-                MinWidth = shapeMin,
-                MaxHeight = shapeMax,
-                MaxWidth = shapeMax
-            };
-            //       Logger.Trace("Blob min:{0} max:{1}  scale:{2}",shapeMin,shapeMax,blobScaling);
-
-            blobCounter.ProcessImage(bitmapData);
-
-            Blob[] blobs = blobCounter.GetObjectsInformation();
-            if (blobs.Length == 0)
-            { Logger.Warn("ProcessShapeDetection no blobs found"); return; }
-
-            bitmap.UnlockBits(bitmapData);
-
-            // step 3 - check objects' type and highlight
-            SimpleShapeChecker shapeChecker = new SimpleShapeChecker
-            {
+                RedMin = Properties.Settings.Default.camFilterRed1,
+                RedMax = Properties.Settings.Default.camFilterRed2,
+                GreenMin = Properties.Settings.Default.camFilterGreen1,
+                GreenMax = Properties.Settings.Default.camFilterGreen2,
+                BlueMin = Properties.Settings.Default.camFilterBlue1,
+                BlueMax = Properties.Settings.Default.camFilterBlue2,
+                FillOutsideRange = Properties.Settings.Default.camFilterOutside,
+                MinSize = shapeMin,
+                MaxSize = shapeMax,
                 MinAcceptableDistortion = (float)Properties.Settings.Default.camShapeDist,
-                RelativeDistortionLimit = (float)Properties.Settings.Default.camShapeDistMax
-            };
+                RelativeDistortionLimit = (float)Properties.Settings.Default.camShapeDistMax,
+                DetectCircle = Properties.Settings.Default.camShapeCircle,
+                DetectRectangle = Properties.Settings.Default.camShapeRect
+            });
 
+            if (shapes.Count == 0)
+            {
+                Logger.Warn("ProcessShapeDetection no blobs found");
+                /* Goruntu YINE DE gosterilmeli: eski kod burada return ediyordu
+                 * ve ekranda bir onceki kare kaliyordu. Filtre ayarlanirken
+                 * "hicbir sey bulunamadi" hali de gorulebilmeli. */
+                pictureBoxVideo.Image = showFiltered ? bitmap : original;
+                return;
+            }
 
-            Graphics g;
-            if (showFiltered)
-                g = Graphics.FromImage(bitmap);// (original);  // bitmap
-            else
-                g = Graphics.FromImage(original);// (original);  // bitmap
+            Graphics g = Graphics.FromImage(showFiltered ? bitmap : original);
 
-
-            Pen yellowPen = new Pen(Color.Yellow, 5); // circles
-            Pen redPen = new Pen(Color.Red, 10); // circles
-            Pen greenPen = new Pen(Color.Green, 5);   // known triangle
+            Pen yellowPen = new Pen(Color.Yellow, 5);
+            Pen redPen = new Pen(Color.Red, 10);
 
             double lowestDistance = xmid;
-            double distance;
-            shapeFound = false;
-            //    AForge.Point center;
             double shapeRadius = 1;
+            shapeFound = false;
 
-            for (int i = 0, n = blobs.Length; i < n; i++)
+            foreach (DetectedShape shape in shapes)
             {
-                List<IntPoint> edgePoints = blobCounter.GetBlobsEdgePoints(blobs[i]);
-                if (edgePoints.Count == 0)
-                    continue;
-
-                //    System.Single myRadius;
-                if (Properties.Settings.Default.camShapeCircle && shapeChecker.IsCircle(edgePoints, out AForge.Point center, out System.Single myRadius))
+                if (shape.Kind == DetectedShapeKind.Circle)
                 {
-                    //           Logger.Trace("Shape r:{0}  min:{1}  max:{2}   refPosPx {3:0.0} {4:0.0}   centerPosPx {5:0.0} {6:0.0}", myRadius, shapeMin, shapeMax, refPointInPx.X, refPointInPx.Y, center.X, center.Y);
-                    if ((center.X < 1) || (center.Y < 1))
-                        continue;
                     shapeFound = true;
-                    distance = center.DistanceTo((AForge.Point)refPointInPx);
                     if (!fiducialDetection)
                     {
                         g.DrawEllipse(yellowPen,
-                        (float)(center.X - myRadius), (float)(center.Y - myRadius),
-                        (float)(myRadius * 2), (float)(myRadius * 2));
+                            shape.Center.X - shape.Radius, shape.Center.Y - shape.Radius,
+                            shape.Radius * 2, shape.Radius * 2);
                     }
 
-                    if ((lowestDistance > Math.Abs(distance)))// && (myRadius > shapeMin))
+                    double distance = new AForge.Point(shape.Center.X, shape.Center.Y)
+                                          .DistanceTo(refPointInPx);
+                    if (lowestDistance > Math.Abs(distance))
                     {
                         lowestDistance = Math.Abs(distance);
-                        shapeCenterInPx = center;
-                        shapeRadius = myRadius;
-                        if (showLog) Logger.Trace("Shape r:{0}  min:{1}  max:{2}   refPosPx {3:0.0} {4:0.0}   centerPosPx {5:0.0} {6:0.0}", myRadius, shapeMin, shapeMax, refPointInPx.X, refPointInPx.Y, center.X, center.Y);
+                        shapeCenterInPx = new AForge.Point(shape.Center.X, shape.Center.Y);
+                        shapeRadius = shape.Radius;
+                        if (showLog) Logger.Trace("Shape r:{0}  min:{1}  max:{2}   refPosPx {3:0.0} {4:0.0}   centerPosPx {5:0.0} {6:0.0}", shape.Radius, shapeMin, shapeMax, refPointInPx.X, refPointInPx.Y, shape.Center.X, shape.Center.Y);
                     }
                 }
-                //   List<IntPoint> corners;
-                try
-                {   // ThreadException: Except: Index was out of range. Must be non-negative and less than the size of the collection.
-                    // Parameter name: index Source: mscorlib Target: Void ThrowArgumentOutOfRangeException
-                    if (Properties.Settings.Default.camShapeRect && shapeChecker.IsQuadrilateral(edgePoints, out List<IntPoint> corners))  //.IsConvexPolygon
-                    {
-                        if (corners.Count > 0)
-                        {
-                            IntPoint centxy;        // minxy, maxxy,
-                            if (!fiducialDetection)
-                            { g.DrawPolygon(yellowPen, ToPointsArray(corners)); }
+                else
+                {
+                    if (!fiducialDetection)
+                    { g.DrawPolygon(yellowPen, shape.Corners); }
 
-                            PointsCloud.GetBoundingRectangle(corners, out IntPoint minxy, out IntPoint maxxy);
-                            centxy = (minxy + maxxy) / 2;
-                            if ((centxy.X < 1) || (centxy.Y < 1))
-                                continue;
-                            shapeFound = true;
-                            distance = picCenter.DistanceTo(centxy);// PointsCloud.GetCenterOfGravity(corners));
-                            if (lowestDistance > Math.Abs(distance))
-                            {
-                                lowestDistance = Math.Abs(distance);
-                                shapeCenterInPx = centxy;// PointsCloud.GetCenterOfGravity(corners);
-                                shapeRadius = maxxy.DistanceTo(minxy) / 2;// 50;
-                            }
-                        }
+                    shapeFound = true;
+
+                    /* DIKKAT - dortgende referans picCenter, dairede
+                     * refPointInPx. Eski davranis boyleydi, korunuyor. */
+                    double distance = picCenter.DistanceTo(
+                        new AForge.Point(shape.Center.X, shape.Center.Y));
+                    if (lowestDistance > Math.Abs(distance))
+                    {
+                        lowestDistance = Math.Abs(distance);
+                        shapeCenterInPx = new AForge.Point(shape.Center.X, shape.Center.Y);
+                        shapeRadius = shape.Radius;
                     }
                 }
-                catch (Exception err) { Logger.Error(err, " ProcessShapeDetection get corners "); }
             }
+
             if (shapeFound)
             {
                 g.DrawEllipse(redPen,
-               (float)(shapeCenterInPx.X - shapeRadius * 1.2), (float)(shapeCenterInPx.Y - shapeRadius * 1.2),
-               (float)(shapeRadius * 2.4), (float)(shapeRadius * 2.4));
+                    (float)(shapeCenterInPx.X - shapeRadius * 1.2), (float)(shapeCenterInPx.Y - shapeRadius * 1.2),
+                    (float)(shapeRadius * 2.4), (float)(shapeRadius * 2.4));
                 if (!fiducialDetection)
                     SetToolStrip(Color.Lime, string.Format("Diameter {0:0.0}px {1:0.0}mm   MinPx:{2:0.0}", 2 * shapeRadius, 2 * shapeRadius / cameraScalingFix, (int)((float)Properties.Settings.Default.camShapeSizeMin * cameraZoom * cameraScalingFix)));
             }
 
             yellowPen.Dispose();
             redPen.Dispose();
-            greenPen.Dispose();
             g.Dispose();
-            if (showFiltered)
-                pictureBoxVideo.Image = bitmap;   //BackgroundImage
-            else
-                pictureBoxVideo.Image = original;
+
+            pictureBoxVideo.Image = showFiltered ? bitmap : original;
         }
         // Convert list of AForge.NET's points to array of .NET points
         private static System.Drawing.Point[] ToPointsArray(List<IntPoint> points)
