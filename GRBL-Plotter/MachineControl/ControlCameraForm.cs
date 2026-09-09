@@ -1273,28 +1273,60 @@ namespace GrblPlotter
 			videoSource = new VideoCaptureDevice(videosources[index].MonikerString);
 			((ToolStripMenuItem)camSourceToolStripMenuItem.DropDownItems[index]).Checked = true;
 
+            /*  VideoResolution HER ZAMAN atanmali - atanmamis birakmak "varsayilani
+             *  kullan" degil, "hic kare gelmesin" demek. OLCULDU: OBS Virtual
+             *  Camera'ya AForge ile baglanip cozunurluk atamadan 6 sn beklendi,
+             *  0 kare geldi; caps[0] atanip tekrar denendi, 12 kare geldi. Hata
+             *  da gelmiyor, yani belirti "sessiz siyah ekran".
+             *
+             *  Eski kod yalnizca genisligi TAM 640 olan bir kip bulursa atiyordu
+             *  (cameraResolutionX sabit 640). OBS tek kip bildiriyor: 1920x1080.
+             *  Eslesme olmayinca atama hic yapilmiyordu. Bu OBS'e ozel degil -
+             *  640 genisliginde kip sunmayan her kamera ayni sekilde kararir. */
             try
             {
-                int i;
-                if (videoSource.VideoCapabilities.Length > 0)
+                AForge.Video.DirectShow.VideoCapabilities[] caps = videoSource.VideoCapabilities;
+                int[] widths = new int[caps.Length];
+                for (int i = 0; i < caps.Length; i++)
                 {
-                    for (i = 0; i < videoSource.VideoCapabilities.Length; i++)
-                    {
-                        Logger.Trace("SelectCameraSource {0}) width:{1} height:{2}", i, videoSource.VideoCapabilities[i].FrameSize.Width, videoSource.VideoCapabilities[i].FrameSize.Height);
-                        if (videoSource.VideoCapabilities[i].FrameSize.Width == resolution)
-                        {
-                            videoSource.VideoResolution = videoSource.VideoCapabilities[i];
-                        }
-                    }
+                    widths[i] = caps[i].FrameSize.Width;
+                    Logger.Trace("SelectCameraSource offered {0}x{1}", caps[i].FrameSize.Width, caps[i].FrameSize.Height);
+                }
+
+                /* Secim kurali Core'da (CameraModeChooser) - testi orada. */
+                int pick = CameraModeChooser.PickClosestWidth(widths, resolution);
+                if (pick >= 0)
+                {
+                    videoSource.VideoResolution = caps[pick];
+                    /* Info seviyesinde: bu satir olmadigi icin "neden goruntu yok"
+                     * sorusu log okunarak cevaplanamadi, cihaza disaridan
+                     * baglanarak olculmesi gerekti. */
+                    Logger.Info("SelectCameraSource '{0}' wanted width:{1} -> using {2}x{3}",
+                        videosources[index].Name, resolution, caps[pick].FrameSize.Width, caps[pick].FrameSize.Height);
+                }
+                else
+                {
+                    Logger.Warn("SelectCameraSource '{0}' reports no video capabilities", videosources[index].Name);
                 }
             }
             catch (Exception ex)
             {
                 Logger.Error(ex, "SelectCameraSource - open source ");
             }
+
+            /*  Hata olaylari: eskiden yalnizca NewFrame'e abone olunuyordu, yani
+             *  DirectShow grafigi acilmazsa ekran bos kaliyor ve logda iz kalmiyordu. */
             videoSource.NewFrame += new AForge.Video.NewFrameEventHandler(VideoSource_NewFrame);
+            videoSource.VideoSourceError += VideoSource_Error;
+            videoSource.PlayingFinished += VideoSource_PlayingFinished;
             videoSource.Start();
         }
+
+        private void VideoSource_Error(object sender, AForge.Video.VideoSourceErrorEventArgs e)
+        { Logger.Error("VideoSource error: {0}", e.Description); }
+
+        private void VideoSource_PlayingFinished(object sender, AForge.Video.ReasonToFinishPlaying reason)
+        { Logger.Warn("VideoSource stopped: {0}", reason); }
 
         // change camera rotation
         private void ToolStripTextBox1_KeyUp(object sender, KeyEventArgs e)

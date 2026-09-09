@@ -133,6 +133,7 @@
     <Compile Include="TextGenerator.cs" />
     <Compile Include="ToolChanger.cs" />
     <Compile Include="ToolList.cs" />
+    <Compile Include="CameraModeChooser.cs" />
     <Compile Include="ShapeDetector.cs" />
     <Compile Include="ToolTable.cs" />
     <Compile Include="Vectorize\CsPotrace.cs" />
