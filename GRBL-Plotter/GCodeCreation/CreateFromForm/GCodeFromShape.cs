@@ -108,6 +108,7 @@ namespace GrblPlotter
             Thread.CurrentThread.CurrentCulture = ci;
             Thread.CurrentThread.CurrentUICulture = ci;
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
         }
 
         private void BtnCancel_Click(object sender, EventArgs e)

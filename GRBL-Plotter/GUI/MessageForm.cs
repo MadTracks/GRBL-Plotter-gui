@@ -51,6 +51,7 @@ namespace GrblPlotter
             Thread.CurrentThread.CurrentCulture = ci;
             Thread.CurrentThread.CurrentUICulture = ci;
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
         }
 
         public void ShowMessage(int newWidth, int newHeight, string headline, string text, int delay)

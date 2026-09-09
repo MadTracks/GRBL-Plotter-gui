@@ -159,6 +159,7 @@ namespace GrblPlotter
             Set2ndSerial(handle2);
             Set3rdSerial(handle3);
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
             connection.mParserState.Reset();
             CultureInfo ci = new CultureInfo(Properties.Settings.Default.guiLanguage);
             Thread.CurrentThread.CurrentCulture = ci;

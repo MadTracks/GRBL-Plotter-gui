@@ -155,6 +155,7 @@ namespace GrblPlotter
                 ctm.MenuItems.Add(item.Command);
 
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
         }
 
         private void ControlProcessAutomation_Load(object sender, EventArgs e)

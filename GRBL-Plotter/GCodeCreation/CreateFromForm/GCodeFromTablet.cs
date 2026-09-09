@@ -78,6 +78,7 @@ namespace GrblPlotter
             Thread.CurrentThread.CurrentCulture = ci;
             Thread.CurrentThread.CurrentUICulture = ci;
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
             this.Icon = Properties.Resources.Icon;
         }
 

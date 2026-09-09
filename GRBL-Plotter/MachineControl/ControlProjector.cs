@@ -45,6 +45,7 @@ namespace GrblPlotter
         public ControlProjector()
         {
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
         }
 
         private void ControlProjector_Load(object sender, EventArgs e)

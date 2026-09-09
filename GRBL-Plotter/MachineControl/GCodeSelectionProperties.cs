@@ -66,6 +66,7 @@ namespace GrblPlotter.MachineControl
         public GCodeSelectionProperties()
         {
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
             this.Icon = Properties.Resources.Icon;
             //    BtnAttributeColor.Enable = false;
             //    NudAttributeWidth.Enable = false;

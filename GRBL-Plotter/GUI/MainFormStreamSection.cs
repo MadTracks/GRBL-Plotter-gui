@@ -81,6 +81,7 @@ namespace GrblPlotter.GUI
         public MainFormStreamSection()
         {
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
             this.Icon = Properties.Resources.Icon;  // set icon
         }
 

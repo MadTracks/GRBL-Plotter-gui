@@ -19,6 +19,7 @@ namespace GrblPlotter.MachineControl
         public ControlMoveXY()
         {
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
             joystickXYStep[0] = 0;
             joystickXYStep[1] = (double)Properties.Settings.Default.guiJoystickXYStep1;
             joystickXYStep[2] = (double)Properties.Settings.Default.guiJoystickXYStep2;

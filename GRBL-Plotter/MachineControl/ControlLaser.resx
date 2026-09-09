@@ -232,7 +232,7 @@
     <value>0</value>
   </data>
   <data name="label1.Text" xml:space="preserve">
-    <value>Move X from 0 to</value>
+    <value>X from 0 to</value>
   </data>
   <data name="label1.TextAlign" type="System.Drawing.ContentAlignment, System.Drawing">
     <value>MiddleRight</value>
@@ -553,7 +553,7 @@
     <value>5</value>
   </data>
   <data name="label12.Text" xml:space="preserve">
-    <value>at feed rate F</value>
+    <value>at feed F</value>
   </data>
   <data name="label12.TextAlign" type="System.Drawing.ContentAlignment, System.Drawing">
     <value>MiddleRight</value>
@@ -856,7 +856,7 @@
     <value>0</value>
   </data>
   <data name="label3.Text" xml:space="preserve">
-    <value>From F</value>
+    <value>From</value>
   </data>
   <data name="label3.TextAlign" type="System.Drawing.ContentAlignment, System.Drawing">
     <value>MiddleRight</value>
@@ -1138,7 +1138,7 @@
     <value>5</value>
   </data>
   <data name="label6.Text" xml:space="preserve">
-    <value>From S</value>
+    <value>From</value>
   </data>
   <data name="label6.TextAlign" type="System.Drawing.ContentAlignment, System.Drawing">
     <value>MiddleRight</value>
@@ -1243,7 +1243,7 @@
     <value>10</value>
   </data>
   <data name="label11.Text" xml:space="preserve">
-    <value>at feed rate F</value>
+    <value>at feed F</value>
   </data>
   <data name="label11.TextAlign" type="System.Drawing.ContentAlignment, System.Drawing">
     <value>MiddleRight</value>

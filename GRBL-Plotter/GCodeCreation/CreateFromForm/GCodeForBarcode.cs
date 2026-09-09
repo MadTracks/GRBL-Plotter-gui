@@ -44,6 +44,7 @@ namespace GRBL_Plotter
         {   Logger.Trace("++++++ GCodeForBarcode START ++++++");
             this.Icon = Properties.Resources.Icon;
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
         }
 
         private void GCodeForBarcode_Load(object sender, EventArgs e)

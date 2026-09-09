@@ -38,6 +38,7 @@ namespace GrblPlotter.MachineControl
         {
             this.Icon = Properties.Resources.Icon;
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
         }
 
         private void GrblSetupForm_Load(object sender, EventArgs e)

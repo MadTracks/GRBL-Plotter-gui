@@ -544,7 +544,7 @@
     <value>224, 72</value>
   </data>
   <data name="btnPosUR.Size" type="System.Drawing.Size, System.Drawing">
-    <value>85, 23</value>
+    <value>98, 23</value>
   </data>
   <data name="btnPosUR.TabIndex" type="System.Int32, mscorlib">
     <value>6</value>
@@ -574,7 +574,7 @@
     <value>224, 30</value>
   </data>
   <data name="btnPosLL.Size" type="System.Drawing.Size, System.Drawing">
-    <value>85, 23</value>
+    <value>98, 23</value>
   </data>
   <data name="btnPosLL.TabIndex" type="System.Int32, mscorlib">
     <value>5</value>
@@ -1717,7 +1717,7 @@
     <value>6, 83</value>
   </data>
   <data name="btnInvertZ.Size" type="System.Drawing.Size, System.Drawing">
-    <value>78, 20</value>
+    <value>86, 20</value>
   </data>
   <data name="btnInvertZ.TabIndex" type="System.Int32, mscorlib">
     <value>32</value>

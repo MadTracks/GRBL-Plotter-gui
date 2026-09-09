@@ -59,6 +59,7 @@ namespace GrblPlotter
         public SimpleSerialForm()
         {
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
             timerSerial.Elapsed += TimerSerial_Tick;
             timerSerial.Interval = timerReload;
         }

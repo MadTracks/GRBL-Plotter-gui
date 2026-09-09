@@ -95,6 +95,7 @@ namespace GrblPlotter
             Logger.Trace("++++++ ControlProbing START ++++++");
             this.Icon = Properties.Resources.Icon;
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
         }
 
         private void ControlProbing_Load(object sender, EventArgs e)

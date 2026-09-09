@@ -74,6 +74,7 @@ namespace GrblPlotter
         public ControlJogPathCreator()
         {
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
         }
 
         private void ControlJogPathCreator_Load(object sender, EventArgs e)

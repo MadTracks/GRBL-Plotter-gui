@@ -31,6 +31,7 @@ namespace GrblPlotter
         public ControlStreamingForm()
         {
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
         }
 
         private void StreamingForm_Load(object sender, EventArgs e)

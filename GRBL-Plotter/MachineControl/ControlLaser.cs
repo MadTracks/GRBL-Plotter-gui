@@ -51,6 +51,7 @@ namespace GrblPlotter
             Logger.Trace("++++++ ControlLaser START ++++++");
             this.Icon = Properties.Resources.Icon;
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
         }
 
         private void RunDelay()

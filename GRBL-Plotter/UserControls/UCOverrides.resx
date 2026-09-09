@@ -307,7 +307,7 @@
     <value>No</value>
   </data>
   <data name="LblFeedSet.Size" type="System.Drawing.Size, System.Drawing">
-    <value>33, 13</value>
+    <value>41, 13</value>
   </data>
   <data name="LblFeedSet.TabIndex" type="System.Int32, mscorlib">
     <value>7</value>
@@ -427,7 +427,7 @@
     <value>28, 0</value>
   </data>
   <data name="LblSpindleSet.Size" type="System.Drawing.Size, System.Drawing">
-    <value>33, 13</value>
+    <value>41, 13</value>
   </data>
   <data name="LblSpindleSet.TabIndex" type="System.Int32, mscorlib">
     <value>19</value>
@@ -634,7 +634,7 @@
     <value>28, 0</value>
   </data>
   <data name="LblRapidSet.Size" type="System.Drawing.Size, System.Drawing">
-    <value>33, 13</value>
+    <value>41, 13</value>
   </data>
   <data name="LblRapidSet.TabIndex" type="System.Int32, mscorlib">
     <value>21</value>

@@ -33,6 +33,7 @@ namespace GrblPlotter.GUI
         public Splashscreen()
         {
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
             this.Icon = Properties.Resources.Icon;
         }
 

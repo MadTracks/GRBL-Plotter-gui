@@ -9915,7 +9915,7 @@ select items on next page 'G-Code generation'</value>
     <value>613, 20</value>
   </data>
   <data name="BtnGetFilterSave.Size" type="System.Drawing.Size, System.Drawing">
-    <value>100, 23</value>
+    <value>107, 23</value>
   </data>
   <data name="BtnGetFilterSave.TabIndex" type="System.Int32, mscorlib">
     <value>7</value>
@@ -16959,7 +16959,7 @@ Don't use with "Relative movements"</value>
     <value>312, 74</value>
   </data>
   <data name="btnDeleteToolTable.Size" type="System.Drawing.Size, System.Drawing">
-    <value>100, 23</value>
+    <value>110, 23</value>
   </data>
   <data name="btnDeleteToolTable.TabIndex" type="System.Int32, mscorlib">
     <value>3</value>
@@ -19856,7 +19856,7 @@ M4 Dynamic Laser Power Mode</value>
     <value>164, 56</value>
   </data>
   <data name="BtnOpenLogFile.Size" type="System.Drawing.Size, System.Drawing">
-    <value>107, 23</value>
+    <value>118, 23</value>
   </data>
   <data name="BtnOpenLogFile.TabIndex" type="System.Int32, mscorlib">
     <value>1</value>
@@ -34830,7 +34830,7 @@ Step width  Speed</value>
     <value>6, 16</value>
   </data>
   <data name="tab11gB2lbl1.Size" type="System.Drawing.Size, System.Drawing">
-    <value>365, 26</value>
+    <value>413, 26</value>
   </data>
   <data name="tab11gB2lbl1.TabIndex" type="System.Int32, mscorlib">
     <value>6</value>
@@ -35127,7 +35127,7 @@ Step width  Speed</value>
     <value>4, 386</value>
   </data>
   <data name="btnReloadFile.Size" type="System.Drawing.Size, System.Drawing">
-    <value>250, 23</value>
+    <value>268, 23</value>
   </data>
   <data name="btnReloadFile.TabIndex" type="System.Int32, mscorlib">
     <value>10</value>

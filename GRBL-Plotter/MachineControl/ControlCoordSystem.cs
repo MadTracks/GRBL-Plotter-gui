@@ -41,6 +41,7 @@ namespace GrblPlotter
             Logger.Trace("++++++ ControlCoordSystem START ++++++");
             this.Icon = Properties.Resources.Icon;
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
         }
         private void ControlCoordSystem_Load(object sender, EventArgs e)
         {

@@ -160,6 +160,7 @@ namespace GrblPlotter
             Thread.CurrentThread.CurrentCulture = ci;
             Thread.CurrentThread.CurrentUICulture = ci;
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
 
             GrayValueMap = new List<GrayProp>();
             for (int i = 0; i <= 255; i++)

@@ -31,6 +31,7 @@ namespace GrblPlotter
         public ControlStreamingForm2()
         {
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
         }
         public void ShowOverrideValues(string val)  // get values from Ov Message
         {

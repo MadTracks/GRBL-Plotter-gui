@@ -144,6 +144,7 @@ namespace GrblPlotter
             EventCollector.Init();
 
             InitializeComponent();      // controls
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
             RemoveCursorNavigation(this.Controls);
 
             System.Windows.Forms.Application.ThreadException += new System.Threading.ThreadExceptionEventHandler(Application_ThreadException);

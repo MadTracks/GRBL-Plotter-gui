@@ -43,6 +43,7 @@ namespace GrblPlotter
         public ControlSetupUseCase()
         {
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
             this.Icon = Properties.Resources.Icon;
 
             timer.Elapsed += TimerElapsed;

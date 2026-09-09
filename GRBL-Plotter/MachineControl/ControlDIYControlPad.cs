@@ -54,6 +54,7 @@ namespace GrblPlotter
             Logger.Trace("++++++ ControlDIYControlPad START ++++++");
             this.Icon = Properties.Resources.Icon;
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
         }
 
         private void BtnOpenPort_Click(object sender, EventArgs e)

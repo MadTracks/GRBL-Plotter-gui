@@ -26,6 +26,7 @@ namespace GrblPlotter.MachineControl
         {
             this.Icon = Properties.Resources.Icon;
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
             ToolChanger.Init();
         }
         private void ControlATC_Load(object sender, EventArgs e)

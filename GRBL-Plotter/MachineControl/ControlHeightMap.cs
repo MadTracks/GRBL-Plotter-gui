@@ -527,6 +527,7 @@ namespace GrblPlotter
             Logger.Trace("++++++ ControlHeightMapForm START ++++++");
             this.Icon = Properties.Resources.Icon;
             InitializeComponent();
+            UiTheme.Apply(this);   // sistem arayuz yuzu - bkz. UiTheme
         }
 
         int cntReceived = 0, cntSent = 0;
