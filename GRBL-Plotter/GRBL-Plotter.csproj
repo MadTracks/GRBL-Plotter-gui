@@ -245,6 +245,7 @@
     <Compile Include="WebUI\ImageBridge.cs" />
     <Compile Include="WebUI\CoordSystemBridge.cs" />
     <Compile Include="WebUI\PrepareBridge.cs" />
+    <Compile Include="WebUI\CameraBridge.cs" />
     <Compile Include="WebUI\RunBridge.cs" />
     <Compile Include="WebUI\TopBarBridge.cs" />
     <Compile Include="WebUI\StateNames.cs" />
