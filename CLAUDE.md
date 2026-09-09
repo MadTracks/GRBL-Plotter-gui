@@ -55,12 +55,28 @@ Bunlar tercih değil, kırılırsa iş geri alınır:
    Fabrika ön ayarlarının **dördünden üçü** etkileniyordu.
 
    İki şey bu tuzağı görünmez kılmıştı, ikisi de tekrar edebilir:
-   - **`ControlCameraForm` yapıcısı `Thread.CurrentCulture`'ı arayüz diline
-     ayarlıyor.** Yani bu penceredeki her kültürsüz ayrıştırma canlı bir hata;
-     uygulamanın geri kalanında böyle bir kurulum yok.
+   - **`MainForm` daha açılışta `Thread.CurrentCulture`'ı arayüz diline
+     ayarlıyor** (`MainForm.cs:137`) ve WinForms tek UI ipliğinde çalışıyor —
+     yani bu ayar **bütün uygulamayı** kapsıyor. Aynı deseni kuran 13 yer var;
+     kamera penceresi onlardan yalnızca biri, özel değil. Sonuç: uygulama
+     katmanındaki *her* kültürsüz metin→sayı ayrıştırması, arayüz dili
+     İngilizce değilken canlı bir hatadır.
    - **Aynı dizgeyi iki ayrı dosyadaki iki ayrı `ShapeSetLoad` ayrıştırıyor**
      (`ControlCameraFormMisc.cs`, `ControlSetupForm.cs`). Birini düzeltip
      diğerini unutmak kolay.
+
+   **Tarandı (2026-09-09), başka canlı örnek yok.** `Convert.To*` ve `*.Parse`
+   çağrılarının tamamı çok satırlı gözden geçirildi. Kalanlar zararsız ve
+   sebepleri şöyle: girdisi **sayı** olanlar (fare konumu, piksel boyutu),
+   **16'lık taban** olanlar (`Convert.ToInt32(hex, 16)` — renk kodları), düz
+   rakamlar (baud "115200", düğme adından gelen "1".."4"), yorum satırındaki ölü
+   kod (`ControlLaser.cs:231`) ve vendored `BarcodeLib*` (değişmez #3). WebUI
+   köprülerinin hepsi zaten `InvariantCulture` kullanıyor.
+
+   **Bu tarama tekrar edilebilir olsun diye:** aday listesini `Convert.To*` ve
+   `*.Parse` üzerinde `-A1` ile üret (kültür argümanı çoğu çağrıda bir SONRAKİ
+   satırda — tek satırlık grep yanlış pozitif verir), sonra girdisi metin
+   olmayanları ele.
 
    Ayrıştırma artık `GrblPlotter.Core/StoredNumber.cs`'te ve testli. Düz
    invariant'a geçmek **yetmiyordu**: eski sürümün Türkçe arayüzle kaydettiği
