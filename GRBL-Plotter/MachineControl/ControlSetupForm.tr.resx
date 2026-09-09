@@ -3354,7 +3354,7 @@ Diğer ayarlar genellikle değiştirildiğinde saklanacaktır.</value>
     <comment>TabPage1</comment>
   </data>
   <data name="$this.Text" xml:space="preserve">
-    <value>Kurmak</value>
+    <value>Kurulum</value>
     <comment>Form</comment>
   </data>
   <data name="BtnImportGraphicClipGetOff.Text" xml:space="preserve">

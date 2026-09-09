@@ -149,6 +149,106 @@ namespace GrblPlotter
             showFilteredOn = cBShapeShowFilter.Checked;
             cBShapeDetection.CheckedChanged += (s, e) => shapeDetectionOn = cBShapeDetection.Checked;
             cBShapeShowFilter.CheckedChanged += (s, e) => showFilteredOn = cBShapeShowFilter.Checked;
+
+            InstallLiveStatus();
+        }
+
+        /*  KALICI DURUM GOSTERGESI.
+         *
+         *  NEDEN VAR: "goruntu gelmiyor" teshisi bir kez uc tur surdu ve log
+         *  okumakla, hatta cihaza uygulamanin DISINDAN baglanmakla cozuldu.
+         *  Ekranda su uc bilginin hicbiri yazmiyordu: hangi cihaz, hangi kip,
+         *  kare geliyor mu. Ucu de burada.
+         *
+         *  Mevcut statusStrip GECICI mesaj alani - yarıcap ogretme, fiducial
+         *  ilerlemesi, olculen cap hepsi birbirini eziyor. Bu yuzden kalici
+         *  bilgi oraya yazilamazdi; saga hizali AYRI etiketler eklendi.
+         *
+         *  Etiketler Designer'da degil KODDA olusturuluyor: Designer'a kontrol
+         *  eklemek iki .resx'i de degistirir ve bu depoda resx'ler hassas.
+         *
+         *  KARE SAYACI DISKARD EDILEN KARELERI DE SAYIYOR - bilerek. Soru
+         *  "ekrana ne cizildi" degil, "cihazdan veri geliyor mu". Simulasyon
+         *  kipi kareleri yutarken bile akisin var oldugunu gormek gerekiyor. */
+
+        private int framesArrived;              // Interlocked - AForge iplikinden artiyor
+        private System.Windows.Forms.Timer liveStatusTimer;
+        private ToolStripStatusLabel lblLiveSource;
+        private ToolStripStatusLabel lblLiveFlow;
+
+        private void InstallLiveStatus()
+        {
+            /* Geciciyi yaylandir ki kalici olanlar saga yaslansin. */
+            toolStripStatusLabel1.Spring = true;
+            toolStripStatusLabel1.TextAlign = ContentAlignment.MiddleLeft;
+
+            lblLiveSource = new ToolStripStatusLabel
+            {
+                Name = "lblLiveSource",
+                Alignment = ToolStripItemAlignment.Right,
+                BorderSides = ToolStripStatusLabelBorderSides.Left,
+                BorderStyle = Border3DStyle.Etched
+            };
+            lblLiveFlow = new ToolStripStatusLabel
+            {
+                Name = "lblLiveFlow",
+                Alignment = ToolStripItemAlignment.Right,
+                BorderSides = ToolStripStatusLabelBorderSides.Left,
+                BorderStyle = Border3DStyle.Etched
+            };
+
+            /* Once akis eklenirse sagda o durur; kaynak solunda kalir. */
+            statusStrip1.Items.Add(lblLiveFlow);
+            statusStrip1.Items.Add(lblLiveSource);
+
+            liveStatusTimer = new System.Windows.Forms.Timer(components) { Interval = 1000 };
+            liveStatusTimer.Tick += LiveStatusTimer_Tick;
+            liveStatusTimer.Start();
+        }
+
+        private void LiveStatusTimer_Tick(object sender, EventArgs e)
+        {
+            int fps = Interlocked.Exchange(ref framesArrived, 0);
+
+            lblLiveSource.Text = DescribeSource();
+
+            if (useFreezFrame)
+            {
+                /* Simulasyon kipi kaydediliyor ve pencere acilisinda sessizce
+                 * geri yukleniyor. Menudeki tik yeterli degildi - kullanici da
+                 * ben de bunu kacirdik. Artik ekranda duruyor. */
+                lblLiveFlow.Text = Localization.GetString("cameraStatusSimulated");
+                lblLiveFlow.BackColor = Color.Khaki;
+                lblLiveFlow.ForeColor = Color.Black;
+            }
+            else if (fps > 0)
+            {
+                lblLiveFlow.Text = string.Format(culture, "{0} fps", fps);
+                lblLiveFlow.BackColor = Color.Transparent;
+                lblLiveFlow.ForeColor = SystemColors.ControlText;
+            }
+            else
+            {
+                lblLiveFlow.Text = Localization.GetString("cameraStatusNoFrames");
+                lblLiveFlow.BackColor = Color.LightCoral;
+                lblLiveFlow.ForeColor = Color.Black;
+            }
+        }
+
+        private string DescribeSource()
+        {
+            if (videoSource == null)
+                return Localization.GetString("cameraStatusNoDevice");
+
+            /* VideoResolution null olabilir - ve tam olarak o hal bir kez
+             * "sessiz siyah ekran" uretti (CameraModeChooser'a bak). Onu
+             * gizlemek yerine yaziyoruz. */
+            AForge.Video.DirectShow.VideoCapabilities mode = videoSource.VideoResolution;
+            string size = (mode == null)
+                ? Localization.GetString("cameraStatusNoMode")
+                : string.Format(culture, "{0}x{1}", mode.FrameSize.Width, mode.FrameSize.Height);
+
+            return string.Format(culture, "{0}  {1}", cameraIndexName, size);
         }
 
         /*  Kamera goruntusunun iplik disiplini.
@@ -366,6 +466,10 @@ namespace GrblPlotter
         // event-handler of video - rotate image and display
         void VideoSource_NewFrame(object sender, AForge.Video.NewFrameEventArgs eventArgs)
         {
+            /* useFreezFrame kontrolunden ONCE: atilan kareler de sayilmali,
+             * yoksa "cihazdan veri geliyor mu" sorusu yine cevapsiz kalir. */
+            Interlocked.Increment(ref framesArrived);
+
             if (!useFreezFrame)
             {
                 frameCounter++;

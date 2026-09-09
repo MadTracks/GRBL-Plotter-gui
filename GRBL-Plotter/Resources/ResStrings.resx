@@ -798,4 +798,16 @@ Possible workaround: try to convert object to path.</value>
   <data name="importMessagePDNJErrorMyTrace" xml:space="preserve">
     <value>Error using 'Geometric trace', try to switch off 'Edge smoothing' or use Potrace algorithm instead.</value>
   </data>
+  <data name="cameraStatusNoFrames" xml:space="preserve">
+    <value>NO FRAMES</value>
+  </data>
+  <data name="cameraStatusSimulated" xml:space="preserve">
+    <value>SIMULATED</value>
+  </data>
+  <data name="cameraStatusNoDevice" xml:space="preserve">
+    <value>no camera</value>
+  </data>
+  <data name="cameraStatusNoMode" xml:space="preserve">
+    <value>no mode set</value>
+  </data>
 </root>

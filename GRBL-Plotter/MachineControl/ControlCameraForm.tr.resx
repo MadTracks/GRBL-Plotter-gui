@@ -178,7 +178,7 @@
     <value>menüŞerit1</value>
   </data>
   <data name="setupToolStripMenuItem.Text" xml:space="preserve">
-    <value>Kurmak</value>
+    <value>Kurulum</value>
   </data>
   <data name="simulateCameraToolStripMenuItem.Text" xml:space="preserve">
     <value>Kamerayı simüle et</value>
