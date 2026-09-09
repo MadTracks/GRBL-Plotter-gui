@@ -668,20 +668,24 @@ namespace GrblPlotter
 
         private String ShapeSetSave(string head)
         {
+            /*  DILDEN BAGIMSIZ YAZ. Eskiden ToString() kultursuzdu, yani Turkce
+             *  arayuzde "0,5" yaziliyordu ve ayni dizge Ingilizce arayuzde
+             *  yanlis okunuyordu. Okuma tarafi eski virgullu kayitlari hala
+             *  kabul ediyor (StoredNumber), ama yeni yazilan her sey nokta. */
             string txt = head + "|";
-            txt += hSFilterRed1.Value.ToString() + "|";
-            txt += hSFilterRed2.Value.ToString() + "|";
-            txt += hSFilterGreen1.Value.ToString() + "|";
-            txt += hSFilterGreen2.Value.ToString() + "|";
-            txt += hSFilterBlue1.Value.ToString() + "|";
-            txt += hSFilterBlue2.Value.ToString() + "|";
+            txt += StoredNumber.Format(hSFilterRed1.Value) + "|";
+            txt += StoredNumber.Format(hSFilterRed2.Value) + "|";
+            txt += StoredNumber.Format(hSFilterGreen1.Value) + "|";
+            txt += StoredNumber.Format(hSFilterGreen2.Value) + "|";
+            txt += StoredNumber.Format(hSFilterBlue1.Value) + "|";
+            txt += StoredNumber.Format(hSFilterBlue2.Value) + "|";
             txt += cBFilterOuside.Checked.ToString() + "|";
             txt += cBShapeCircle.Checked.ToString() + "|";
             txt += cBShapeRect.Checked.ToString() + "|";
-            txt += nUDShapeSizeMin.Value.ToString() + "|";
-            txt += nUDShapeSizeMax.Value.ToString() + "|";
-            txt += nUDShapeDistMin.Value.ToString() + "|";
-            txt += nUDShapeDistMax.Value.ToString() + "|";
+            txt += StoredNumber.Format(nUDShapeSizeMin.Value) + "|";
+            txt += StoredNumber.Format(nUDShapeSizeMax.Value) + "|";
+            txt += StoredNumber.Format(nUDShapeDistMin.Value) + "|";
+            txt += StoredNumber.Format(nUDShapeDistMax.Value) + "|";
             textBox3.Text = txt;
             return txt;
         }
@@ -692,24 +696,46 @@ namespace GrblPlotter
             int i = 1;
             try
             {
-                hSFilterRed1.Value = Convert.ToInt16(value[i++]);
-                hSFilterRed2.Value = Convert.ToInt16(value[i++]);
-                hSFilterGreen1.Value = Convert.ToInt16(value[i++]);
-                hSFilterGreen2.Value = Convert.ToInt16(value[i++]);
-                hSFilterBlue1.Value = Convert.ToInt16(value[i++]);
-                hSFilterBlue2.Value = Convert.ToInt16(value[i++]);
+                /*  Kamera penceresindeki ShapeSetLoad ile AYNI hata buradaydi -
+                 *  ayni dizgeyi iki ayri yer ayristiriyor. tr-TR'de "0.5" -> 5.
+                 *  CLAUDE.md degismez #4. */
+                hSFilterRed1.Value = ReadInt(value[i++], hSFilterRed1.Value);
+                hSFilterRed2.Value = ReadInt(value[i++], hSFilterRed2.Value);
+                hSFilterGreen1.Value = ReadInt(value[i++], hSFilterGreen1.Value);
+                hSFilterGreen2.Value = ReadInt(value[i++], hSFilterGreen2.Value);
+                hSFilterBlue1.Value = ReadInt(value[i++], hSFilterBlue1.Value);
+                hSFilterBlue2.Value = ReadInt(value[i++], hSFilterBlue2.Value);
                 cBFilterOuside.Checked = (value[i++] == "True");
                 cBShapeCircle.Checked = (value[i++] == "True");
                 cBShapeRect.Checked = (value[i++] == "True");
-                nUDShapeSizeMin.Value = Convert.ToDecimal(value[i++]);
-                nUDShapeSizeMax.Value = Convert.ToDecimal(value[i++]);
-                nUDShapeDistMin.Value = Convert.ToDecimal(value[i++]);
-                nUDShapeDistMax.Value = Convert.ToDecimal(value[i++]);
+                nUDShapeSizeMin.Value = ReadDecimal(value[i++], nUDShapeSizeMin.Value);
+                nUDShapeSizeMax.Value = ReadDecimal(value[i++], nUDShapeSizeMax.Value);
+                nUDShapeDistMin.Value = ReadDecimal(value[i++], nUDShapeDistMin.Value);
+                nUDShapeDistMax.Value = ReadDecimal(value[i++], nUDShapeDistMax.Value);
                 HsFilterScrollSetLabels();
                 return value[0];
             }
             catch (Exception err) { Logger.Error(err, "ShapeSetLoad "); }
             return "not set";
+        }
+
+        /*  Okunamayan alan mevcut degeri koruyor - bir alani bozuk bir on ayar
+         *  yuzunden butun kontrolleri sifirlamak, kullaniciya sessizce baska
+         *  bir yapilandirma vermek olurdu. */
+        private static int ReadInt(string text, int fallback)
+        {
+            if (StoredNumber.TryParseInt(text, out int value))
+                return value;
+            Logger.Warn("ShapeSetLoad unreadable integer '{0}', keeping {1}", text, fallback);
+            return fallback;
+        }
+
+        private static decimal ReadDecimal(string text, decimal fallback)
+        {
+            if (StoredNumber.TryParse(text, out decimal value))
+                return value;
+            Logger.Warn("ShapeSetLoad unreadable number '{0}', keeping {1}", text, fallback);
+            return fallback;
         }
 
         private void SetLabelParameterSet(int lblSetIndex, string txt)

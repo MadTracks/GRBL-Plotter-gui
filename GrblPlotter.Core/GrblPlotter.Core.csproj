@@ -135,6 +135,7 @@
     <Compile Include="ToolList.cs" />
     <Compile Include="CameraModeChooser.cs" />
     <Compile Include="ShapeDetector.cs" />
+    <Compile Include="StoredNumber.cs" />
     <Compile Include="ToolTable.cs" />
     <Compile Include="Vectorize\CsPotrace.cs" />
     <Compile Include="Vectorize\ImageOutline.cs" />

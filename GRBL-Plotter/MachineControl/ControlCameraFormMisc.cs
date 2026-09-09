@@ -779,25 +779,51 @@ namespace GrblPlotter
             int i = 1;
             try
             {
-                Properties.Settings.Default.camFilterRed1 = Convert.ToInt16(value[i++]);
-                Properties.Settings.Default.camFilterRed2 = Convert.ToInt16(value[i++]);
-                Properties.Settings.Default.camFilterGreen1 = Convert.ToInt16(value[i++]);
-                Properties.Settings.Default.camFilterGreen2 = Convert.ToInt16(value[i++]);
-                Properties.Settings.Default.camFilterBlue1 = Convert.ToInt16(value[i++]);
-                Properties.Settings.Default.camFilterBlue2 = Convert.ToInt16(value[i++]);
+                /*  KULTURSUZ Convert.ToDecimal VARDI - ve isirdi. tr-TR altinda
+                 *  "0.5" -> 5, "2.0" -> 20, cunku nokta binlik ayraci sayiliyor.
+                 *  Uygulamanin KENDI on ayarlari ("Paper", "PCB", "Wood") bu
+                 *  bicimde, yani Turkce arayuzdeki her kullanici bozulma esigini
+                 *  10 kat gevsek aliyordu ve dedektor neredeyse her seyi daire
+                 *  sayiyordu. Hata mesaji yok, sadece yanlis sonuc.
+                 *  CLAUDE.md degismez #4. */
+                Properties.Settings.Default.camFilterRed1 = ReadInt(value[i++], Properties.Settings.Default.camFilterRed1);
+                Properties.Settings.Default.camFilterRed2 = ReadInt(value[i++], Properties.Settings.Default.camFilterRed2);
+                Properties.Settings.Default.camFilterGreen1 = ReadInt(value[i++], Properties.Settings.Default.camFilterGreen1);
+                Properties.Settings.Default.camFilterGreen2 = ReadInt(value[i++], Properties.Settings.Default.camFilterGreen2);
+                Properties.Settings.Default.camFilterBlue1 = ReadInt(value[i++], Properties.Settings.Default.camFilterBlue1);
+                Properties.Settings.Default.camFilterBlue2 = ReadInt(value[i++], Properties.Settings.Default.camFilterBlue2);
                 Properties.Settings.Default.camFilterOutside = (value[i++] == "True");		// true if (value[i++] == "True")
                 Properties.Settings.Default.camShapeCircle = (value[i++] == "True");
                 Properties.Settings.Default.camShapeRect = (value[i++] == "True");
-                Properties.Settings.Default.camShapeSizeMin = Convert.ToDecimal(value[i++]);
-                Properties.Settings.Default.camShapeSizeMax = Convert.ToDecimal(value[i++]);
-                Properties.Settings.Default.camShapeDist = Convert.ToDecimal(value[i++]);
-                Properties.Settings.Default.camShapeDistMax = Convert.ToDecimal(value[i++]);
+                Properties.Settings.Default.camShapeSizeMin = ReadDecimal(value[i++], Properties.Settings.Default.camShapeSizeMin);
+                Properties.Settings.Default.camShapeSizeMax = ReadDecimal(value[i++], Properties.Settings.Default.camShapeSizeMax);
+                Properties.Settings.Default.camShapeDist = ReadDecimal(value[i++], Properties.Settings.Default.camShapeDist);
+                Properties.Settings.Default.camShapeDistMax = ReadDecimal(value[i++], Properties.Settings.Default.camShapeDistMax);
                 Properties.Settings.Default.Save();
             }
             catch (Exception ex)
             {
                 Logger.Error(ex, "ShapeSetLoad ");
             }
+        }
+
+        /*  Okunamayan alan MEVCUT degeri koruyor, sifirlamiyor. Bir on ayarin
+         *  tek alani bozuksa geri kalani yuklenebilmeli; sessizce 0'a dusmek
+         *  ise dedektoru tamamen baska bir sey yapar. */
+        private static int ReadInt(string text, int fallback)
+        {
+            if (StoredNumber.TryParseInt(text, out int value))
+                return value;
+            Logger.Warn("ShapeSetLoad unreadable integer '{0}', keeping {1}", text, fallback);
+            return fallback;
+        }
+
+        private static decimal ReadDecimal(string text, decimal fallback)
+        {
+            if (StoredNumber.TryParse(text, out decimal value))
+                return value;
+            Logger.Warn("ShapeSetLoad unreadable number '{0}', keeping {1}", text, fallback);
+            return fallback;
         }
 
         private void LoadExampleImages()

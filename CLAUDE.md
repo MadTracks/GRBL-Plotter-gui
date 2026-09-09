@@ -47,6 +47,26 @@ Bunlar tercih değil, kırılırsa iş geri alınır:
    drill dosyasında `T1C0.0394` çapı 394 inç okundu, 1 mm'lik delik 10 metre oldu.
    `CultureInvarianceTests` bunu yakalar — yeni importer eklersen o testi de besle.
 
+   **İkinci kez gerçekleşti (2026-09-09), bu kez importer'da değil kamerada.**
+   Şekil ön ayarları tek bir dizgede saklanıyor (`camShapeSet1..4`,
+   `"Paper|0|100|…|0.5|1|"`) ve hem yazan hem okuyan taraf kültürsüzdü. tr-TR'de
+   `Convert.ToDecimal("0.5")` = **5**, `("2.0")` = **20**. Bu değerler dedektörün
+   bozulma eşiklerine gidiyor, yani Türkçe arayüzde eşik 10 kat gevşiyordu.
+   Fabrika ön ayarlarının **dördünden üçü** etkileniyordu.
+
+   İki şey bu tuzağı görünmez kılmıştı, ikisi de tekrar edebilir:
+   - **`ControlCameraForm` yapıcısı `Thread.CurrentCulture`'ı arayüz diline
+     ayarlıyor.** Yani bu penceredeki her kültürsüz ayrıştırma canlı bir hata;
+     uygulamanın geri kalanında böyle bir kurulum yok.
+   - **Aynı dizgeyi iki ayrı dosyadaki iki ayrı `ShapeSetLoad` ayrıştırıyor**
+     (`ControlCameraFormMisc.cs`, `ControlSetupForm.cs`). Birini düzeltip
+     diğerini unutmak kolay.
+
+   Ayrıştırma artık `GrblPlotter.Core/StoredNumber.cs`'te ve testli. Düz
+   invariant'a geçmek **yetmiyordu**: eski sürümün Türkçe arayüzle kaydettiği
+   `"0,5"` invariant'ta *hata atmadan* yine 5 okunur. O yüzden kural "tek ayraç
+   varsa o ondalıktır, ikisi birden varsa reddet".
+
 ## Motoru forma dışarı taşırken üç tuzak
 
 Dört üreteç (metin, barkod, şekil, görüntü) aynı yöntemle taşındı: metni olduğu
