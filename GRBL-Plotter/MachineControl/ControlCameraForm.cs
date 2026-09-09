@@ -142,6 +142,12 @@ namespace GrblPlotter
             Thread.CurrentThread.CurrentUICulture = ci;
             InitializeComponent();
 
+            /*  PILOT: sistem yuzu. 26 formun hicbiri font tanimlamiyordu, yani
+             *  hepsi MS Sans Serif 8.25pt (Windows 98 yuzu) miras aliyordu.
+             *  Once yalnizca bu pencerede deneniyor - toptan uygulamadan once
+             *  goz ile dogrulanmasi gerekiyor (bkz. UiTheme). */
+            UiTheme.Apply(this);
+
             /*  Kare isleyicisi AForge'un ARKA PLAN ipliginde calisiyor ve oradan
              *  onay kutusu okumak yasak. Durumlari burada aynalayip isleyicinin
              *  yalnizca alan okumasini sagliyoruz. */

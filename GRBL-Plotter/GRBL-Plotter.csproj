@@ -427,6 +427,7 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="GUI\MainFormObjects.cs" />
+    <Compile Include="GUI\UiTheme.cs" />
     <Compile Include="MachineControl\ControlCameraForm.cs">
       <SubType>Form</SubType>
     </Compile>
