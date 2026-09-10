@@ -98,6 +98,7 @@ namespace GrblPlotter.Tests
         [InlineData("shapeDetection")]
         [InlineData("showFilter")]
         [InlineData("simulate")]
+        [InlineData("advanced")]
         public void Toggles_are_only_announced(string action)
         {
             var bridge = Ready();
@@ -106,6 +107,7 @@ namespace GrblPlotter.Tests
             if (action == "shapeDetection") bridge.ShapeDetectionRequested += (s, v) => got = v;
             if (action == "showFilter") bridge.ShowFilterRequested += (s, v) => got = v;
             if (action == "simulate") bridge.SimulateRequested += (s, v) => got = v;
+            if (action == "advanced") bridge.AdvancedRequested += (s, v) => got = v;
 
             Send(bridge, "{\"type\":\"action\",\"name\":\"" + action + "\",\"value\":true}");
             Assert.True(got);

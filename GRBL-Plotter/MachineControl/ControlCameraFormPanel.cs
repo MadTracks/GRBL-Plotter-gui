@@ -66,15 +66,75 @@ namespace GrblPlotter
             cameraBridge.PresetRequested += (s, i) => comboBox1.SelectedIndex = i;
             cameraBridge.DeviceRequested += OnPanelDeviceRequested;
             cameraBridge.GoToShapeRequested += (s, e) => BtnAutoCenter_Click(this, EventArgs.Empty);
+            cameraBridge.AdvancedRequested += (s, on) => ShowAdvanced(on, remember: true);
 
             Widen(PanelWidth);
             Controls.Add(cameraPanel);
             Controls.SetChildIndex(cameraPanel, 0);   // en son yerlessin (yukaridaki nota bak)
 
+            /* Kalibrasyon seridi varsayilan olarak KAPALI - "sade ekran" bu
+             * demek. Kullanicinin secimi ayarda saklaniyor; her acilista
+             * yeniden kapatmak, o seridi surekli kullanan birine eziyet olurdu. */
+            advancedTop = pictureBoxVideo.Top;
+            ShowAdvanced(Properties.Settings.Default.cameraShowAdvanced, remember: false);
+
             /* StartAsync bilerek beklenmiyor: yapicida await edilemez ve panel
              * hazir olana kadar form calismaya devam etmeli. Hazir olmayan
              * panele Post sessizce yutuluyor (WebPanel.Post). */
             _ = cameraPanel.StartAsync();
+        }
+
+        private int advancedTop;          // seridin acik halindeki video ust kenari
+        private bool advancedVisible = true;
+
+        /// <summary>
+        /// Kalibrasyon seridini (tabControl1) gosterir ya da gizler.
+        ///
+        /// VIDEO TASINIYOR, BOYUTU DEGISMIYOR - ayrim onemli. Tiklama
+        /// koordinatlari (MouseEventArgs.X ve PointToClient) KONTROL-GORELI,
+        /// yani kutuyu tasimak kalibrasyonu etkilemez; onu bozacak olan
+        /// BOYUT degisikligiydi, cunku cameraScaling piksel/mm oraninda
+        /// saklaniyor. Ilk yazista ikisini birden "dokunma" diye isaretlemistim,
+        /// gereginden fazla temkinliydi.
+        /// </summary>
+        private void ShowAdvanced(bool visible, bool remember)
+        {
+            if (visible == advancedVisible) return;
+            advancedVisible = visible;
+
+            /* Serit gizlenince video menunun hemen altina cikiyor; acilinca
+             * eski yerine donuyor. Fark kadar da pencere kisaliyor - yoksa
+             * altta bos gri bir serit kalirdi. */
+            int openTop = advancedTop;
+            int closedTop = menuStripCamera.Bottom + 3;
+            int delta = openTop - closedTop;
+
+            tabControl1.Visible = visible;
+            pictureBoxVideo.Top = visible ? openTop : closedTop;
+            Heighten(visible ? delta : -delta);
+
+            if (remember)
+            {
+                Properties.Settings.Default.cameraShowAdvanced = visible;
+                Properties.Settings.Default.Save();
+            }
+        }
+
+        /// <summary>Yuksekligi degistirir; Widen ile ayni civileme sorunu.</summary>
+        private void Heighten(int delta)
+        {
+            Size min = MinimumSize, max = MaximumSize;
+            if (delta > 0)
+            {
+                if (max.Height > 0) MaximumSize = new Size(max.Width, max.Height + delta);
+                if (min.Height > 0) MinimumSize = new Size(min.Width, min.Height + delta);
+            }
+            else
+            {
+                if (min.Height > 0) MinimumSize = new Size(min.Width, min.Height + delta);
+                if (max.Height > 0) MaximumSize = new Size(max.Width, max.Height + delta);
+            }
+            Height += delta;
         }
 
         /// <summary>
@@ -141,6 +201,7 @@ namespace GrblPlotter
             cameraBridge.ShapeDiameterMm = (scale > 0) ? (2 * lastShapeRadiusPx / scale) : 0;
 
             cameraBridge.MountText = Localization.GetString(mountingText[(int)CameraMount]);
+            cameraBridge.Advanced = advancedVisible;
             cameraBridge.PushState();
         }
 

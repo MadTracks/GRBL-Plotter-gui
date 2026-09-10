@@ -55,6 +55,12 @@ namespace GrblPlotter.WebUI
 
         public string MountText { get; set; } = "";
 
+        /// <summary>
+        /// Kalibrasyon sekmeleri gorunur mu. Varsayilan KAPALI: ekranin sade
+        /// olmasinin bedeli, nadir kullanilan seyin bir tik uzakta olmasi.
+        /// </summary>
+        public bool Advanced { get; set; }
+
         /* ---- Kopru yalnizca haber verir; uygulamak formun isi ---- */
 
         public event EventHandler<string> StateChanged;
@@ -63,6 +69,7 @@ namespace GrblPlotter.WebUI
         public event EventHandler<bool> SimulateRequested;
         public event EventHandler<int> PresetRequested;
         public event EventHandler<int> DeviceRequested;
+        public event EventHandler<bool> AdvancedRequested;
         public event EventHandler GoToShapeRequested;
 
         public void PushState()
@@ -113,6 +120,9 @@ namespace GrblPlotter.WebUI
                 case "simulate":
                     SimulateRequested?.Invoke(this, Flag(msg));
                     break;
+                case "advanced":
+                    AdvancedRequested?.Invoke(this, Flag(msg));
+                    break;
                 case "selectPreset":
                     {
                         int i = Index(msg, Presets.Count);
@@ -138,7 +148,7 @@ namespace GrblPlotter.WebUI
         }
 
         private static readonly string[] KnownActions =
-        { "shapeDetection", "showFilter", "simulate", "selectPreset", "selectDevice", "goToShape" };
+        { "shapeDetection", "showFilter", "simulate", "advanced", "selectPreset", "selectDevice", "goToShape" };
 
         private static bool Known(string name)
         {
@@ -165,6 +175,7 @@ namespace GrblPlotter.WebUI
                 { "shapeFound", ShapeFound },
                 { "shapeDiameterPx", ShapeDiameterPx },
                 { "shapeDiameterMm", ShapeDiameterMm },
+                { "advanced", Advanced },
                 { "mount", MountText ?? "" }
             };
         }

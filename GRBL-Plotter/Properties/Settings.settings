@@ -143,6 +143,9 @@
     <Setting Name="camFilterGreen2" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">64</Value>
     </Setting>
+    <Setting Name="cameraShowAdvanced" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
     <Setting Name="camFilterOutside" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>
     </Setting>

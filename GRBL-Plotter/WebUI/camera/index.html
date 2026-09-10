@@ -118,6 +118,12 @@
     </div>
   </section>
 
+  <!-- Kalibrasyon seridi varsayilan olarak kapali. Nadir kullaniliyor ve
+       ekranin yarisini yiyordu; bir tik uzakta duruyor. -->
+  <div class="toggle" id="advanced" role="button" tabindex="0" aria-pressed="false">
+    <span>Kalibrasyon araçları</span><span class="state">kapalı</span>
+  </div>
+
 </main>
 
 <script>
@@ -144,6 +150,7 @@ function wireToggle(id, action) {
 wireToggle('shapeDetection', 'shapeDetection');
 wireToggle('showFilter', 'showFilter');
 wireToggle('simulate', 'simulate');
+wireToggle('advanced', 'advanced');
 
 $('preset').addEventListener('change', (e) => act('selectPreset', Number(e.target.value)));
 $('device').addEventListener('change', (e) => act('selectDevice', Number(e.target.value)));
@@ -191,6 +198,7 @@ function render(s) {
   setToggle('simulate', s.simulated);
   setToggle('shapeDetection', s.shapeDetection);
   setToggle('showFilter', s.showFilter);
+  setToggle('advanced', s.advanced);
 
   if (s.shapeFound) {
     const mm = s.shapeDiameterMm ? ('  ' + s.shapeDiameterMm.toFixed(2) + ' mm') : '';

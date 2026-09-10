@@ -590,6 +590,18 @@ namespace GrblPlotter.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool cameraShowAdvanced {
+            get {
+                return ((bool)(this["cameraShowAdvanced"]));
+            }
+            set {
+                this["cameraShowAdvanced"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
         public bool camFilterOutside {
             get {
                 return ((bool)(this["camFilterOutside"]));
