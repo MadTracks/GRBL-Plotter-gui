@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kamera</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<style>
+  /*  Bu panel canli videonun SAGINDA duran dar bir sutun. Video native
+   *  PictureBox olarak kaliyor - koprudden gecmiyor.
+   *
+   *  TEK KAYDIRICI: main. Calistirma panelinde bu ders uc kez ogrenildi -
+   *  sutunlarin kendi "overflow-y" degeri olunca panel kendi kenarindan
+   *  degil sutunun kenarindan kesiliyor. Burada bastan tek kaydirici var.
+   *
+   *  YATAY KAYDIRMA YOK: bir kontrol panelinde yatay kaydirma, dugmenin
+   *  yarisini gorunmez yapmak demek. */
+  body { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+
+  main {
+    flex-grow: 1; min-height: 0;
+    display: flex; flex-direction: column; gap: var(--gap);
+    padding: var(--gap);
+    overflow-x: hidden; overflow-y: auto;
+  }
+
+  .panel { flex-shrink: 0; }          /* kaydirirken panel EZILMESIN */
+  .panel-body { padding: var(--pad-panel); display: grid; gap: 10px; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .row .label { flex-shrink: 0; }
+
+  /* Uzun cihaz adlari sutunu tasirmasin - "OBS Virtual Camera" gibi. */
+  .value {
+    font-family: var(--font-mono); font-size: 12px; color: var(--ink);
+    text-align: right; overflow-wrap: anywhere; min-width: 0;
+  }
+
+  select, .btn { width: 100%; font: inherit; }
+  select {
+    padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--panel); color: var(--ink);
+  }
+
+  /* Anahtar: onay kutusu yerine tikla-degistir satiri. Dar sutunda daha
+     buyuk hedef ve etiketin tamami tiklanabilir. */
+  .toggle {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--panel-alt); cursor: pointer;
+  }
+  .toggle:hover { background: var(--surface); }
+  .toggle .state { font-size: var(--fs-label); font-weight: 600; letter-spacing: .07em;
+                   text-transform: uppercase; color: var(--muted-2); }
+  .toggle[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); }
+  .toggle[aria-pressed="true"] .state { color: var(--accent); }
+
+  .chip { justify-content: center; }
+  .chip.warn { border-color: var(--accent); background: var(--accent-tint); color: var(--accent); }
+  .chip.warn .dot { background: var(--accent); }
+
+  .readout { font-family: var(--font-mono); font-size: 18px; }
+  .muted { color: var(--muted); }
+
+  .btn-primary:disabled, .btn:disabled { opacity: .45; cursor: default; }
+
+  /* Reddedilen eylemin sebebi. Sessizce yutmak, kullaniciyi "bastim ama
+     bir sey olmadi" haline birakir - bu oturumda bir kez yasandi. */
+  #note { min-height: 16px; font-size: 12px; color: var(--alarm); }
+</style>
+</head>
+<body>
+
+<main>
+
+  <section class="panel">
+    <div class="panel-head">Kaynak</div>
+    <div class="panel-body">
+      <select id="device" aria-label="Kamera"></select>
+
+      <div class="row">
+        <span class="label">Kip</span>
+        <span class="value" id="mode">—</span>
+      </div>
+      <div class="row">
+        <span class="label">Akış</span>
+        <span class="value" id="flow">—</span>
+      </div>
+
+      <div class="chip warn" id="simChip" hidden><span class="dot"></span>SİMÜLASYON</div>
+      <div class="toggle" id="simulate" role="button" tabindex="0" aria-pressed="false">
+        <span>Kamerayı simüle et</span><span class="state">kapalı</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">Şekil tanıma</div>
+    <div class="panel-body">
+      <div class="toggle" id="shapeDetection" role="button" tabindex="0" aria-pressed="false">
+        <span>Şekil tanıma</span><span class="state">kapalı</span>
+      </div>
+
+      <select id="preset" aria-label="Filtre ön ayarı"></select>
+
+      <div class="toggle" id="showFilter" role="button" tabindex="0" aria-pressed="false">
+        <span>Filtreyi göster</span><span class="state">kapalı</span>
+      </div>
+
+      <div class="row">
+        <span class="label">Bulunan</span>
+        <span class="readout" id="found">—</span>
+      </div>
+
+      <button class="btn btn-primary" id="goToShape" disabled>Şekle git</button>
+      <div id="note"></div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+/*  Sayfa KOMUT URETMEZ, eylem adi gonderir. Koordinat ya da G-code buradan
+ *  cikmaz; "goToShape" der, hareketi C# yapar. Bu depodaki butun kopruler
+ *  ayni sozlesmede.  */
+
+const post = (msg) => window.chrome.webview.postMessage(JSON.stringify(msg));
+const act  = (name, value) => post({ type: 'action', name, value });
+
+const $ = (id) => document.getElementById(id);
+let state = null;
+
+/* Anahtarlar: tiklama ve klavye (Space/Enter) ayni yolu kullansin - dar
+   sutunda fare disi erisim de calismali. */
+function wireToggle(id, action) {
+  const el = $(id);
+  const fire = () => act(action, el.getAttribute('aria-pressed') !== 'true');
+  el.addEventListener('click', fire);
+  el.addEventListener('keydown', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); fire(); }
+  });
+}
+wireToggle('shapeDetection', 'shapeDetection');
+wireToggle('showFilter', 'showFilter');
+wireToggle('simulate', 'simulate');
+
+$('preset').addEventListener('change', (e) => act('selectPreset', Number(e.target.value)));
+$('device').addEventListener('change', (e) => act('selectDevice', Number(e.target.value)));
+$('goToShape').addEventListener('click', () => act('goToShape', null));
+
+function setToggle(id, on) {
+  const el = $(id);
+  el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  el.querySelector('.state').textContent = on ? 'açık' : 'kapalı';
+}
+
+/* Acilir listeyi yalnizca ICERIGI degistiyse yeniden kur. Her durum
+   itmesinde yeniden kurmak, kullanici listeyi acikken secimi kaydiriyordu. */
+function fillSelect(el, items, index) {
+  const same = el.options.length === items.length &&
+               items.every((t, i) => el.options[i].textContent === t);
+  if (!same) {
+    el.textContent = '';
+    items.forEach((t, i) => {
+      const o = document.createElement('option');
+      o.value = i; o.textContent = t;
+      el.appendChild(o);
+    });
+  }
+  if (index >= 0) el.value = String(index);
+  el.disabled = items.length === 0;
+}
+
+function render(s) {
+  state = s;
+
+  fillSelect($('device'), s.devices || [], s.deviceIndex);
+  fillSelect($('preset'), s.presets || [], s.presetIndex);
+
+  $('mode').textContent = s.mode || 'kip atanmadı';
+
+  /* Akis gostergesi: "kare yok" sessiz siyah ekranin adi. O adin ekranda
+     yazmamasi bu oturumda uc tur teshis surdurdu. */
+  if (s.simulated)      $('flow').textContent = 'simülasyon';
+  else if (s.fps > 0)   $('flow').textContent = s.fps + ' fps';
+  else                  $('flow').textContent = 'KARE YOK';
+  $('flow').style.color = (!s.simulated && !(s.fps > 0)) ? 'var(--alarm)' : '';
+
+  $('simChip').hidden = !s.simulated;
+  setToggle('simulate', s.simulated);
+  setToggle('shapeDetection', s.shapeDetection);
+  setToggle('showFilter', s.showFilter);
+
+  if (s.shapeFound) {
+    const mm = s.shapeDiameterMm ? ('  ' + s.shapeDiameterMm.toFixed(2) + ' mm') : '';
+    $('found').textContent = Math.round(s.shapeDiameterPx) + ' px' + mm;
+    $('found').classList.remove('muted');
+  } else {
+    $('found').textContent = '—';
+    $('found').classList.add('muted');
+  }
+
+  /* MAKINEYI OYNATAN TEK DUGME. Sekil yokken kapali - kopru de ayrica
+     reddediyor, yani sayfaya guvenilmiyor; bu yalnizca gorunur hali. */
+  $('goToShape').disabled = !s.shapeFound;
+  if (s.shapeFound) $('note').textContent = '';
+}
+
+window.chrome.webview.addEventListener('message', (e) => {
+  let msg;
+  try { msg = JSON.parse(e.data); } catch { return; }
+  if (msg.type === 'state') render(msg);
+  else if (msg.type === 'error') $('note').textContent = msg.reason || 'reddedildi';
+});
+
+post({ type: 'load' });
+</script>
+
+</body>
+</html>

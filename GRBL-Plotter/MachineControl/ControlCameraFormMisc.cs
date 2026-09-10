@@ -635,6 +635,11 @@ namespace GrblPlotter
         // Process image
         private AForge.Point shapeCenterInPx, picCenter, refPointInPx;
         private bool shapeFound = false;
+
+        /*  Son bulunan seklin yaricapi. ProcessShapeDetection'da zaten
+         *  hesaplaniyordu ama YEREL degiskendi ve yalnizca durum cubuguna
+         *  yazilip atiliyordu; web paneli de gostermek istiyor. */
+        private double lastShapeRadiusPx;
         private Bitmap original;
         /// <summary>
         /// Kamera karesinde sekil arar ve bulunani isaretler.
@@ -744,6 +749,8 @@ namespace GrblPlotter
                     }
                 }
             }
+
+            lastShapeRadiusPx = shapeFound ? shapeRadius : 0;
 
             if (shapeFound)
             {

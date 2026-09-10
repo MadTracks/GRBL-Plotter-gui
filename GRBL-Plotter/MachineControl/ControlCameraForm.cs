@@ -157,6 +157,7 @@ namespace GrblPlotter
             cBShapeShowFilter.CheckedChanged += (s, e) => showFilteredOn = cBShapeShowFilter.Checked;
 
             InstallLiveStatus();
+            InstallCameraPanel();
         }
 
         /*  KALICI DURUM GOSTERGESI.
@@ -215,6 +216,11 @@ namespace GrblPlotter
         private void LiveStatusTimer_Tick(object sender, EventArgs e)
         {
             int fps = Interlocked.Exchange(ref framesArrived, 0);
+
+            /* Sayac SIFIRLANARAK okundu, yani bir daha okunamaz. Web paneline de
+             * ayni vurusta ayni degeri veriyoruz - ikinci bir Exchange her ikisini
+             * de sifir gosterirdi. */
+            PushCameraPanelState(fps);
 
             lblLiveSource.Text = DescribeSource();
 

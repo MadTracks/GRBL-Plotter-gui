@@ -69,6 +69,17 @@ html, body {
 /* Girdi alanlarında seçim geri açılıyor */
 input, textarea, [contenteditable] { user-select: text; -webkit-user-select: text; }
 
+/*  el.hidden = true GERÇEKTEN gizlesin.
+ *
+ *  Tarayıcının `hidden` için verdiği varsayılan `display: none` bir ÖZNİTELİK
+ *  kuralı; aşağıdaki `.chip { display: flex }` gibi bir SINIF kuralı onu
+ *  özgüllükte yeniyor. Sonuç: `hidden` sessizce hiçbir şey yapmıyor.
+ *
+ *  Ölçüldü: kamera panelinde "SİMÜLASYON" rozeti, simülasyon kapalıyken de
+ *  ekranda duruyordu — hemen altındaki anahtar "kapalı" derken. Aynı tuzak
+ *  ayarlar sayfasında da vardı (`chip.hidden = …`). */
+[hidden] { display: none !important; }
+
 a { color: var(--accent); }
 a:hover { color: #7d400a; }
 
