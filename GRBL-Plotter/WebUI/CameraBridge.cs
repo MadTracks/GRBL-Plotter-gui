@@ -67,6 +67,27 @@ namespace GrblPlotter.WebUI
         /// </summary>
         public bool Advanced { get; set; }
 
+        /* ---- Faz 1: 2-Nokta Vision Registration, Ofset & Sanal Tabla ---- */
+        public string RegMode { get; set; } = "similarity"; // "similarity" | "placement"
+        public double ToolOffsetX { get; set; }
+        public double ToolOffsetY { get; set; }
+        public int OffsetTeachStage { get; set; } // 0 = bos, 1 = bicak noktasi alindi
+        public int DesignMarkCount { get; set; }
+        public string DesignMarksText { get; set; } = "Henüz işaret yok";
+        public bool AlignRunning { get; set; }
+        public string AlignStatus { get; set; } = "";
+        public bool HasAlignResult { get; set; }
+        public double ResultOffsetX { get; set; }
+        public double ResultOffsetY { get; set; }
+        public double ResultAngleDeg { get; set; }
+        public double ResultScalePct { get; set; }
+        public IList<string> ResultWarnings { get; set; } = new List<string>();
+        public bool VirtualSheetEnabled { get; set; }
+        public double VirtualOffsetX { get; set; } = 3.5;
+        public double VirtualOffsetY { get; set; } = -2.0;
+        public double VirtualAngleDeg { get; set; } = 2.8;
+        public double VirtualScale { get; set; } = 1.012;
+
         /* ---- Kopru yalnizca haber verir; uygulamak formun isi ---- */
 
         public event EventHandler<string> StateChanged;
@@ -82,6 +103,16 @@ namespace GrblPlotter.WebUI
         public event EventHandler<double> ScalingRequested;
         public event EventHandler<bool> OverlayRequested;
         public event EventHandler TeachCrosshairRequested;
+        public event EventHandler<string> RegModeRequested;
+        public event EventHandler<Tuple<double, double>> ToolOffsetRequested;
+        public event EventHandler TeachOffsetToolRequested;
+        public event EventHandler TeachOffsetCameraRequested;
+        public event EventHandler AutoMarksRequested;
+        public event EventHandler ClearMarksRequested;
+        public event EventHandler<VirtualSheetConfig> VirtualSheetRequested;
+        public event EventHandler Start2PointAlignRequested;
+        public event EventHandler Stop2PointAlignRequested;
+        public event EventHandler ApplyRegistrationRequested;
 
         public void PushState()
         {
@@ -183,6 +214,56 @@ namespace GrblPlotter.WebUI
                 case "teachCrosshair":
                     TeachCrosshairRequested?.Invoke(this, EventArgs.Empty);
                     break;
+                case "setRegMode":
+                    {
+                        string m = Text(Get(msg, "value")) == "placement" ? "placement" : "similarity";
+                        RegModeRequested?.Invoke(this, m);
+                        break;
+                    }
+                case "setToolOffset":
+                    {
+                        double ox = TryKeyDouble(msg, "x", ToolOffsetX);
+                        double oy = TryKeyDouble(msg, "y", ToolOffsetY);
+                        ToolOffsetRequested?.Invoke(this, Tuple.Create(ox, oy));
+                        break;
+                    }
+                case "teachOffsetTool":
+                    TeachOffsetToolRequested?.Invoke(this, EventArgs.Empty);
+                    break;
+                case "teachOffsetCamera":
+                    TeachOffsetCameraRequested?.Invoke(this, EventArgs.Empty);
+                    break;
+                case "autoMarks":
+                    AutoMarksRequested?.Invoke(this, EventArgs.Empty);
+                    break;
+                case "clearMarks":
+                    ClearMarksRequested?.Invoke(this, EventArgs.Empty);
+                    break;
+                case "setVirtualSheet":
+                    {
+                        var cfg = new VirtualSheetConfig
+                        {
+                            Enabled = msg.ContainsKey("enabled") ? FlagKey(msg, "enabled") : VirtualSheetEnabled,
+                            SheetOffsetX = TryKeyDouble(msg, "offsetX", VirtualOffsetX),
+                            SheetOffsetY = TryKeyDouble(msg, "offsetY", VirtualOffsetY),
+                            SheetAngleDeg = TryKeyDouble(msg, "angleDeg", VirtualAngleDeg),
+                            SheetScale = Math.Max(0.8, Math.Min(1.2, TryKeyDouble(msg, "scale", VirtualScale))),
+                            CameraToToolOffsetX = ToolOffsetX,
+                            CameraToToolOffsetY = ToolOffsetY
+                        };
+                        VirtualSheetRequested?.Invoke(this, cfg);
+                        break;
+                    }
+                case "start2PointAlign":
+                    Start2PointAlignRequested?.Invoke(this, EventArgs.Empty);
+                    break;
+                case "stop2PointAlign":
+                    Stop2PointAlignRequested?.Invoke(this, EventArgs.Empty);
+                    break;
+                case "applyRegistration":
+                    if (!HasAlignResult) return Serialize(Failed("once 2-nokta hizalama calistirin"));
+                    ApplyRegistrationRequested?.Invoke(this, EventArgs.Empty);
+                    break;
             }
 
             return Serialize(BuildState());
@@ -192,7 +273,10 @@ namespace GrblPlotter.WebUI
         {
             "shapeDetection", "showFilter", "simulate", "advanced",
             "selectPreset", "selectDevice", "goToShape",
-            "selectMount", "setRotation", "setScaling", "overlayGraphics", "teachCrosshair"
+            "selectMount", "setRotation", "setScaling", "overlayGraphics", "teachCrosshair",
+            "setRegMode", "setToolOffset", "teachOffsetTool", "teachOffsetCamera",
+            "autoMarks", "clearMarks", "setVirtualSheet",
+            "start2PointAlign", "stop2PointAlign", "applyRegistration"
         };
 
         private static bool Known(string name)
@@ -227,7 +311,26 @@ namespace GrblPlotter.WebUI
                 { "rotationDeg", RotationDeg },
                 { "scalingPxPerMm", ScalingPxPerMm },
                 { "overlayGraphics", OverlayGraphics },
-                { "statusHint", StatusHint ?? "" }
+                { "statusHint", StatusHint ?? "" },
+                { "regMode", RegMode ?? "similarity" },
+                { "toolOffsetX", Math.Round(ToolOffsetX, 2) },
+                { "toolOffsetY", Math.Round(ToolOffsetY, 2) },
+                { "offsetTeachStage", OffsetTeachStage },
+                { "designMarkCount", DesignMarkCount },
+                { "designMarksText", DesignMarksText ?? "" },
+                { "alignRunning", AlignRunning },
+                { "alignStatus", AlignStatus ?? "" },
+                { "hasAlignResult", HasAlignResult },
+                { "resultOffsetX", Math.Round(ResultOffsetX, 2) },
+                { "resultOffsetY", Math.Round(ResultOffsetY, 2) },
+                { "resultAngleDeg", Math.Round(ResultAngleDeg, 3) },
+                { "resultScalePct", Math.Round(ResultScalePct, 2) },
+                { "resultWarnings", ResultWarnings ?? new List<string>() },
+                { "virtualSheetEnabled", VirtualSheetEnabled },
+                { "virtualOffsetX", Math.Round(VirtualOffsetX, 2) },
+                { "virtualOffsetY", Math.Round(VirtualOffsetY, 2) },
+                { "virtualAngleDeg", Math.Round(VirtualAngleDeg, 2) },
+                { "virtualScale", Math.Round(VirtualScale, 4) }
             };
         }
 
@@ -243,9 +346,26 @@ namespace GrblPlotter.WebUI
 
         private static bool Flag(Dictionary<string, object> msg)
         {
-            object raw = Get(msg, "value");
+            return FlagKey(msg, "value");
+        }
+
+        private static bool FlagKey(Dictionary<string, object> msg, string key)
+        {
+            object raw = Get(msg, key);
             if (raw is bool) return (bool)raw;
-            return Text(raw) == "true";
+            return string.Equals(Text(raw), "true", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static double TryKeyDouble(Dictionary<string, object> msg, string key, double fallback)
+        {
+            object raw = Get(msg, key);
+            if (raw == null) return fallback;
+            if (raw is double d && !double.IsNaN(d) && !double.IsInfinity(d)) return d;
+            if (raw is int i) return i;
+            if (raw is decimal dec) return (double)dec;
+            string s = Text(raw).Replace(',', '.');
+            return double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v)
+                && !double.IsNaN(v) && !double.IsInfinity(v) ? v : fallback;
         }
 
         /// <summary>

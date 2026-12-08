@@ -80,6 +80,7 @@ namespace GrblPlotter
                 SetToolStrip(Color.Yellow, "Nişangah merkezini belirlemek için görüntü üzerinde takım ucuna tıklayın.");
                 PushCameraPanelState(lastReportedFps);
             };
+            WireVisionRegistrationEvents();
 
             advancedVisible = Properties.Settings.Default.cameraShowAdvanced;
 
@@ -210,6 +211,7 @@ namespace GrblPlotter
             cameraBridge.OverlayGraphics = showOverlayGraphicsToolStripMenuItem.Checked;
             cameraBridge.StatusHint = toolStripStatusLabel1 != null ? (toolStripStatusLabel1.Text ?? "") : "";
             cameraBridge.Advanced = advancedVisible;
+            PushVisionRegistrationState();
             cameraBridge.PushState();
         }
 

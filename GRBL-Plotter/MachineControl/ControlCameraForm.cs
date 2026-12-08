@@ -519,6 +519,9 @@ namespace GrblPlotter
         }
         private void TimerFreezFrame_Tick(object sender, EventArgs e)
         {
+            if (TryRenderVirtualSheetFrame())
+                return;
+
             if (useFreezFrame)
             {
                 if (exampleFrame == null)

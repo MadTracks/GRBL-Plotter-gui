@@ -267,6 +267,9 @@
     <Compile Include="MachineControl\ControlCameraFormPanel.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="MachineControl\ControlCameraFormRegistration.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="WebUI\CameraBridge.cs" />
     <Compile Include="WebUI\JogWatchdog.cs" />
     <Compile Include="WebUI\RunBridge.cs" />

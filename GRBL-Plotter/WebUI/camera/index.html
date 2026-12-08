@@ -65,6 +65,21 @@
     padding: 6px 8px; border-radius: var(--radius-sm);
     background: var(--panel-alt); border: 1px dashed var(--line);
   }
+  .warn-box {
+    font-size: 11px; color: var(--alarm); line-height: 1.35;
+    padding: 6px 8px; border-radius: var(--radius-sm);
+    background: var(--alarm-tint); border: 1px solid var(--alarm);
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .mini-num { display: flex; flex-direction: column; gap: 2px; }
+  .mini-num label { font-size: 10px; color: var(--muted); }
+  .mini-num input { width: 100%; }
+  .res-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px;
+    font-family: var(--font-mono); font-size: 11.5px;
+    padding: 7px 9px; border-radius: var(--radius-sm);
+    background: var(--panel-alt); border: 1px solid var(--line);
+  }
 
   #note { min-height: 14px; font-size: 11px; color: var(--alarm); }
 </style>
@@ -72,6 +87,58 @@
 <body>
 
 <main>
+
+  <section class="panel">
+    <div class="panel-head">🎯 2-Nokta Hizalama (Regmark)</div>
+    <div class="panel-body">
+      <div class="row">
+        <span class="label">Telafi Kipi</span>
+      </div>
+      <select id="regModeSelect" aria-label="Telafi kipi">
+        <option value="similarity">Benzerlik (Öteleme + Dönme + Ölçek)</option>
+        <option value="placement">Yerleşim / Placement (Öteleme + Dönme)</option>
+      </select>
+
+      <div class="hint-box" id="designMarksText">İşaret yok</div>
+      <div class="grid-2">
+        <button class="btn btn-sm" id="btnAutoMarks" type="button">⊞ Zıt Köşeler</button>
+        <button class="btn btn-sm" id="btnClearMarks" type="button">Temizle</button>
+      </div>
+
+      <button class="btn btn-primary" id="btnStartAlign" type="button">▶ 2-Nokta Otomatik Hizala</button>
+      <button class="btn" id="btnStopAlign" type="button" hidden>⏹ Hizalamayı Durdur</button>
+
+      <div class="res-grid" id="alignResultBox" hidden>
+        <div>ΔX: <strong id="resDx">0</strong> mm</div>
+        <div>ΔY: <strong id="resDy">0</strong> mm</div>
+        <div>Açı: <strong id="resAng">0</strong>°</div>
+        <div>Ölçek: <strong id="resScl">0</strong>%</div>
+      </div>
+
+      <div class="warn-box" id="alignWarnings" hidden></div>
+
+      <button class="btn btn-primary" id="btnApplyReg" type="button" disabled>✓ Hizalamayı G-code'a Uygula</button>
+      <div class="hint-box" id="alignStatus" hidden></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">🧪 Sanal Baskı Tablası (Test)</div>
+    <div class="panel-body">
+      <div class="cam-toggle" id="virtualSheetToggle" role="button" tabindex="0" aria-pressed="false">
+        <span>Sanal tabla (kamerasız test)</span><span class="state">kapalı</span>
+      </div>
+      <div id="virtualSheetFields" hidden>
+        <div class="grid-2">
+          <div class="mini-num"><label>Kayma X (mm)</label><input type="number" id="vsOffX" step="0.5"></div>
+          <div class="mini-num"><label>Kayma Y (mm)</label><input type="number" id="vsOffY" step="0.5"></div>
+          <div class="mini-num"><label>Dönüklük (°)</label><input type="number" id="vsAng" step="0.5"></div>
+          <div class="mini-num"><label>Ölçek (1.00)</label><input type="number" id="vsScale" step="0.005" min="0.85" max="1.15"></div>
+        </div>
+        <button class="btn btn-sm" id="btnApplyVirtual" type="button" style="margin-top:6px;">Sanal Tablayı Güncelle</button>
+      </div>
+    </div>
+  </section>
 
   <section class="panel">
     <div class="panel-head">Kamera Kaynağı</div>
@@ -143,6 +210,19 @@
         <span>Nişangah &amp; çizim katmanı</span><span class="state">açık</span>
       </div>
 
+      <div class="row" style="margin-top:4px;">
+        <span class="label">Kamera–Bıçak Ofseti (mm)</span>
+      </div>
+      <div class="grid-2">
+        <div class="mini-num"><label>Ofset ΔX</label><input type="number" id="toolOffX" step="0.1"></div>
+        <div class="mini-num"><label>Ofset ΔY</label><input type="number" id="toolOffY" step="0.1"></div>
+      </div>
+      <button class="btn btn-sm" id="btnSaveToolOff" type="button">Ofseti Kaydet</button>
+      <div class="grid-2">
+        <button class="btn btn-sm" id="btnTeachTool" type="button">1. Bıçak Noktası</button>
+        <button class="btn btn-sm" id="btnTeachCam" type="button" disabled>2. Kamera Merkezi</button>
+      </div>
+
       <button class="btn" id="teachCrosshairBtn" hidden>✚ Sabit Nişangah Noktası Seç</button>
       <div class="hint-box" id="statusHint">Görüntüye çift tıklayarak ilgili noktaya gidebilirsiniz.</div>
     </div>
@@ -176,6 +256,36 @@ $('device').addEventListener('change', (e) => act('selectDevice', Number(e.targe
 $('mountSelect').addEventListener('change', (e) => act('selectMount', Number(e.target.value)));
 $('goToShape').addEventListener('click', () => act('goToShape', null));
 $('teachCrosshairBtn').addEventListener('click', () => act('teachCrosshair', null));
+
+$('regModeSelect').addEventListener('change', (e) => act('setRegMode', e.target.value));
+$('btnAutoMarks').addEventListener('click', () => act('autoMarks', null));
+$('btnClearMarks').addEventListener('click', () => act('clearMarks', null));
+$('btnStartAlign').addEventListener('click', () => act('start2PointAlign', null));
+$('btnStopAlign').addEventListener('click', () => act('stop2PointAlign', null));
+$('btnApplyReg').addEventListener('click', () => act('applyRegistration', null));
+
+$('btnSaveToolOff').addEventListener('click', () => {
+  post({ type: 'action', name: 'setToolOffset', x: parseFloat($('toolOffX').value) || 0, y: parseFloat($('toolOffY').value) || 0 });
+});
+$('btnTeachTool').addEventListener('click', () => act('teachOffsetTool', null));
+$('btnTeachCam').addEventListener('click', () => act('teachOffsetCamera', null));
+
+function sendVirtualSheet(toggleOn) {
+  post({
+    type: 'action',
+    name: 'setVirtualSheet',
+    enabled: toggleOn,
+    offsetX: parseFloat($('vsOffX').value) || 0,
+    offsetY: parseFloat($('vsOffY').value) || 0,
+    angleDeg: parseFloat($('vsAng').value) || 0,
+    scale: parseFloat($('vsScale').value) || 1.0
+  });
+}
+$('virtualSheetToggle').addEventListener('click', () => {
+  const next = $('virtualSheetToggle').getAttribute('aria-pressed') !== 'true';
+  sendVirtualSheet(next);
+});
+$('btnApplyVirtual').addEventListener('click', () => sendVirtualSheet(true));
 
 $('scalingInput').addEventListener('change', (e) => {
   const v = parseFloat(e.target.value);
@@ -252,6 +362,39 @@ function render(s) {
 
   $('goToShape').disabled = !s.shapeFound;
   if (s.shapeFound) $('note').textContent = '';
+
+  /* ---- Faz 1: 2-Nokta Vision Registration, Ofset & Sanal Tabla ---- */
+  if (s.regMode) $('regModeSelect').value = s.regMode;
+  $('designMarksText').textContent = s.designMarksText || 'İşaret yok';
+  $('btnStartAlign').hidden = !!s.alignRunning;
+  $('btnStopAlign').hidden = !s.alignRunning;
+  $('btnApplyReg').disabled = !s.hasAlignResult || !!s.alignRunning;
+
+  $('alignResultBox').hidden = !s.hasAlignResult;
+  if (s.hasAlignResult) {
+    $('resDx').textContent = (s.resultOffsetX >= 0 ? '+' : '') + Number(s.resultOffsetX || 0).toFixed(2);
+    $('resDy').textContent = (s.resultOffsetY >= 0 ? '+' : '') + Number(s.resultOffsetY || 0).toFixed(2);
+    $('resAng').textContent = (s.resultAngleDeg >= 0 ? '+' : '') + Number(s.resultAngleDeg || 0).toFixed(2);
+    $('resScl').textContent = (s.resultScalePct >= 0 ? '+' : '') + Number(s.resultScalePct || 0).toFixed(2);
+  }
+
+  const warns = s.resultWarnings || [];
+  $('alignWarnings').hidden = warns.length === 0;
+  $('alignWarnings').textContent = warns.join(' • ');
+
+  $('alignStatus').hidden = !s.alignStatus;
+  $('alignStatus').textContent = s.alignStatus || '';
+
+  setToggle('virtualSheetToggle', !!s.virtualSheetEnabled);
+  $('virtualSheetFields').hidden = !s.virtualSheetEnabled;
+  if (document.activeElement !== $('vsOffX') && typeof s.virtualOffsetX === 'number') $('vsOffX').value = s.virtualOffsetX;
+  if (document.activeElement !== $('vsOffY') && typeof s.virtualOffsetY === 'number') $('vsOffY').value = s.virtualOffsetY;
+  if (document.activeElement !== $('vsAng') && typeof s.virtualAngleDeg === 'number') $('vsAng').value = s.virtualAngleDeg;
+  if (document.activeElement !== $('vsScale') && typeof s.virtualScale === 'number') $('vsScale').value = s.virtualScale;
+
+  if (document.activeElement !== $('toolOffX') && typeof s.toolOffsetX === 'number') $('toolOffX').value = s.toolOffsetX;
+  if (document.activeElement !== $('toolOffY') && typeof s.toolOffsetY === 'number') $('toolOffY').value = s.toolOffsetY;
+  $('btnTeachCam').disabled = (s.offsetTeachStage !== 1);
 }
 
 if (window.chrome && window.chrome.webview) {
