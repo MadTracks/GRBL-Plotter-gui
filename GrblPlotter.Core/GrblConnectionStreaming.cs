@@ -817,8 +817,35 @@ namespace GrblPlotter
                         }
                         MarlinPositionDue = false;
                     }
+                    /* 3 eksenli kontrolcude (orn. 3 eksenli grblHAL simulator) desteklenmeyen
+                     * A/B/C tegetsel eksen kelimeleri error:36 verip kontrolcu durumunu bozabilir.
+                     * 4+ eksenli gercek makinede (Grbl.axisCount >= 4) dokunulmaz. */
+                    string compactLine = line.Replace(" ", "");
+                    if (Grbl.axisCount <= 3 && compactLine.Length > 0 && compactLine[0] != '$' && compactLine[0] != '(')
+                    {
+                        string stripped = System.Text.RegularExpressions.Regex.Replace(
+                            compactLine,
+                            @"[ABC][+-]?\d+(?:\.\d+)?",
+                            "",
+                            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                        if (!string.Equals(stripped, compactLine, StringComparison.Ordinal))
+                        {
+                            if (stripped.Length == 0 ||
+                                string.Equals(stripped, "G0", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(stripped, "G00", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(stripped, "G1", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(stripped, "G01", StringComparison.OrdinalIgnoreCase))
+                            {
+                                streamingBuffer.LineWasSent();
+                                streamingStateOld = streamingStateNow;
+                                lengthToSend = streamingBuffer.LengthSent() + 1;
+                                continue;
+                            }
+                            compactLine = stripped;
+                        }
+                    }
                     /* remove spaces from line (in echo, there are also no spaces) */
-                    sendBuffer.Add(line.Replace(" ", ""), streamingBuffer.GetSentLineNr());
+                    sendBuffer.Add(compactLine, streamingBuffer.GetSentLineNr());
                     streamingBuffer.LineWasSent();
                     streamingStateOld = streamingStateNow;
                     lengthToSend = streamingBuffer.LengthSent() + 1;    // update while-variable

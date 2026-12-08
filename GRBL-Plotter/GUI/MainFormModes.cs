@@ -650,6 +650,9 @@ namespace GrblPlotter
 
         private void ReimportInEditor()
         {
+            string previousCode = fCTBCode.Text ?? "";
+            List<string> preservedGroups = WebUI.GeneratorLayerHelper.ExtractAddedGeneratorGroups(previousCode);
+
             if (!string.IsNullOrWhiteSpace(editorBridge.SourceFilePath) && File.Exists(editorBridge.SourceFilePath))
             {
                 LoadFile(editorBridge.SourceFilePath);
@@ -658,13 +661,44 @@ namespace GrblPlotter
             {
                 ReStartConvertFileFromSetup(this, EventArgs.Empty);
             }
+            else if (fCTBCode.LinesCount > 1)
+            {
+                // Kaynak cizim dosyasi olmayan (yalnizca sekil/G-code) semalarda
+                // katman renklerini mevcut G-code uzerinde guncelle.
+                string recolored = WebUI.GeneratorLayerHelper.SyncToolColorsInGCode(previousCode);
+                if (!string.Equals(recolored, previousCode, StringComparison.Ordinal))
+                {
+                    SetFctbCodeText(recolored);
+                    NewCodeEnd();
+                }
+                editorBridge.PushState();
+                return;
+            }
             else
             {
                 ShowWebNotice(
                     "Kaynak Çizim Dosyası Yok",
                     "Bu şemanın kayıtlı kaynak çizim dosyası bulunmuyor (örneğin yalnızca G-code olarak veya eski bir kayıtla oluşturulmuş olabilir). Ayarları yeni bir çizime uygulamak için 'Dosya Seç' düğmesini kullanın.",
                     "warning");
+                editorBridge.PushState();
+                return;
             }
+
+            // Yeniden ice aktarma sonrasinda:
+            // 1) Sonradan eklenmis Sekil/Metin/Barkod gruplarini geri koy (silinmesin)
+            // 2) Katman renk degisikliklerini 2D kanvas PenColor etiketlerine yansit
+            string currentCode = fCTBCode.Text ?? "";
+            string merged = preservedGroups.Count > 0
+                ? WebUI.GeneratorLayerHelper.ReinsertGeneratorGroups(currentCode, preservedGroups)
+                : currentCode;
+            merged = WebUI.GeneratorLayerHelper.SyncToolColorsInGCode(merged);
+
+            if (!string.Equals(merged, currentCode, StringComparison.Ordinal))
+            {
+                SetFctbCodeText(merged);
+                NewCodeEnd();
+            }
+
             editorBridge.PushState();
         }
 
@@ -703,6 +737,17 @@ namespace GrblPlotter
             };
             previewBridge.OpenConnectionRequested += (s, e) => FormOpenWebConnect(null);
             previewBridge.OpenCameraRequested += (s, e) => CameraToolStripMenuItem_Click(this, EventArgs.Empty);
+            previewBridge.OpenMachineLimitsRequested += (s, e) => BeginInvoke((Action)FormOpenWebMachineLimits);
+            WebUI.SettingsBridge.MachineLimitsChanged += (s, e) =>
+            {
+                if (IsDisposed) return;
+                BeginInvoke((Action)(() =>
+                {
+                    VisuGCode.DrawMachineLimit();
+                    pictureBox1.Invalidate();
+                    previewBridge?.PushState();
+                }));
+            };
             previewBridge.ProceedToRunRequested += (s, e) => RequestTransitionToRun();
             previewBridge.GCodeReloadedFromSchema += (s, code) =>
             {

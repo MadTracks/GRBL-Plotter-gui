@@ -248,6 +248,7 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="WebUI\SchemaSettingsSnapshot.cs" />
+    <Compile Include="WebUI\GeneratorLayerHelper.cs" />
     <Compile Include="WebUI\SchemaBridge.cs" />
     <Compile Include="WebUI\SchemaEditorBridge.cs" />
     <Compile Include="WebUI\SchemaQrBridge.cs" />

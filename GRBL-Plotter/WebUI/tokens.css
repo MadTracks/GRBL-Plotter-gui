@@ -416,7 +416,10 @@ textarea.input:focus,
 .toggle {
   position: relative;
   width: 36px;
+  min-width: 36px;
   height: 20px;
+  flex-shrink: 0;
+  padding: 0;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
   background: var(--faint);

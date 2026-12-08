@@ -310,7 +310,7 @@ namespace GrblPlotter
             }
             else if (e.Gc == GuiControl.guiUpdate)
             {
-                ResizeRightSide(string.Format("OnRaiseGuiControlEvent  {0}", sender.ToString()));
+                ResizeRightSide(string.Format("OnRaiseGuiControlEvent  {0}", sender != null ? sender.ToString() : "DeviceProfile"));
                 if (e.IntVal == 13) // generate image data
                 {
                     tC_RouterPlotterLaser.SelectedIndex = tC_RouterPlotterLaser.TabCount - 1;

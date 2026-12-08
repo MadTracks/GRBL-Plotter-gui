@@ -939,13 +939,30 @@ namespace GrblPlotter
         /// </summary>
         private void FormOpenWebSettings(object sender, EventArgs e)
         {
+            FormOpenWebSettingsTab(null);
+        }
+
+        internal void FormOpenWebMachineLimits()
+        {
+            FormOpenWebSettingsTab("machineLimits");
+        }
+
+        private void FormOpenWebSettingsTab(string initialTab)
+        {
+            string url = string.IsNullOrEmpty(initialTab)
+                ? "settings/index.html"
+                : ("settings/index.html?tab=" + Uri.EscapeDataString(initialTab));
+
             if (_websettings_form == null)
             {
-                _websettings_form = new WebUI.WebPanelForm("Ayarlar", "settings/index.html");
+                _websettings_form = new WebUI.WebPanelForm("Ayarlar", url);
                 _websettings_form.FormClosed += (s, a) =>
                 {
                     // Eski form da kapanista diske yaziyor; ayni davranis.
                     WebUI.SettingsBridge.Persist();
+                    VisuGCode.DrawMachineLimit();
+                    pictureBox1.Invalidate();
+                    previewBridge?.PushState();
                     _websettings_form = null;
                 };
                 _websettings_form.MessageReceived += (s, json) =>
@@ -959,6 +976,9 @@ namespace GrblPlotter
             {
                 _websettings_form.Visible = true;
                 _websettings_form.WindowState = FormWindowState.Normal;
+                _websettings_form.BringToFront();
+                if (string.Equals(initialTab, "machineLimits", StringComparison.OrdinalIgnoreCase))
+                    _websettings_form.Post("{\"type\":\"selectTab\",\"tab\":\"__machineLimits__\"}");
             }
         }
 

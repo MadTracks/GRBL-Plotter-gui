@@ -86,7 +86,9 @@ namespace GrblPlotter.WebUI
                     { "wlanPass", s.importBarcode2DWlanPass },
                     { "scanGap2d", (double)s.importBarcode2DScanGap },
                     { "pixelsPerModule", (int)s.importBarcode2DLines },
-                    { "border2d", s.importBarcode2DBorder } } }
+                    { "border2d", s.importBarcode2DBorder } } },
+                { "layers", GeneratorLayerHelper.BuildLayersPayload() },
+                { "toolCatalog", GeneratorLayerHelper.BuildToolCatalogPayload() }
             };
         }
 
@@ -129,7 +131,7 @@ namespace GrblPlotter.WebUI
             Save1D(p, text, request);
 
             double width = BarcodeGenerator.Create1D(request);
-            return Done(width);
+            return Done(width, p);
         }
 
         private static void Save1D(Dictionary<string, object> p, string text, Barcode1DRequest request)
@@ -171,7 +173,7 @@ namespace GrblPlotter.WebUI
                     Border = Flag(p, "border", false)
                 });
 
-                return Done(width);
+                return Done(width, p);
             }
         }
 
@@ -220,14 +222,30 @@ namespace GrblPlotter.WebUI
 
         /* ---- ortak ---- */
 
-        private Dictionary<string, object> Done(double width)
+        private Dictionary<string, object> Done(double width, Dictionary<string, object> p = null)
         {
+            ToolProperty targetTool = null;
+            if (p != null)
+            {
+                int targetToolNr = (int)Number(p, "targetToolNr", 0);
+                string newToolType = Text(Get(p, "newToolType"), "pen");
+                targetTool = GeneratorLayerHelper.ResolveOrCreateTool(targetToolNr, newToolType, out _);
+                if (targetTool != null && Graphic.GCode != null)
+                {
+                    string retagged = GeneratorLayerHelper.RetagGCodeForTool(Graphic.GCode.ToString(), targetTool);
+                    Graphic.GCode.Clear();
+                    Graphic.GCode.Append(retagged);
+                }
+            }
+
             int lines = Graphic.GCode != null ? Graphic.GCode.ToString().Split('\n').Length : 0;
             Generated?.Invoke(this, EventArgs.Empty);
 
             return new Dictionary<string, object> {
                 { "type", "generated" }, { "ok", true },
-                { "lines", lines }, { "width", width } };
+                { "lines", lines }, { "width", width },
+                { "layers", GeneratorLayerHelper.BuildLayersPayload() },
+                { "selectedToolNr", targetTool != null ? (int)targetTool.ToolNr : 0 } };
         }
 
         private static Dictionary<string, object> Failed(string reason)

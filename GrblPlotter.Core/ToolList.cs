@@ -474,68 +474,73 @@ namespace GrblPlotter
             {
                 try
                 {
-                    XmlReader reader = XmlReader.Create(FileName, settings);
-                    int device = 0;
-                    XyzPoint positionOffset = new XyzPoint((double)ImportSettings.Current.toolTableOffsetX, (double)ImportSettings.Current.toolTableOffsetY, (double)ImportSettings.Current.toolTableOffsetZ, (double)ImportSettings.Current.toolTableOffsetA);
-
-                    while (reader.Read())
+                    // UTF-8 dosyada eski kayitlardan kalan encoding="utf-16" basligi varsa
+                    // XmlReader.Create(FileName) kodlama uyusmazligi atiyordu; StringReader
+                    // uzerinden okumak hem eski hem yeni dosyalari hatasiz yukler.
+                    string xmlContent = File.ReadAllText(FileName, System.Text.Encoding.UTF8);
+                    using (var sr = new StringReader(xmlContent))
+                    using (XmlReader reader = XmlReader.Create(sr, settings))
                     {
-                        if (!reader.IsStartElement())
-                            continue;
-                        switch (reader.Name)
-                        {
-                            case "ToolList":
-                                if (log) Logger.Trace("XMLread ToolList: {0}   {1}    isCurrent:{2}", reader["Device"], reader["Amount"], isCurrent);
-                                if (!isCurrent) // switch to device, from which the settings where saved from
-                                    DeviceProfile.SetSelectedDeviceName(XML.GetString(reader, "Device", ""));
-                                break;
-                            case "ToolChange":
-                                if (log) Logger.Trace("XMLread ToolChange: {0}   {1}   {2}   {3}  ", reader["Off-X"], reader["Off-Y"], reader["Off-Z"], reader["Off-A"]);
-                                break;
-                            case "Tool":
-                                if (log) Logger.Trace("XMLread Tool: {0,3}   {1}   {2}   {3}  '{4}'", reader["Nr"], reader["Color"], reader["Width"], reader["Layer"], reader["Name"]);
-                                toolListArray.Add(new ToolProperty());
-                                toolCnt = toolListArray.Count - 1;
-                                toolListArray[toolCnt].ToolNr = (short)XML.GetInt(reader, "Nr", 1);
-                                if ((reader["Color"] != null) && (reader["Color"].Length > 0))
-                                {
-                                    string col = reader["Color"].Trim();
-                                    toolListArray[toolCnt].GroupColor = Colors.TryConvertColor(col);
-                                }
+                        int device = 0;
+                        XyzPoint positionOffset = new XyzPoint((double)ImportSettings.Current.toolTableOffsetX, (double)ImportSettings.Current.toolTableOffsetY, (double)ImportSettings.Current.toolTableOffsetZ, (double)ImportSettings.Current.toolTableOffsetA);
 
-                                toolListArray[toolCnt].GroupWidth = XML.GetFloat(reader, "Width", 1);
-                                toolListArray[toolCnt].GroupLayer = XML.GetString(reader, "Layer", "not set");
-                                toolListArray[toolCnt].ToolName = XML.GetString(reader, "Name", "Default black");
-                                toolListArray[toolCnt].ToolType = XML.GetString(reader, "Type", "pen");
-                                toolListArray[toolCnt].Gcode = XML.GetString(reader, "Gcode", "");
-                                break;
-                            case "Laser":
-                                device = 0;
-                                toolListArray[toolCnt].Laser.ReadXML(reader);
-                                break;
-                            case "Plotter":
-                                device = 1;
-                                toolListArray[toolCnt].Plotter.ReadXML(reader);
-                                break;
-                            case "Router":
-                                device = 2;
-                                toolListArray[toolCnt].Router.ReadXML(reader);
-                                break;
-                            case "Position":
-                             //   toolListArray[toolCnt].ReadPositionXML(reader);
-                                //        if (device == 0) { toolPositionArray[toolCnt].Laser.ReadPositionXML(reader); }
-                                //        else if (device == 1) { toolPositionArray[toolCnt].Plotter.ReadPositionXML(reader); }
-                                //        else if (device == 2) { toolPositionArray[toolCnt].Router.ReadPositionXML(reader); }
-                                break;
-                            case "HatchFill":
-                                if (device == 0) { toolListArray[toolCnt].Laser.ReadFillXML(reader); }
-                                else if (device == 1) { toolListArray[toolCnt].Plotter.ReadFillXML(reader); }
-                                else if (device == 2) { toolListArray[toolCnt].Router.ReadFillXML(reader); }
-                                break;
+                        while (reader.Read())
+                        {
+                            if (!reader.IsStartElement())
+                                continue;
+                            switch (reader.Name)
+                            {
+                                case "ToolList":
+                                    if (log) Logger.Trace("XMLread ToolList: {0}   {1}    isCurrent:{2}", reader["Device"], reader["Amount"], isCurrent);
+                                    if (!isCurrent) // switch to device, from which the settings where saved from
+                                        DeviceProfile.SetSelectedDeviceName(XML.GetString(reader, "Device", ""));
+                                    break;
+                                case "ToolChange":
+                                    if (log) Logger.Trace("XMLread ToolChange: {0}   {1}   {2}   {3}  ", reader["Off-X"], reader["Off-Y"], reader["Off-Z"], reader["Off-A"]);
+                                    break;
+                                case "Tool":
+                                    if (log) Logger.Trace("XMLread Tool: {0,3}   {1}   {2}   {3}  '{4}'", reader["Nr"], reader["Color"], reader["Width"], reader["Layer"], reader["Name"]);
+                                    toolListArray.Add(new ToolProperty());
+                                    toolCnt = toolListArray.Count - 1;
+                                    toolListArray[toolCnt].ToolNr = (short)XML.GetInt(reader, "Nr", 1);
+                                    if ((reader["Color"] != null) && (reader["Color"].Length > 0))
+                                    {
+                                        string col = reader["Color"].Trim();
+                                        toolListArray[toolCnt].GroupColor = Colors.TryConvertColor(col);
+                                    }
+
+                                    toolListArray[toolCnt].GroupWidth = XML.GetFloat(reader, "Width", 1);
+                                    toolListArray[toolCnt].GroupLayer = XML.GetString(reader, "Layer", "not set");
+                                    toolListArray[toolCnt].ToolName = XML.GetString(reader, "Name", "Default black");
+                                    toolListArray[toolCnt].ToolType = XML.GetString(reader, "Type", "pen");
+                                    toolListArray[toolCnt].Gcode = XML.GetString(reader, "Gcode", "");
+                                    break;
+                                case "Laser":
+                                    device = 0;
+                                    toolListArray[toolCnt].Laser.ReadXML(reader);
+                                    break;
+                                case "Plotter":
+                                    device = 1;
+                                    toolListArray[toolCnt].Plotter.ReadXML(reader);
+                                    break;
+                                case "Router":
+                                    device = 2;
+                                    toolListArray[toolCnt].Router.ReadXML(reader);
+                                    break;
+                                case "Position":
+                                 //   toolListArray[toolCnt].ReadPositionXML(reader);
+                                    //        if (device == 0) { toolPositionArray[toolCnt].Laser.ReadPositionXML(reader); }
+                                    //        else if (device == 1) { toolPositionArray[toolCnt].Plotter.ReadPositionXML(reader); }
+                                    //        else if (device == 2) { toolPositionArray[toolCnt].Router.ReadPositionXML(reader); }
+                                    break;
+                                case "HatchFill":
+                                    if (device == 0) { toolListArray[toolCnt].Laser.ReadFillXML(reader); }
+                                    else if (device == 1) { toolListArray[toolCnt].Plotter.ReadFillXML(reader); }
+                                    else if (device == 2) { toolListArray[toolCnt].Router.ReadFillXML(reader); }
+                                    break;
+                            }
                         }
                     }
-                    reader.Close();
-                    reader.Dispose();
                 }
                 catch (Exception err)
                 { Logger.Error(err, "ReadXML nok"); }
@@ -617,29 +622,32 @@ namespace GrblPlotter
 
         public static string WriteXMLToString()
         {
-            var sb = new System.Text.StringBuilder();
-            var set = new XmlWriterSettings { Indent = true, OmitXmlDeclaration = false };
-            XmlWriter w = XmlWriter.Create(sb, set);
-            try
+            var utf8NoBom = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+            var set = new XmlWriterSettings { Indent = true, OmitXmlDeclaration = false, Encoding = utf8NoBom };
+            using (var ms = new MemoryStream())
             {
-                w.WriteStartDocument();
-                w.WriteStartElement("ToolList");
-                w.WriteAttributeString("Device", DeviceProfile.GetSelectedDeviceName());
-                w.WriteAttributeString("Amount", toolListArray.Count.ToString(CultureInfo.InvariantCulture));
-                for (int i = 0; i < toolListArray.Count; i++)
+                XmlWriter w = XmlWriter.Create(ms, set);
+                try
                 {
-                    ToolProperty tp = toolListArray[i];
-                    tp.WriteXML(ref w);
+                    w.WriteStartDocument();
+                    w.WriteStartElement("ToolList");
+                    w.WriteAttributeString("Device", DeviceProfile.GetSelectedDeviceName());
+                    w.WriteAttributeString("Amount", toolListArray.Count.ToString(CultureInfo.InvariantCulture));
+                    for (int i = 0; i < toolListArray.Count; i++)
+                    {
+                        ToolProperty tp = toolListArray[i];
+                        tp.WriteXML(ref w);
+                    }
+                    w.WriteEndElement();
+                    w.Flush();
                 }
-                w.WriteEndElement();
-                w.Flush();
+                finally
+                {
+                    w.Close();
+                    w.Dispose();
+                }
+                return utf8NoBom.GetString(ms.ToArray());
             }
-            finally
-            {
-                w.Close();
-                w.Dispose();
-            }
-            return sb.ToString();
         }
     }
 
@@ -705,7 +713,7 @@ namespace GrblPlotter
         public void ReadXML(XmlReader reader)
         {
             if (log) Logger.Trace("XMLread Tool: {0}   {1}   {2}   {3}  '{4}'", reader["FeedXY"], reader["FeedZ"], reader["FinalZ"], reader["SaveZ"], reader["FinalS"]);
-            if (reader["Diameter"].Length > 0) { Diameter = XML.GetFloat(reader, "Diameter", 1); }
+            if (!string.IsNullOrEmpty(reader["Diameter"])) { Diameter = XML.GetFloat(reader, "Diameter", 1); }
 
             FeedXY = XML.GetFloat(reader, "FeedXY", 101);
             FeedZ = XML.GetFloat(reader, "FeedZ", 101);

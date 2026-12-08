@@ -540,8 +540,8 @@ namespace GrblPlotter
             _webcanvasmenu_form = null;
 
             bool isEditorMode = (uiMode == UiMode.Editor);
-            int menuHeight = isEditorMode ? 276 : 138;
-            int menuWidth = 248;
+            int menuHeight = isEditorMode ? 360 : 172;
+            int menuWidth = 264;
 
             Rectangle workingArea = Screen.FromPoint(screenPos).WorkingArea;
             int x = Math.Min(screenPos.X, workingArea.Right - menuWidth - 4);
@@ -580,6 +580,18 @@ namespace GrblPlotter
                         { "hasSelection", figureIsMarked },
                         { "connected", Grbl.isConnected }
                     }));
+                }
+                else if (t == "resize")
+                {
+                    if (msg.TryGetValue("height", out object hObj) &&
+                        int.TryParse(Convert.ToString(hObj, CultureInfo.InvariantCulture), NumberStyles.Integer, CultureInfo.InvariantCulture, out int cssH))
+                    {
+                        float dpiScale = popup.DeviceDpi > 0 ? popup.DeviceDpi / 96f : 1f;
+                        int targetH = Math.Min(workingArea.Height - 16, Math.Max(80, (int)Math.Ceiling(cssH * dpiScale) + 4));
+                        popup.Height = targetH;
+                        if (popup.Bottom > workingArea.Bottom - 4)
+                            popup.Top = Math.Max(workingArea.Top + 4, workingArea.Bottom - targetH - 4);
+                    }
                 }
                 else if (t == "close")
                 {

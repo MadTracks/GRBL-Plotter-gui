@@ -126,7 +126,9 @@ namespace GrblPlotter.WebUI
                 { "device", new Dictionary<string, object> {
                     { "isDevice", IsDevice },
                     { "name", DeviceProfile.GetSelectedDeviceName() },
-                    { "toolDiameter", DeviceProfile.GetActualToolDiameter() } } }
+                    { "toolDiameter", DeviceProfile.GetActualToolDiameter() } } },
+                { "layers", GeneratorLayerHelper.BuildLayersPayload() },
+                { "toolCatalog", GeneratorLayerHelper.BuildToolCatalogPayload() }
             };
         }
 
@@ -156,8 +158,23 @@ namespace GrblPlotter.WebUI
 
             SaveValues(request);
 
+            int targetToolNr = (int)Number(payload, "targetToolNr", 0);
+            string newToolType = Text(Get(payload, "newToolType"), "pen");
+            ToolProperty targetTool = GeneratorLayerHelper.ResolveOrCreateTool(targetToolNr, newToolType, out _);
+            if (targetTool != null)
+            {
+                request.PenColorHtml = GeneratorLayerHelper.ToHex6(targetTool.GroupColor);
+            }
+
             if (!TextGenerator.Create(request))
                 return Failed("uretim yapilamadi");
+
+            if (targetTool != null && Graphic.GCode != null)
+            {
+                string retagged = GeneratorLayerHelper.RetagGCodeForTool(Graphic.GCode.ToString(), targetTool);
+                Graphic.GCode.Clear();
+                Graphic.GCode.Append(retagged);
+            }
 
             int lines = Graphic.GCode != null
                       ? Graphic.GCode.ToString().Split('\n').Length
@@ -169,7 +186,9 @@ namespace GrblPlotter.WebUI
 
             return new Dictionary<string, object> {
                 { "type", "generated" }, { "ok", true },
-                { "lines", lines }, { "missing", new string(missing) } };
+                { "lines", lines }, { "missing", new string(missing) },
+                { "layers", GeneratorLayerHelper.BuildLayersPayload() },
+                { "selectedToolNr", targetTool != null ? (int)targetTool.ToolNr : 0 } };
         }
 
         private TextGeneratorRequest BuildRequest(Dictionary<string, object> p)

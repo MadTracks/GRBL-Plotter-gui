@@ -290,7 +290,11 @@ function commonSuffix(v) {
   return i;
 }
 let values = {};        // C#'tan gelen anlık değerler
-let current = null;     // seçili sekme (null = hepsi / arama)
+let machineInfo = { connected: false, posX: 0, posY: 0, mposX: 0, mposY: 0, grblMaxX: 0, grblMaxY: 0 };
+let taughtCorner1 = null;
+let taughtCorner2 = null;
+let pendingTeachSlot = 0; // 1 | 2
+let current = (new URLSearchParams(location.search).get('tab') === 'machineLimits') ? '__machineLimits__' : null;
 let query = '';
 let onlyChanged = false;  // "varsayılandan farklı olanlar" süzgeci
 
@@ -306,7 +310,33 @@ function status(text, isError) {
 if (bridge) {
   bridge.addEventListener('message', (e) => {
     let msg; try { msg = JSON.parse(e.data); } catch { return; }
-    if (msg.type === 'values') { values = msg.values || {}; render(); }
+    if (msg.type === 'values') {
+      values = msg.values || {};
+      if (msg.machine) machineInfo = msg.machine;
+      if (msg.toast) status(msg.toast, false);
+      render();
+    }
+    else if (msg.type === 'machinePos') {
+      if (msg.machine) machineInfo = msg.machine;
+      if (pendingTeachSlot === 1) {
+        taughtCorner1 = { x: machineInfo.posX, y: machineInfo.posY };
+        pendingTeachSlot = 0;
+        status('1. Sol-Alt köşe kaydedildi: X=' + taughtCorner1.x + ' Y=' + taughtCorner1.y);
+      } else if (pendingTeachSlot === 2) {
+        taughtCorner2 = { x: machineInfo.posX, y: machineInfo.posY };
+        pendingTeachSlot = 0;
+        status('2. Sağ-Üst köşe kaydedildi: X=' + taughtCorner2.x + ' Y=' + taughtCorner2.y);
+      }
+      if (current === '__machineLimits__') render();
+    }
+    else if (msg.type === 'selectTab') {
+      current = msg.tab || '__machineLimits__';
+      query = '';
+      $('#q').value = '';
+      onlyChanged = false;
+      post({ type: 'readMachinePos' });
+      render();
+    }
     else if (msg.type === 'saved') { status('Kaydedildi.'); }
     else if (msg.type === 'error') {
       status('“' + msg.key + '” yazılamadı: ' + msg.message, true);
@@ -340,6 +370,7 @@ function buildNav() {
     b.dataset.value = value ?? '';
     nav.appendChild(b);
   };
+  add('📐 Makine & Tabla Sınırları', '★', '__machineLimits__');
   add('Tümü', schema.ayarlar.length, null);
   for (const [name, count] of tabs()) add(name, count, name);
 }
@@ -539,13 +570,19 @@ function send(key, value) {
 /* ---- çizim ---- */
 function render() {
   const list = $('#list');
-  const shown = schema.ayarlar.filter(matches);
-
-  $('#hits').textContent = shown.length + ' / ' + schema.ayarlar.length;
   updateCounts();
   for (const b of $('#nav').children) {
     b.setAttribute('aria-current', String(!query && (b.dataset.value || null) === current));
   }
+
+  if (!query && !onlyChanged && current === '__machineLimits__') {
+    $('#hits').textContent = 'Makine Sınırları';
+    renderMachineLimitsView(list);
+    return;
+  }
+
+  const shown = schema.ayarlar.filter(matches);
+  $('#hits').textContent = shown.length + ' / ' + schema.ayarlar.length;
 
   if (!shown.length) { list.innerHTML = '<div class="empty">Eşleşen ayar yok.</div>'; return; }
 
@@ -569,6 +606,130 @@ function render() {
   }
   list.innerHTML = '';
   list.appendChild(frag);
+}
+
+function renderMachineLimitsView(list) {
+  const rx = Number(values.machineLimitsRangeX ?? 200);
+  const ry = Number(values.machineLimitsRangeY ?? 200);
+  const hx = Number(values.machineLimitsHomeX ?? 0);
+  const hy = Number(values.machineLimitsHomeY ?? 0);
+  const show = values.machineLimitsShow === true || values.machineLimitsShow === 'True';
+  const m = machineInfo || {};
+
+  const c1Txt = taughtCorner1 ? (`X: ${taughtCorner1.x.toFixed(2)} mm · Y: ${taughtCorner1.y.toFixed(2)} mm`) : 'Henüz kaydedilmedi';
+  const c2Txt = taughtCorner2 ? (`X: ${taughtCorner2.x.toFixed(2)} mm · Y: ${taughtCorner2.y.toFixed(2)} mm`) : 'Henüz kaydedilmedi';
+  const canApplyTeach = !!(taughtCorner1 && taughtCorner2);
+  const calcW = canApplyTeach ? Math.abs(taughtCorner2.x - taughtCorner1.x).toFixed(1) : '—';
+  const calcH = canApplyTeach ? Math.abs(taughtCorner2.y - taughtCorner1.y).toFixed(1) : '—';
+
+  list.innerHTML = `
+    <div class="group">
+      <h2>1. Elle Tabla Boyutu ve Sıfır Noktası</h2>
+      <div class="row">
+        <div class="name"><span class="t">2D Kanvasta Makine Sınırlarını Göster</span><span class="k">machineLimitsShow</span></div>
+        <div class="value"><label class="toggle"><input type="checkbox" id="mlShow" ${show ? 'checked' : ''}><span></span></label></div>
+      </div>
+      <div class="row">
+        <div class="name"><span class="t">Tabla Genişliği X (mm)</span><span class="k">machineLimitsRangeX</span></div>
+        <div class="value"><input type="number" id="mlRangeX" min="10" max="10000" step="1" value="${rx}"></div>
+      </div>
+      <div class="row">
+        <div class="name"><span class="t">Tabla Uzunluğu Y (mm)</span><span class="k">machineLimitsRangeY</span></div>
+        <div class="value"><input type="number" id="mlRangeY" min="10" max="10000" step="1" value="${ry}"></div>
+      </div>
+      <div class="row">
+        <div class="name"><span class="t">Sıfır / Home Ofset X (mm)</span><span class="k">machineLimitsHomeX</span></div>
+        <div class="value"><input type="number" id="mlHomeX" step="1" value="${hx}"></div>
+      </div>
+      <div class="row">
+        <div class="name"><span class="t">Sıfır / Home Ofset Y (mm)</span><span class="k">machineLimitsHomeY</span></div>
+        <div class="value"><input type="number" id="mlHomeY" step="1" value="${hy}"></div>
+      </div>
+      <div class="row">
+        <div class="name"><span class="t">Değişiklikleri uygula</span><span class="col">2D kanvas ve Önizleme uyumu anında güncellenir.</span></div>
+        <div class="value"><button class="btn btn-primary" id="btnMlSave" type="button" style="width:100%;">Kaydet ve Güncelle</button></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>2. GRBL Donanımından Otomatik Çek ($130 / $131)</h2>
+      <div class="row">
+        <div class="name">
+          <span class="t">Bağlı Makineden Max Travel Oku</span>
+          <span class="col">${m.connected
+            ? (m.grblMaxX > 0 && m.grblMaxY > 0
+                ? ('Okunan GRBL limiti: ' + m.grblMaxX + ' × ' + m.grblMaxY + ' mm')
+                : 'Makine bağlı — $130/$131 okumak için GRBL Ayarları ($$) veya konsoldan $$ gönderin.')
+            : 'Makine şu an bağlı değil. Önce makineye bağlanın.'}</span>
+        </div>
+        <div class="value">
+          <button class="btn" id="btnMlGrbl" type="button" style="width:100%;" ${m.connected ? '' : 'disabled'}>🔄 GRBL'den Çek</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>3. Makineyi Gezdirerek 2 Köşe Öğret (Taratma)</h2>
+      <div class="row">
+        <div class="name">
+          <span class="t">Güncel Başlık Konumu</span>
+          <span class="col">${m.connected ? ('X: ' + Number(m.posX || 0).toFixed(2) + ' mm · Y: ' + Number(m.posY || 0).toFixed(2) + ' mm') : 'Makine bağlı değil'}</span>
+        </div>
+        <div class="value">
+          <button class="btn" id="btnMlRefreshPos" type="button" style="width:100%;" ${m.connected ? '' : 'disabled'}>Konumu Yenile</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="name">
+          <span class="t">1. Sol-Alt Köşe (Başlangıç)</span>
+          <span class="col">Ok tuşları veya Jog ile başlığı sol-alt köşeye götürüp tıklayın. (${c1Txt})</span>
+        </div>
+        <div class="value">
+          <button class="btn" id="btnMlCorner1" type="button" style="width:100%;" ${m.connected ? '' : 'disabled'}>📍 Sol-Alt Kaydet</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="name">
+          <span class="t">2. Sağ-Üst Köşe (Bitiş)</span>
+          <span class="col">Başlığı sağ-üst köşeye götürüp tıklayın. (${c2Txt})</span>
+        </div>
+        <div class="value">
+          <button class="btn" id="btnMlCorner2" type="button" style="width:100%;" ${m.connected ? '' : 'disabled'}>📍 Sağ-Üst Kaydet</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="name">
+          <span class="t">Hesaplanan Çalışma Alanı: ${calcW} × ${calcH} mm</span>
+          <span class="col">İki köşe kaydedildikten sonra sınırı tek tıkla uygulayabilirsiniz.</span>
+        </div>
+        <div class="value">
+          <button class="btn btn-primary" id="btnMlApplyTeach" type="button" style="width:100%;" ${canApplyTeach ? '' : 'disabled'}>✓ Ölçülen Sınırı Uygula</button>
+        </div>
+      </div>
+    </div>`;
+
+  $('#btnMlSave').onclick = () => {
+    post({
+      type: 'applyMachineLimits',
+      show: $('#mlShow').checked,
+      rangeX: Number($('#mlRangeX').value),
+      rangeY: Number($('#mlRangeY').value),
+      homeX: Number($('#mlHomeX').value),
+      homeY: Number($('#mlHomeY').value)
+    });
+  };
+  $('#btnMlGrbl').onclick = () => post({ type: 'syncLimitsFromGrbl' });
+  $('#btnMlRefreshPos').onclick = () => { pendingTeachSlot = 0; post({ type: 'readMachinePos' }); };
+  $('#btnMlCorner1').onclick = () => { pendingTeachSlot = 1; post({ type: 'readMachinePos' }); };
+  $('#btnMlCorner2').onclick = () => { pendingTeachSlot = 2; post({ type: 'readMachinePos' }); };
+  $('#btnMlApplyTeach').onclick = () => {
+    if (!taughtCorner1 || !taughtCorner2) return;
+    post({
+      type: 'applyTaughtCorners',
+      x1: taughtCorner1.x, y1: taughtCorner1.y,
+      x2: taughtCorner2.x, y2: taughtCorner2.y
+    });
+  };
 }
 
 function esc(t) {

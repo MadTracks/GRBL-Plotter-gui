@@ -30,6 +30,7 @@ namespace GrblPlotter.WebUI
         public event EventHandler ProceedToRunRequested;
         public event EventHandler OpenConnectionRequested;
         public event EventHandler OpenCameraRequested;
+        public event EventHandler OpenMachineLimitsRequested;
         public event EventHandler<string> GCodeReloadedFromSchema;
         public event EventHandler<string> MachineCommandRequested;
         public event EventHandler<string> QuickTransformRequested; // "mirrorX"|"mirrorY"|"rotCW"|"rotCCW"|"fit"
@@ -129,6 +130,10 @@ namespace GrblPlotter.WebUI
 
                     case "openCamera":
                         OpenCameraRequested?.Invoke(this, EventArgs.Empty);
+                        return js.Serialize(BuildState());
+
+                    case "openMachineLimits":
+                        OpenMachineLimitsRequested?.Invoke(this, EventArgs.Empty);
                         return js.Serialize(BuildState());
 
                     case "proceedToRun":

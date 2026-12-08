@@ -97,6 +97,11 @@ namespace GrblPlotter
         /// <summary>Sifir noktasinin sekle gore yeri: 1..9, sol ust'ten sag alt'a.</summary>
         public int Origin { get; set; } = 7;
 
+        /* ---- Hedef katman / baslik (0 = varsayilan) ---- */
+        public int TargetToolNr { get; set; } = 0;
+        public string TargetToolName { get; set; } = "";
+        public string TargetColorHex { get; set; } = "";
+
         /* ---- Sekil sekmesi ---- */
 
         public ShapeKind Shape { get; set; } = ShapeKind.Rectangle;
@@ -215,10 +220,15 @@ namespace GrblPlotter
                  }
                  else*/
             {
-                Gcode.Comment(gcodeString, string.Format("{0} Id=\"{1}\" Type=\"Shape\" PenColor=\"{2}\" ToolNr=\"{3}\" ToolName=\"{4}\"  PenWidth=\"{5}\">", XmlMarker.GroupStart, figureCount, "000000", 1, "Black", penWidth));     //toolTable.indexName()));
-                Gcode.Comment(gcodeString, string.Format("{0} Id=\"{1}\" Geometry=\"Shape\" PenColor=\"{2}\" PenWidth=\"{3:0.00}\">", XmlMarker.FigureStart, figureCount, "000000", penWidth));
-                //                Gcode.Comment(gcodeString, XmlMarker.GroupStart + " Id=\"" + figureCount.ToString(culture) + "\" Type=\"Shape\" PenColor=\"{2}\" ToolNr=\"{3}\" ToolName=\"{4}\">");
-                //                Gcode.Comment(gcodeString, XmlMarker.FigureStart + " Id=\"" + figureCount.ToString(culture) + "\" Geometry=\"Shape\" >");
+                string penHex = string.IsNullOrWhiteSpace(request.TargetColorHex)
+                    ? "000000"
+                    : request.TargetColorHex.Trim().TrimStart('#');
+                int toolNr = request.TargetToolNr > 0 ? request.TargetToolNr : 1;
+                string toolName = string.IsNullOrWhiteSpace(request.TargetToolName)
+                    ? "Black"
+                    : request.TargetToolName.Replace("\"", "'");
+                Gcode.Comment(gcodeString, string.Format(culture, "{0} Id=\"{1}\" Type=\"Shape\" PenColor=\"{2}\" ToolNr=\"{3}\" ToolName=\"{4}\" PenWidth=\"{5:0.00}\">", XmlMarker.GroupStart, figureCount, penHex, toolNr, toolName, penWidth));
+                Gcode.Comment(gcodeString, string.Format(culture, "{0} Id=\"{1}\" Geometry=\"Shape\" PenColor=\"{2}\" PenWidth=\"{3:0.00}\">", XmlMarker.FigureStart, figureCount, penHex, penWidth));
             }
 
             if (request.Mode == ShapeMode.Shape)    // rectangle, circle

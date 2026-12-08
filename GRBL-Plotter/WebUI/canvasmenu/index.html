@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/tokens.css">
 <script src="/theme.js"></script>
 <style>
-  html, body { height: 100%; margin: 0; overflow: hidden; }
+  html, body { height: 100%; margin: 0; overflow-x: hidden; overflow-y: auto; }
   body {
     background: var(--panel);
     border: 1px solid var(--line-strong);
@@ -78,6 +78,10 @@ function render(s) {
   list.innerHTML = html;
   list.querySelectorAll('button[data-act]').forEach(b => {
     b.addEventListener('click', () => post({ type: 'cmd', act: b.dataset.act }));
+  });
+  requestAnimationFrame(() => {
+    const h = Math.ceil(list.scrollHeight + 14);
+    if (h > 40) post({ type: 'resize', height: h });
   });
 }
 

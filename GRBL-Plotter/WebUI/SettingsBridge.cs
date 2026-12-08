@@ -28,6 +28,8 @@ namespace GrblPlotter.WebUI
     {
         private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
 
+        public static event EventHandler MachineLimitsChanged;
+
         /// <summary>Butun ayarlarin su anki degeri. Sayfa hangisini gosterecegini kendi bilir.</summary>
         public static Dictionary<string, object> ReadAll()
         {
@@ -54,6 +56,8 @@ namespace GrblPlotter.WebUI
             try
             {
                 Properties.Settings.Default[key] = Convert(raw, prop.PropertyType);
+                if (key != null && key.StartsWith("machineLimits", StringComparison.OrdinalIgnoreCase))
+                    MachineLimitsChanged?.Invoke(null, EventArgs.Empty);
                 return true;
             }
             catch (Exception err)
@@ -67,8 +71,15 @@ namespace GrblPlotter.WebUI
         /// <summary>Bellekteki degerleri diske yazar - formun kapanista yaptigi.</summary>
         public static void Persist()
         {
-            Properties.Settings.Default.Save();
-            Logger.Info("Ayarlar kaydedildi (web ekrani)");
+            try
+            {
+                Properties.Settings.Default.Save();
+                Logger.Info("Ayarlar kaydedildi (web ekrani)");
+            }
+            catch (Exception err)
+            {
+                Logger.Warn(err, "Ayarlar diske yazilamadi (user.config)");
+            }
         }
 
         /// <summary>
@@ -125,7 +136,9 @@ namespace GrblPlotter.WebUI
             {
                 case "load":
                     return js.Serialize(new Dictionary<string, object> {
-                        { "type", "values" }, { "values", ReadAll() } });
+                        { "type", "values" },
+                        { "values", ReadAll() },
+                        { "machine", ReadMachineSnapshot() } });
 
                 case "set":
                     {
@@ -141,11 +154,140 @@ namespace GrblPlotter.WebUI
 
                 case "save":
                     Persist();
+                    MachineLimitsChanged?.Invoke(null, EventArgs.Empty);
                     return js.Serialize(new Dictionary<string, object> { { "type", "saved" } });
+
+                case "readMachinePos":
+                    return js.Serialize(new Dictionary<string, object> {
+                        { "type", "machinePos" },
+                        { "machine", ReadMachineSnapshot() } });
+
+                case "syncLimitsFromGrbl":
+                    return js.Serialize(SyncLimitsFromGrbl());
+
+                case "applyMachineLimits":
+                    return js.Serialize(ApplyMachineLimits(msg));
+
+                case "applyTaughtCorners":
+                    return js.Serialize(ApplyTaughtCorners(msg));
 
                 default:
                     return null;
             }
+        }
+
+        public static Dictionary<string, object> ReadMachineSnapshot()
+        {
+            double maxX = Grbl.GetSetting(130);
+            double maxY = Grbl.GetSetting(131);
+            return new Dictionary<string, object>
+            {
+                { "connected", Grbl.isConnected },
+                { "posX", Math.Round(Grbl.posWork.X, 3) },
+                { "posY", Math.Round(Grbl.posWork.Y, 3) },
+                { "mposX", Math.Round(Grbl.posMachine.X, 3) },
+                { "mposY", Math.Round(Grbl.posMachine.Y, 3) },
+                { "grblMaxX", maxX > 0 ? Math.Round(maxX, 2) : 0 },
+                { "grblMaxY", maxY > 0 ? Math.Round(maxY, 2) : 0 }
+            };
+        }
+
+        public static Dictionary<string, object> SyncLimitsFromGrbl()
+        {
+            double maxX = Grbl.GetSetting(130);
+            double maxY = Grbl.GetSetting(131);
+            if (!Grbl.isConnected)
+                return new Dictionary<string, object> { { "type", "error" }, { "key", "machineLimits" }, { "message", "Makine bağlı değil. Önce makineye bağlanın." } };
+            if (maxX <= 0 || maxY <= 0)
+                return new Dictionary<string, object> { { "type", "error" }, { "key", "machineLimits" }, { "message", "GRBL $130 / $131 (Max Travel) değerleri okunamadı. Konsoldan $$ gönderip tekrar deneyin." } };
+
+            var s = Properties.Settings.Default;
+            s.machineLimitsRangeX = (decimal)Math.Round(maxX, 2);
+            s.machineLimitsRangeY = (decimal)Math.Round(maxY, 2);
+            s.machineLimitsShow = true;
+            Persist();
+            MachineLimitsChanged?.Invoke(null, EventArgs.Empty);
+
+            return new Dictionary<string, object>
+            {
+                { "type", "values" },
+                { "values", ReadAll() },
+                { "machine", ReadMachineSnapshot() },
+                { "toast", string.Format(CultureInfo.InvariantCulture, "GRBL $130/$131 çekildi: {0:0.##} × {1:0.##} mm", maxX, maxY) }
+            };
+        }
+
+        private static Dictionary<string, object> ApplyMachineLimits(Dictionary<string, object> msg)
+        {
+            double rx = ReadDouble(msg, "rangeX", (double)Properties.Settings.Default.machineLimitsRangeX);
+            double ry = ReadDouble(msg, "rangeY", (double)Properties.Settings.Default.machineLimitsRangeY);
+            double hx = ReadDouble(msg, "homeX", (double)Properties.Settings.Default.machineLimitsHomeX);
+            double hy = ReadDouble(msg, "homeY", (double)Properties.Settings.Default.machineLimitsHomeY);
+            bool show = msg.TryGetValue("show", out object shObj) &&
+                        (shObj is bool b ? b : string.Equals(System.Convert.ToString(shObj, CultureInfo.InvariantCulture), "true", StringComparison.OrdinalIgnoreCase));
+
+            if (rx < 10 || ry < 10)
+                return new Dictionary<string, object> { { "type", "error" }, { "key", "machineLimits" }, { "message", "Tabla genişliği ve uzunluğu en az 10 mm olmalıdır." } };
+
+            var s = Properties.Settings.Default;
+            s.machineLimitsRangeX = (decimal)Math.Round(rx, 2);
+            s.machineLimitsRangeY = (decimal)Math.Round(ry, 2);
+            s.machineLimitsHomeX = (decimal)Math.Round(hx, 2);
+            s.machineLimitsHomeY = (decimal)Math.Round(hy, 2);
+            s.machineLimitsShow = show;
+            Persist();
+            MachineLimitsChanged?.Invoke(null, EventArgs.Empty);
+
+            return new Dictionary<string, object>
+            {
+                { "type", "values" },
+                { "values", ReadAll() },
+                { "machine", ReadMachineSnapshot() },
+                { "toast", string.Format(CultureInfo.InvariantCulture, "Makine sınırları kaydedildi: {0:0.##} × {1:0.##} mm", rx, ry) }
+            };
+        }
+
+        private static Dictionary<string, object> ApplyTaughtCorners(Dictionary<string, object> msg)
+        {
+            double x1 = ReadDouble(msg, "x1", 0);
+            double y1 = ReadDouble(msg, "y1", 0);
+            double x2 = ReadDouble(msg, "x2", 0);
+            double y2 = ReadDouble(msg, "y2", 0);
+
+            double rx = Math.Abs(x2 - x1);
+            double ry = Math.Abs(y2 - y1);
+            if (rx < 10 || ry < 10)
+                return new Dictionary<string, object> { { "type", "error" }, { "key", "machineLimits" }, { "message", "İki köşe arasındaki X ve Y mesafesi en az 10 mm olmalıdır." } };
+
+            double hx = Math.Min(x1, x2);
+            double hy = Math.Min(y1, y2);
+
+            var s = Properties.Settings.Default;
+            s.machineLimitsRangeX = (decimal)Math.Round(rx, 2);
+            s.machineLimitsRangeY = (decimal)Math.Round(ry, 2);
+            s.machineLimitsHomeX = (decimal)Math.Round(hx, 2);
+            s.machineLimitsHomeY = (decimal)Math.Round(hy, 2);
+            s.machineLimitsShow = true;
+            Persist();
+            MachineLimitsChanged?.Invoke(null, EventArgs.Empty);
+
+            return new Dictionary<string, object>
+            {
+                { "type", "values" },
+                { "values", ReadAll() },
+                { "machine", ReadMachineSnapshot() },
+                { "toast", string.Format(CultureInfo.InvariantCulture, "2 köşeden sınır hesaplandı: {0:0.##} × {1:0.##} mm (Home: {2:0.##}, {3:0.##})", rx, ry, hx, hy) }
+            };
+        }
+
+        private static double ReadDouble(Dictionary<string, object> d, string key, double fallback)
+        {
+            if (d == null || !d.TryGetValue(key, out object raw) || raw == null) return fallback;
+            if (raw is double dd) return dd;
+            if (raw is int ii) return ii;
+            if (raw is decimal dec) return (double)dec;
+            string s = System.Convert.ToString(raw, CultureInfo.InvariantCulture).Replace(',', '.');
+            return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed) ? parsed : fallback;
         }
     }
 }

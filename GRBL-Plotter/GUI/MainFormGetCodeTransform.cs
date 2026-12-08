@@ -151,7 +151,10 @@ namespace GrblPlotter
 
         private void InsertCodeFromForm(string sourceGCode, string sourceForm, GraphicsPath backgroundPath = null)
         {
-            bool insertCode = LoadProperties.MultipleImportFromForm;
+            // Sema duzenleyicide mevcut bir cizim varken sekil/metin/barkod/gorsel
+            // eklendiginde mevcut cizimi ezmek yerine uzerine ekle.
+            bool insertCode = LoadProperties.MultipleImportFromForm ||
+                              (uiMode == UiMode.Editor && fCTBCode.LinesCount > 1);
             importOptions = "";
             SimuStop();
             bool createGroup = false;
@@ -270,6 +273,11 @@ namespace GrblPlotter
                 }
             }
             importOptions = Graphic.graphicInformation.ListOptions();
+            if (uiMode == UiMode.Editor && editorBridge != null)
+            {
+                editorBridge.IsDirty = true;
+                editorBridge.PushState();
+            }
             if (importOptions.Length > 1)
             {
                 importOptions = "Import options: " + importOptions;

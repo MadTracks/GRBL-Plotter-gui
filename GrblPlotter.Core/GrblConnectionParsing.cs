@@ -858,7 +858,15 @@ namespace GrblPlotter
                     StopStreaming(true);
                 }
                 else
-                { Log(string.Format("Try to continue, err-count:{0}", ++CountGrblError)); }
+                {
+                    int errCount = ++CountGrblError;
+                    Log(string.Format("Try to continue, err-count:{0}", errCount));
+                    if (errCount >= 3)
+                    {
+                        Log("⚠⚠⚠ Ardışık 3 GRBL hatası — akış güvenlik için durduruldu. Makineyi sıfırlayıp (Reset) tekrar deneyin.");
+                        StopStreaming(true);
+                    }
+                }
             }
 
             lock (receiveDataLock)  // error appears instead of ok, keep counting characters

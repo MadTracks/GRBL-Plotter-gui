@@ -161,6 +161,20 @@
     </div>
 
     <div class="panel">
+      <div class="panel-head">Hedef Katman / Başlık</div>
+      <div class="panel-body">
+        <div class="row">
+          <label for="targetLayer">Katman</label>
+          <select id="targetLayer"></select>
+        </div>
+        <div class="row" id="newLayerTypeRow" hidden>
+          <label for="newLayerType">Yeni alet türü</label>
+          <select id="newLayerType"></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
       <div class="panel-head">Duraklama</div>
       <div class="panel-body">
         <label class="check"><input type="checkbox" id="pauseChar"> Her karakterden önce</label>
@@ -208,6 +222,7 @@ if (bridge) {
     else if (msg.type === 'check') { showWarning(msg.missing || ''); }
     else if (msg.type === 'generated') {
       if (msg.ok) {
+        if (msg.layers) populateLayers(msg.layers, null, msg.selectedToolNr);
         status(msg.lines + ' satır G-code üretildi ve ana pencereye eklendi.');
         showWarning(msg.missing || '');
       } else {
@@ -236,6 +251,7 @@ function applyState(msg) {
   $('#lineBreakEnabled').checked = !!v.lineBreakEnabled;
   $('#hatchFill').checked = !!v.hatchFill;
   $('#color').value = v.colorHtml || '#000000';
+  populateLayers(msg.layers || [], msg.toolCatalog || [], null);
 
   setAlignment(v.alignment || 'left');
   setMode(v.useHershey !== false, v.fontName, v.systemFontName);
@@ -342,7 +358,9 @@ $('#apply').onclick = () => {
     colorHtml: $('#color').value || '#000000',
     pauseChar: $('#pauseChar').checked,
     pauseWord: $('#pauseWord').checked,
-    pauseLine: $('#pauseLine').checked
+    pauseLine: $('#pauseLine').checked,
+    targetToolNr: parseInt($('#targetLayer').value, 10) || 0,
+    newToolType: $('#newLayerType').value || 'pen'
   };
 
   if (useHershey) request.fontName = $('#font').value;
@@ -351,6 +369,45 @@ $('#apply').onclick = () => {
   status('Üretiliyor…');
   post({ type: 'generate', request: request });
 };
+
+function populateLayers(layers, catalog, selectNr) {
+  const sel = $('#targetLayer');
+  const prev = selectNr != null ? String(selectNr) : sel.value;
+  sel.innerHTML = '';
+  const defOpt = document.createElement('option');
+  defOpt.value = '0';
+  defOpt.textContent = 'Varsayılan (Genel Ayar)';
+  sel.appendChild(defOpt);
+  for (const l of (layers || [])) {
+    const o = document.createElement('option');
+    o.value = String(l.toolNr);
+    o.textContent = 'T' + l.toolNr + ' · ' + l.name + ' (' + l.badge + ')';
+    sel.appendChild(o);
+  }
+  const newOpt = document.createElement('option');
+  newOpt.value = '-1';
+  newOpt.textContent = '+ Yeni Katman Oluştur…';
+  sel.appendChild(newOpt);
+  if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+  else if (layers && layers.length > 0) sel.value = String(layers[0].toolNr);
+
+  if (catalog && catalog.length) {
+    const tSel = $('#newLayerType');
+    tSel.innerHTML = '';
+    for (const c of catalog) {
+      const o = document.createElement('option');
+      o.value = c.id;
+      o.textContent = c.label + ' [' + c.badge + ']';
+      tSel.appendChild(o);
+    }
+    tSel.value = 'pen';
+  }
+  syncLayerRow();
+}
+function syncLayerRow() {
+  $('#newLayerTypeRow').hidden = $('#targetLayer').value !== '-1';
+}
+$('#targetLayer').addEventListener('change', syncLayerRow);
 </script>
 
 </body>

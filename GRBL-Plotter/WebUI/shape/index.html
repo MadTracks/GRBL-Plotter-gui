@@ -178,6 +178,21 @@
         </div>
       </div>
     </div>
+
+    <div class="panel">
+      <div class="panel-head">Hedef Katman / Başlık</div>
+      <div class="panel-body">
+        <div class="row">
+          <label for="targetLayer">Katman</label>
+          <select id="targetLayer"></select>
+        </div>
+        <div class="row" id="newLayerTypeRow" hidden>
+          <label for="newLayerType">Yeni alet türü</label>
+          <select id="newLayerType"></select>
+        </div>
+        <div class="hint">Seçilen katmanın rengi, hızı ve Z derinliği uygulanır. Yeni katman seçerseniz şemaya otomatik eklenir.</div>
+      </div>
+    </div>
   </div>
 </main>
 
@@ -208,7 +223,10 @@ if (bridge) {
     let msg; try { msg = JSON.parse(e.data); } catch { return; }
     if (msg.type === 'state') { applyState(msg); }
     else if (msg.type === 'generated') {
-      if (msg.ok) status(msg.lines + ' satır G-code üretildi — ana pencereye eklendi.');
+      if (msg.ok) {
+        if (msg.layers) populateLayers(msg.layers, null, msg.selectedToolNr);
+        status(msg.lines + ' satır G-code üretildi — ana pencereye eklendi.');
+      }
       else status('Üretilemedi: ' + (msg.reason || 'bilinmeyen sebep'), true);
     }
   });
@@ -291,9 +309,49 @@ function applyState(msg) {
   pick('shape', Number(v.shape) || 1, x => shape = x);
   pick('toolpath', Number(v.toolpath) || 1, x => toolpath = x);
   setOrigin(Number(v.origin) || 7);
+  populateLayers(msg.layers || [], msg.toolCatalog || [], null);
 
   syncMode(); syncShape(); syncTool();
 }
+
+function populateLayers(layers, catalog, selectNr) {
+  const sel = $('#targetLayer');
+  const prev = selectNr != null ? String(selectNr) : sel.value;
+  sel.innerHTML = '';
+  const defOpt = document.createElement('option');
+  defOpt.value = '0';
+  defOpt.textContent = 'Varsayılan (Genel Ayar)';
+  sel.appendChild(defOpt);
+  for (const l of (layers || [])) {
+    const o = document.createElement('option');
+    o.value = String(l.toolNr);
+    o.textContent = 'T' + l.toolNr + ' · ' + l.name + ' (' + l.badge + ')';
+    sel.appendChild(o);
+  }
+  const newOpt = document.createElement('option');
+  newOpt.value = '-1';
+  newOpt.textContent = '+ Yeni Katman Oluştur…';
+  sel.appendChild(newOpt);
+  if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+  else if (layers && layers.length > 0) sel.value = String(layers[0].toolNr);
+
+  if (catalog && catalog.length) {
+    const tSel = $('#newLayerType');
+    tSel.innerHTML = '';
+    for (const c of catalog) {
+      const o = document.createElement('option');
+      o.value = c.id;
+      o.textContent = c.label + ' [' + c.badge + ']';
+      tSel.appendChild(o);
+    }
+    tSel.value = 'drag_knife';
+  }
+  syncLayerRow();
+}
+function syncLayerRow() {
+  $('#newLayerTypeRow').hidden = $('#targetLayer').value !== '-1';
+}
+$('#targetLayer').addEventListener('change', syncLayerRow);
 
 post({ type: 'load' });
 
@@ -319,7 +377,9 @@ $('#apply').onclick = () => {
     roundZStep: num('#roundZStep'), roundZWidth: num('#roundZWidth'),
     roundZRadius: num('#roundZRadius'),
     roundZLeft: on('#roundZLeft'), roundZRight: on('#roundZRight'),
-    roundZTop: on('#roundZTop'), roundZBottom: on('#roundZBottom')
+    roundZTop: on('#roundZTop'), roundZBottom: on('#roundZBottom'),
+    targetToolNr: parseInt($('#targetLayer').value, 10) || 0,
+    newToolType: $('#newLayerType').value || 'drag_knife'
   }});
 };
 </script>

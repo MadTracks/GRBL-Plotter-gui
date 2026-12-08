@@ -273,9 +273,12 @@ function renderRight() {
 
           <div class="check-item">
             <span class="check-badge ${ch.fitsLimits ? 'ok' : 'warn'}">${ch.fitsLimits ? '✓' : '!'}</span>
-            <div>
+            <div style="flex:1; min-width:0;">
               <strong>Çalışma Alanı Uyumu</strong>
-              <div class="small muted">${ch.fitsLimits ? 'Makine sınırları içinde' : `Boyut (${state.widthMm}×${state.heightMm}) sınırı aşıyor olabilir`}</div>
+              <div class="small muted">${ch.fitsLimits
+                ? `Makine sınırları içinde (Tabla: ${ch.rangeX}×${ch.rangeY} mm)`
+                : `Çizim (${state.widthMm}×${state.heightMm} mm) tabla sınırını (${ch.rangeX}×${ch.rangeY} mm) aşıyor`}</div>
+              <button class="btn btn-sm" id="btnOpenLimits" type="button" style="margin-top:5px;">📐 Sınırları Ayarla</button>
             </div>
           </div>
 
@@ -305,6 +308,8 @@ function renderRight() {
   });
   const btnCam = $('#btnOpenCameraAlign');
   if (btnCam) btnCam.addEventListener('click', () => post({ type: 'openCamera' }));
+  const btnLim = $('#btnOpenLimits');
+  if (btnLim) btnLim.addEventListener('click', () => post({ type: 'openMachineLimits' }));
   const btnConn = $('#btnCheckConnect');
   if (btnConn) btnConn.addEventListener('click', () => post({ type: 'openConnect' }));
 }

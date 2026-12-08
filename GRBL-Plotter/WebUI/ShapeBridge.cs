@@ -81,7 +81,9 @@ namespace GrblPlotter.WebUI
                     { "noZUp", s.createShapeNoZUp } } },
                 { "device", new Dictionary<string, object> {
                     { "name", DeviceProfile.GetSelectedDeviceName() },
-                    { "toolDiameter", DeviceProfile.GetActualToolDiameter() } } }
+                    { "toolDiameter", DeviceProfile.GetActualToolDiameter() } } },
+                { "layers", GeneratorLayerHelper.BuildLayersPayload() },
+                { "toolCatalog", GeneratorLayerHelper.BuildToolCatalogPayload() }
             };
         }
 
@@ -99,6 +101,24 @@ namespace GrblPlotter.WebUI
 
             Save(request);
 
+            int targetToolNr = (int)Num(p, "targetToolNr", 0);
+            string newToolType = Text(Get(p, "newToolType"), "drag_knife");
+            ToolProperty targetTool = GeneratorLayerHelper.ResolveOrCreateTool(targetToolNr, newToolType, out _);
+            if (targetTool != null)
+            {
+                request.TargetToolNr = targetTool.ToolNr;
+                request.TargetToolName = targetTool.ToolName;
+                request.TargetColorHex = GeneratorLayerHelper.ToHex6(targetTool.GroupColor);
+                if (request.UseDeviceDefaults)
+                {
+                    request.UseDeviceDefaults = false;
+                    request.ToolDiameter = (decimal)Math.Max(0.01f, targetTool.Plotter.Diameter);
+                    request.FeedXY = (decimal)Math.Max(10f, targetTool.Plotter.FeedXY);
+                    request.FeedZ = (decimal)Math.Max(10f, targetTool.Plotter.FeedZ);
+                    request.ZDown = (decimal)targetTool.Plotter.FinalZ;
+                }
+            }
+
             LastGCode = ShapeGenerator.Create(request);
             if (string.IsNullOrEmpty(LastGCode))
                 return Failed("uretim yapilamadi");
@@ -107,7 +127,9 @@ namespace GrblPlotter.WebUI
 
             return new Dictionary<string, object> {
                 { "type", "generated" }, { "ok", true },
-                { "lines", LastGCode.Split('\n').Length } };
+                { "lines", LastGCode.Split('\n').Length },
+                { "layers", GeneratorLayerHelper.BuildLayersPayload() },
+                { "selectedToolNr", targetTool != null ? (int)targetTool.ToolNr : 0 } };
         }
 
         /// <summary>
