@@ -914,6 +914,11 @@ namespace GrblPlotter
             _webrun_bridge.BackToSchemasRequested += (s, e) => ApplyMode(UiMode.Schemas);
             _webrun_bridge.BackToPreviewRequested += (s, e) => ApplyMode(UiMode.Preview);
             _webrun_bridge.OpenConnectionRequested += (s, e) => FormOpenWebConnect(null);
+            _webrun_bridge.AdaptiveRegistrationRequested += (s, markCount) =>
+            {
+                CameraToolStripMenuItem_Click(this, EventArgs.Empty);
+                _camera_form?.TriggerAdaptiveAlignment(markCount);
+            };
 
             runDock = new WebUI.WebPanel("run/index.html?panel=left")
             {

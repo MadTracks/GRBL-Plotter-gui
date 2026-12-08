@@ -89,30 +89,54 @@
 <main>
 
   <section class="panel">
-    <div class="panel-head">🎯 2-Nokta Hizalama (Regmark)</div>
+    <div class="panel-head">🎯 Akıllı Hizalama &amp; Telafi (Regmark)</div>
     <div class="panel-body">
       <div class="row">
         <span class="label">Telafi Kipi</span>
       </div>
       <select id="regModeSelect" aria-label="Telafi kipi">
-        <option value="similarity">Benzerlik (Öteleme + Dönme + Ölçek)</option>
+        <option value="similarity">Benzerlik (Öteleme + Dönme + Tekdüze Ölçek)</option>
         <option value="placement">Yerleşim / Placement (Öteleme + Dönme)</option>
+        <option value="linear_affine">Doğrusal Afin (3+ Nokta · Sx, Sy, Shear)</option>
+        <option value="full_compensation">Tam Telafi / Delaunay (4+ Nokta · Bölgesel)</option>
+        <option value="register_curve">Figür Bazlı / Register Curve (CAD Boyut Koruma)</option>
       </select>
+
+      <div class="row" style="margin-top:4px;">
+        <span class="label">İşaret Geometrisi</span>
+      </div>
+      <select id="markGeometrySelect" aria-label="İşaret geometrisi">
+        <option value="circle">● Daire (Standart Regmark)</option>
+        <option value="donut">◎ Halka (Donut)</option>
+        <option value="cross">✚ Artı / Kroki (Cross)</option>
+        <option value="edge">⌐ Tabaka Kenarı / Köşe (İşaretsiz)</option>
+      </select>
+
+      <div class="row" id="maxSegRow" style="margin-top:4px;">
+        <span class="label">Uzun Çizgi Bölme (mm)</span>
+        <input type="number" id="maxSegmentInput" step="1" min="0" max="100" value="5" title="0 = bölme kapalı; 5 mm önerilir">
+      </div>
 
       <div class="hint-box" id="designMarksText">İşaret yok</div>
       <div class="grid-2">
-        <button class="btn btn-sm" id="btnAutoMarks" type="button">⊞ Zıt Köşeler</button>
+        <button class="btn btn-sm" id="btnAutoMarks" type="button">⊞ 2 Köşe</button>
+        <button class="btn btn-sm" id="btnAutoMarks4" type="button">⊞ 4 Köşe</button>
+        <button class="btn btn-sm" id="btnAutoMarks6" type="button">⊞ 6 Nokta (3×2)</button>
         <button class="btn btn-sm" id="btnClearMarks" type="button">Temizle</button>
       </div>
 
-      <button class="btn btn-primary" id="btnStartAlign" type="button">▶ 2-Nokta Otomatik Hizala</button>
+      <button class="btn btn-primary" id="btnStartAlign" type="button">▶ Otomatik Hizalamayı Başlat</button>
       <button class="btn" id="btnStopAlign" type="button" hidden>⏹ Hizalamayı Durdur</button>
 
       <div class="res-grid" id="alignResultBox" hidden>
         <div>ΔX: <strong id="resDx">0</strong> mm</div>
         <div>ΔY: <strong id="resDy">0</strong> mm</div>
         <div>Açı: <strong id="resAng">0</strong>°</div>
-        <div>Ölçek: <strong id="resScl">0</strong>%</div>
+        <div>Shear: <strong id="resShear">0</strong>°</div>
+        <div>Ölçek X: <strong id="resSclX">0</strong>%</div>
+        <div>Ölçek Y: <strong id="resSclY">0</strong>%</div>
+        <div id="resTriWrap" hidden>Üçgen: <strong id="resTri">0</strong></div>
+        <div id="resResWrap" hidden>Artık: <strong id="resMaxRes">0</strong> mm</div>
       </div>
 
       <div class="warn-box" id="alignWarnings" hidden></div>
@@ -123,7 +147,7 @@
   </section>
 
   <section class="panel">
-    <div class="panel-head">🧪 Sanal Baskı Tablası (Test)</div>
+    <div class="panel-head">🧪 Sanal Baskı Tablası (Kamerasız Test)</div>
     <div class="panel-body">
       <div class="cam-toggle" id="virtualSheetToggle" role="button" tabindex="0" aria-pressed="false">
         <span>Sanal tabla (kamerasız test)</span><span class="state">kapalı</span>
@@ -133,7 +157,10 @@
           <div class="mini-num"><label>Kayma X (mm)</label><input type="number" id="vsOffX" step="0.5"></div>
           <div class="mini-num"><label>Kayma Y (mm)</label><input type="number" id="vsOffY" step="0.5"></div>
           <div class="mini-num"><label>Dönüklük (°)</label><input type="number" id="vsAng" step="0.5"></div>
-          <div class="mini-num"><label>Ölçek (1.00)</label><input type="number" id="vsScale" step="0.005" min="0.85" max="1.15"></div>
+          <div class="mini-num"><label>Shear (°)</label><input type="number" id="vsShear" step="0.2" min="-15" max="15"></div>
+          <div class="mini-num"><label>Ölçek X</label><input type="number" id="vsScale" step="0.005" min="0.85" max="1.15"></div>
+          <div class="mini-num"><label>Ölçek Y (0=X)</label><input type="number" id="vsScaleY" step="0.005" min="0" max="1.15"></div>
+          <div class="mini-num" style="grid-column:span 2;"><label>Bölgesel Eğrilik / Bow (mm — Delaunay testi)</label><input type="number" id="vsBow" step="0.5" min="-15" max="15"></div>
         </div>
         <button class="btn btn-sm" id="btnApplyVirtual" type="button" style="margin-top:6px;">Sanal Tablayı Güncelle</button>
       </div>
@@ -258,7 +285,14 @@ $('goToShape').addEventListener('click', () => act('goToShape', null));
 $('teachCrosshairBtn').addEventListener('click', () => act('teachCrosshair', null));
 
 $('regModeSelect').addEventListener('change', (e) => act('setRegMode', e.target.value));
+$('markGeometrySelect').addEventListener('change', (e) => act('setMarkGeometry', e.target.value));
+$('maxSegmentInput').addEventListener('change', (e) => {
+  const v = parseFloat(e.target.value);
+  if (Number.isFinite(v) && v >= 0 && v <= 100) act('setMaxSegment', v);
+});
 $('btnAutoMarks').addEventListener('click', () => act('autoMarks', null));
+$('btnAutoMarks4').addEventListener('click', () => act('autoMarks4', null));
+$('btnAutoMarks6').addEventListener('click', () => act('autoMarks6', null));
 $('btnClearMarks').addEventListener('click', () => act('clearMarks', null));
 $('btnStartAlign').addEventListener('click', () => act('start2PointAlign', null));
 $('btnStopAlign').addEventListener('click', () => act('stop2PointAlign', null));
@@ -278,7 +312,11 @@ function sendVirtualSheet(toggleOn) {
     offsetX: parseFloat($('vsOffX').value) || 0,
     offsetY: parseFloat($('vsOffY').value) || 0,
     angleDeg: parseFloat($('vsAng').value) || 0,
-    scale: parseFloat($('vsScale').value) || 1.0
+    scale: parseFloat($('vsScale').value) || 1.0,
+    scaleY: parseFloat($('vsScaleY').value) || 0.0,
+    shearDeg: parseFloat($('vsShear').value) || 0.0,
+    cornerBowMm: parseFloat($('vsBow').value) || 0.0,
+    markGeometry: $('markGeometrySelect').value || 'circle'
   });
 }
 $('virtualSheetToggle').addEventListener('click', () => {
@@ -363,8 +401,12 @@ function render(s) {
   $('goToShape').disabled = !s.shapeFound;
   if (s.shapeFound) $('note').textContent = '';
 
-  /* ---- Faz 1: 2-Nokta Vision Registration, Ofset & Sanal Tabla ---- */
+  /* ---- Faz 1 + Faz 2: N-Nokta Vision Registration, Ofset & Sanal Tabla ---- */
   if (s.regMode) $('regModeSelect').value = s.regMode;
+  if (s.markGeometry) $('markGeometrySelect').value = s.markGeometry;
+  if (document.activeElement !== $('maxSegmentInput') && typeof s.maxSegmentMm === 'number') {
+    $('maxSegmentInput').value = s.maxSegmentMm;
+  }
   $('designMarksText').textContent = s.designMarksText || 'İşaret yok';
   $('btnStartAlign').hidden = !!s.alignRunning;
   $('btnStopAlign').hidden = !s.alignRunning;
@@ -372,10 +414,18 @@ function render(s) {
 
   $('alignResultBox').hidden = !s.hasAlignResult;
   if (s.hasAlignResult) {
-    $('resDx').textContent = (s.resultOffsetX >= 0 ? '+' : '') + Number(s.resultOffsetX || 0).toFixed(2);
-    $('resDy').textContent = (s.resultOffsetY >= 0 ? '+' : '') + Number(s.resultOffsetY || 0).toFixed(2);
-    $('resAng').textContent = (s.resultAngleDeg >= 0 ? '+' : '') + Number(s.resultAngleDeg || 0).toFixed(2);
-    $('resScl').textContent = (s.resultScalePct >= 0 ? '+' : '') + Number(s.resultScalePct || 0).toFixed(2);
+    const fmt = (v) => (v >= 0 ? '+' : '') + Number(v || 0).toFixed(2);
+    $('resDx').textContent = fmt(s.resultOffsetX);
+    $('resDy').textContent = fmt(s.resultOffsetY);
+    $('resAng').textContent = fmt(s.resultAngleDeg);
+    $('resShear').textContent = fmt(s.resultShearDeg);
+    $('resSclX').textContent = fmt(s.resultScaleXPct);
+    $('resSclY').textContent = fmt(s.resultScaleYPct);
+    const hasTri = (s.resultTriangleCount || 0) > 0;
+    $('resTriWrap').hidden = !hasTri;
+    $('resResWrap').hidden = !(s.resultMaxResidualMm > 0);
+    if (hasTri) $('resTri').textContent = s.resultTriangleCount;
+    if (s.resultMaxResidualMm > 0) $('resMaxRes').textContent = Number(s.resultMaxResidualMm).toFixed(3);
   }
 
   const warns = s.resultWarnings || [];
@@ -391,6 +441,9 @@ function render(s) {
   if (document.activeElement !== $('vsOffY') && typeof s.virtualOffsetY === 'number') $('vsOffY').value = s.virtualOffsetY;
   if (document.activeElement !== $('vsAng') && typeof s.virtualAngleDeg === 'number') $('vsAng').value = s.virtualAngleDeg;
   if (document.activeElement !== $('vsScale') && typeof s.virtualScale === 'number') $('vsScale').value = s.virtualScale;
+  if (document.activeElement !== $('vsScaleY') && typeof s.virtualScaleY === 'number') $('vsScaleY').value = s.virtualScaleY;
+  if (document.activeElement !== $('vsShear') && typeof s.virtualShearDeg === 'number') $('vsShear').value = s.virtualShearDeg;
+  if (document.activeElement !== $('vsBow') && typeof s.virtualCornerBowMm === 'number') $('vsBow').value = s.virtualCornerBowMm;
 
   if (document.activeElement !== $('toolOffX') && typeof s.toolOffsetX === 'number') $('toolOffX').value = s.toolOffsetX;
   if (document.activeElement !== $('toolOffY') && typeof s.toolOffsetY === 'number') $('toolOffY').value = s.toolOffsetY;

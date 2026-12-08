@@ -67,8 +67,10 @@ namespace GrblPlotter.WebUI
         /// </summary>
         public bool Advanced { get; set; }
 
-        /* ---- Faz 1: 2-Nokta Vision Registration, Ofset & Sanal Tabla ---- */
-        public string RegMode { get; set; } = "similarity"; // "similarity" | "placement"
+        /* ---- Faz 1 + Faz 2: N-Nokta Vision Registration, Ofset & Sanal Tabla ---- */
+        public string RegMode { get; set; } = "similarity"; // "placement" | "similarity" | "linear_affine" | "full_compensation" | "register_curve"
+        public string MarkGeometry { get; set; } = "circle"; // "circle" | "donut" | "cross" | "edge"
+        public double MaxSegmentMm { get; set; } = 5.0;
         public double ToolOffsetX { get; set; }
         public double ToolOffsetY { get; set; }
         public int OffsetTeachStage { get; set; } // 0 = bos, 1 = bicak noktasi alindi
@@ -81,12 +83,20 @@ namespace GrblPlotter.WebUI
         public double ResultOffsetY { get; set; }
         public double ResultAngleDeg { get; set; }
         public double ResultScalePct { get; set; }
+        public double ResultScaleXPct { get; set; }
+        public double ResultScaleYPct { get; set; }
+        public double ResultShearDeg { get; set; }
+        public int ResultTriangleCount { get; set; }
+        public double ResultMaxResidualMm { get; set; }
         public IList<string> ResultWarnings { get; set; } = new List<string>();
         public bool VirtualSheetEnabled { get; set; }
         public double VirtualOffsetX { get; set; } = 3.5;
         public double VirtualOffsetY { get; set; } = -2.0;
         public double VirtualAngleDeg { get; set; } = 2.8;
         public double VirtualScale { get; set; } = 1.012;
+        public double VirtualScaleY { get; set; } = 0.0;
+        public double VirtualShearDeg { get; set; } = 0.0;
+        public double VirtualCornerBowMm { get; set; } = 0.0;
 
         /* ---- Kopru yalnizca haber verir; uygulamak formun isi ---- */
 
@@ -104,10 +114,13 @@ namespace GrblPlotter.WebUI
         public event EventHandler<bool> OverlayRequested;
         public event EventHandler TeachCrosshairRequested;
         public event EventHandler<string> RegModeRequested;
+        public event EventHandler<string> MarkGeometryRequested;
+        public event EventHandler<double> MaxSegmentRequested;
         public event EventHandler<Tuple<double, double>> ToolOffsetRequested;
         public event EventHandler TeachOffsetToolRequested;
         public event EventHandler TeachOffsetCameraRequested;
         public event EventHandler AutoMarksRequested;
+        public event EventHandler<int> AutoMarksCountRequested;
         public event EventHandler ClearMarksRequested;
         public event EventHandler<VirtualSheetConfig> VirtualSheetRequested;
         public event EventHandler Start2PointAlignRequested;
@@ -216,8 +229,37 @@ namespace GrblPlotter.WebUI
                     break;
                 case "setRegMode":
                     {
-                        string m = Text(Get(msg, "value")) == "placement" ? "placement" : "similarity";
+                        string raw = Text(Get(msg, "value")).ToLowerInvariant();
+                        string m;
+                        switch (raw)
+                        {
+                            case "placement":
+                            case "similarity":
+                            case "linear_affine":
+                            case "full_compensation":
+                            case "register_curve":
+                                m = raw;
+                                break;
+                            default:
+                                m = "similarity";
+                                break;
+                        }
                         RegModeRequested?.Invoke(this, m);
+                        break;
+                    }
+                case "setMarkGeometry":
+                    {
+                        string raw = Text(Get(msg, "value")).ToLowerInvariant();
+                        string g = (raw == "donut" || raw == "cross" || raw == "edge") ? raw : "circle";
+                        MarkGeometryRequested?.Invoke(this, g);
+                        break;
+                    }
+                case "setMaxSegment":
+                    {
+                        double seg;
+                        if (!TryDouble(msg, out seg) || seg < 0 || seg > 100)
+                            return Serialize(Failed("gecersiz segment uzunlugu"));
+                        MaxSegmentRequested?.Invoke(this, seg);
                         break;
                     }
                 case "setToolOffset":
@@ -235,12 +277,20 @@ namespace GrblPlotter.WebUI
                     break;
                 case "autoMarks":
                     AutoMarksRequested?.Invoke(this, EventArgs.Empty);
+                    AutoMarksCountRequested?.Invoke(this, 2);
+                    break;
+                case "autoMarks4":
+                    AutoMarksCountRequested?.Invoke(this, 4);
+                    break;
+                case "autoMarks6":
+                    AutoMarksCountRequested?.Invoke(this, 6);
                     break;
                 case "clearMarks":
                     ClearMarksRequested?.Invoke(this, EventArgs.Empty);
                     break;
                 case "setVirtualSheet":
                     {
+                        double sy = TryKeyDouble(msg, "scaleY", VirtualScaleY);
                         var cfg = new VirtualSheetConfig
                         {
                             Enabled = msg.ContainsKey("enabled") ? FlagKey(msg, "enabled") : VirtualSheetEnabled,
@@ -248,6 +298,10 @@ namespace GrblPlotter.WebUI
                             SheetOffsetY = TryKeyDouble(msg, "offsetY", VirtualOffsetY),
                             SheetAngleDeg = TryKeyDouble(msg, "angleDeg", VirtualAngleDeg),
                             SheetScale = Math.Max(0.8, Math.Min(1.2, TryKeyDouble(msg, "scale", VirtualScale))),
+                            SheetScaleY = sy > 0.1 ? Math.Max(0.8, Math.Min(1.2, sy)) : 0.0,
+                            SheetShearDeg = Math.Max(-15.0, Math.Min(15.0, TryKeyDouble(msg, "shearDeg", VirtualShearDeg))),
+                            CornerBowMm = Math.Max(-15.0, Math.Min(15.0, TryKeyDouble(msg, "cornerBowMm", VirtualCornerBowMm))),
+                            MarkGeometry = ParseGeometry(Text(Get(msg, "markGeometry")).Length > 0 ? Text(Get(msg, "markGeometry")) : MarkGeometry),
                             CameraToToolOffsetX = ToolOffsetX,
                             CameraToToolOffsetY = ToolOffsetY
                         };
@@ -261,7 +315,7 @@ namespace GrblPlotter.WebUI
                     Stop2PointAlignRequested?.Invoke(this, EventArgs.Empty);
                     break;
                 case "applyRegistration":
-                    if (!HasAlignResult) return Serialize(Failed("once 2-nokta hizalama calistirin"));
+                    if (!HasAlignResult) return Serialize(Failed("once hizalama calistirin"));
                     ApplyRegistrationRequested?.Invoke(this, EventArgs.Empty);
                     break;
             }
@@ -269,13 +323,25 @@ namespace GrblPlotter.WebUI
             return Serialize(BuildState());
         }
 
+        private static RegMarkGeometry ParseGeometry(string s)
+        {
+            switch ((s ?? "").ToLowerInvariant())
+            {
+                case "donut": return RegMarkGeometry.Donut;
+                case "cross": return RegMarkGeometry.Cross;
+                case "edge": return RegMarkGeometry.Edge;
+                default: return RegMarkGeometry.Circle;
+            }
+        }
+
         private static readonly string[] KnownActions =
         {
             "shapeDetection", "showFilter", "simulate", "advanced",
             "selectPreset", "selectDevice", "goToShape",
             "selectMount", "setRotation", "setScaling", "overlayGraphics", "teachCrosshair",
-            "setRegMode", "setToolOffset", "teachOffsetTool", "teachOffsetCamera",
-            "autoMarks", "clearMarks", "setVirtualSheet",
+            "setRegMode", "setMarkGeometry", "setMaxSegment",
+            "setToolOffset", "teachOffsetTool", "teachOffsetCamera",
+            "autoMarks", "autoMarks4", "autoMarks6", "clearMarks", "setVirtualSheet",
             "start2PointAlign", "stop2PointAlign", "applyRegistration"
         };
 
@@ -313,6 +379,8 @@ namespace GrblPlotter.WebUI
                 { "overlayGraphics", OverlayGraphics },
                 { "statusHint", StatusHint ?? "" },
                 { "regMode", RegMode ?? "similarity" },
+                { "markGeometry", MarkGeometry ?? "circle" },
+                { "maxSegmentMm", Math.Round(MaxSegmentMm, 2) },
                 { "toolOffsetX", Math.Round(ToolOffsetX, 2) },
                 { "toolOffsetY", Math.Round(ToolOffsetY, 2) },
                 { "offsetTeachStage", OffsetTeachStage },
@@ -325,12 +393,20 @@ namespace GrblPlotter.WebUI
                 { "resultOffsetY", Math.Round(ResultOffsetY, 2) },
                 { "resultAngleDeg", Math.Round(ResultAngleDeg, 3) },
                 { "resultScalePct", Math.Round(ResultScalePct, 2) },
+                { "resultScaleXPct", Math.Round(ResultScaleXPct, 2) },
+                { "resultScaleYPct", Math.Round(ResultScaleYPct, 2) },
+                { "resultShearDeg", Math.Round(ResultShearDeg, 3) },
+                { "resultTriangleCount", ResultTriangleCount },
+                { "resultMaxResidualMm", Math.Round(ResultMaxResidualMm, 3) },
                 { "resultWarnings", ResultWarnings ?? new List<string>() },
                 { "virtualSheetEnabled", VirtualSheetEnabled },
                 { "virtualOffsetX", Math.Round(VirtualOffsetX, 2) },
                 { "virtualOffsetY", Math.Round(VirtualOffsetY, 2) },
                 { "virtualAngleDeg", Math.Round(VirtualAngleDeg, 2) },
-                { "virtualScale", Math.Round(VirtualScale, 4) }
+                { "virtualScale", Math.Round(VirtualScale, 4) },
+                { "virtualScaleY", Math.Round(VirtualScaleY, 4) },
+                { "virtualShearDeg", Math.Round(VirtualShearDeg, 2) },
+                { "virtualCornerBowMm", Math.Round(VirtualCornerBowMm, 2) }
             };
         }
 

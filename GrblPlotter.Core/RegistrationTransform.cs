@@ -255,8 +255,8 @@ namespace GrblPlotter
     }
 
     /// <summary>
-    /// Fiziksel kamera olmadan simülatörde 2-nokta hizalama testi için
-    /// sentetik baskı tablası (6 mm siyah regmark daireleri) görüntüsü üretir.
+    /// Fiziksel kamera olmadan simülatörde 2-nokta / çok-nokta hizalama testi için
+    /// sentetik baskı tablası (Daire, Halka, Artı veya Tabaka Kenarı) görüntüsü üretir.
     /// </summary>
     public sealed class VirtualSheetConfig
     {
@@ -265,16 +265,25 @@ namespace GrblPlotter
         public double SheetOffsetY { get; set; } = -2.0;
         public double SheetAngleDeg { get; set; } = 2.8;
         public double SheetScale { get; set; } = 1.012;
+        /// <summary>Y ekseni bagimsiz olcegi. 0 veya negatifse SheetScale ile ayni (uniform) kullanilir.</summary>
+        public double SheetScaleY { get; set; } = 0.0;
+        /// <summary>X eksenine uygulanan kayma (shear) acisi (derece). 0 = dik aci.</summary>
+        public double SheetShearDeg { get; set; } = 0.0;
+        /// <summary>Bolgesel dogrusal-olmayan egrilik (mm). Delaunay FullCompensation testi icin.</summary>
+        public double CornerBowMm { get; set; } = 0.0;
+        public RegMarkGeometry MarkGeometry { get; set; } = RegMarkGeometry.Circle;
         public double MarkDiameterMm { get; set; } = 6.0;
         public double CameraToToolOffsetX { get; set; }
         public double CameraToToolOffsetY { get; set; }
+
+        public double EffectiveScaleY => SheetScaleY > 0.1 ? SheetScaleY : SheetScale;
     }
 
     public static class VirtualSheetRenderer
     {
         /// <summary>
         /// Tasarimdaki bir regmark noktasinin sanal baski tablasindaki gercek
-        /// (kaymis, donmus, esnemis) konumunu hesaplar.
+        /// (kaymis, donmus, X/Y esnemis, shear ve bolgesel egrilik uygulanmis) konumunu hesaplar.
         /// </summary>
         public static RegistrationPoint2D MapDesignToVirtualSheet(
             RegistrationPoint2D designPoint,
@@ -287,16 +296,34 @@ namespace GrblPlotter
             double rad = cfg.SheetAngleDeg * (Math.PI / 180.0);
             double c = Math.Cos(rad);
             double s = Math.Sin(rad);
-            double dx = (designPoint.X - px) * cfg.SheetScale;
-            double dy = (designPoint.Y - py) * cfg.SheetScale;
+            double sx = cfg.SheetScale;
+            double sy = cfg.EffectiveScaleY;
+            double shearTan = Math.Abs(cfg.SheetShearDeg) > 1e-6
+                ? Math.Tan(cfg.SheetShearDeg * (Math.PI / 180.0))
+                : 0.0;
+
+            double rawDx = designPoint.X - px;
+            double rawDy = designPoint.Y - py;
+            double dx = rawDx * sx + rawDy * sy * shearTan;
+            double dy = rawDy * sy;
+
+            // Bolgesel dogrusal-olmayan egrilik (non-linear corner bow)
+            if (Math.Abs(cfg.CornerBowMm) > 1e-6)
+            {
+                double u = Math.Max(-2.0, Math.Min(2.0, rawDx / 200.0));
+                double v = Math.Max(-2.0, Math.Min(2.0, rawDy / 200.0));
+                dx += cfg.CornerBowMm * (u * v);
+                dy += cfg.CornerBowMm * 0.65 * (u * u * v);
+            }
+
             return new RegistrationPoint2D(
                 px + cfg.SheetOffsetX + (dx * c - dy * s),
                 py + cfg.SheetOffsetY + (dx * s + dy * c));
         }
 
         /// <summary>
-        /// Verilen kamera merkez koordinati (camWorldX, camWorldY) icin 640x480 sentetik
-        /// kamera karesi uretir. Kadraj icindeki sanal regmark daireleri siyah olarak cizilir.
+        /// Verilen kamera merkez koordinati (camWorldX, camWorldY) icin sentetik
+        /// kamera karesi uretir. Circle, Donut, Cross ve Edge (isaretsiz tabaka kenari) destekler.
         /// </summary>
         public static Bitmap RenderFrame(
             int widthPx,
@@ -310,13 +337,57 @@ namespace GrblPlotter
             int w = Math.Max(64, widthPx);
             int h = Math.Max(64, heightPx);
             double scale = pxPerMm > 0.1 ? pxPerMm : 10.0;
+            RegMarkGeometry geom = cfg != null ? cfg.MarkGeometry : RegMarkGeometry.Circle;
 
             var bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
             using (Graphics g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
+
+                if (geom == RegMarkGeometry.Edge && designMarks != null && designMarks.Count >= 2 && cfg != null)
+                {
+                    // Isaretsiz tabaka kenari modu: koyu makine tablasi uzerinde acik renkli tabaka
+                    g.Clear(Color.FromArgb(24, 24, 28));
+                    RegistrationPoint2D pivot = designMarks[0];
+                    double minX = double.MaxValue, minY = double.MaxValue;
+                    double maxX = double.MinValue, maxY = double.MinValue;
+                    for (int i = 0; i < designMarks.Count; i++)
+                    {
+                        if (designMarks[i].X < minX) minX = designMarks[i].X;
+                        if (designMarks[i].Y < minY) minY = designMarks[i].Y;
+                        if (designMarks[i].X > maxX) maxX = designMarks[i].X;
+                        if (designMarks[i].Y > maxY) maxY = designMarks[i].Y;
+                    }
+                    if (maxX - minX < 10) { minX -= 50; maxX += 50; }
+                    if (maxY - minY < 10) { minY -= 50; maxY += 50; }
+
+                    var cornersDesign = new[]
+                    {
+                        new RegistrationPoint2D(minX, minY),
+                        new RegistrationPoint2D(maxX, minY),
+                        new RegistrationPoint2D(maxX, maxY),
+                        new RegistrationPoint2D(minX, maxY)
+                    };
+                    var poly = new PointF[4];
+                    for (int i = 0; i < 4; i++)
+                    {
+                        RegistrationPoint2D sp = MapDesignToVirtualSheet(cornersDesign[i], pivot, cfg);
+                        double mx = sp.X - cfg.CameraToToolOffsetX;
+                        double my = sp.Y - cfg.CameraToToolOffsetY;
+                        poly[i] = new PointF(
+                            (float)(w / 2.0 + (mx - camWorldX) * scale),
+                            (float)(h / 2.0 - (my - camWorldY) * scale));
+                    }
+                    using (var sheetBrush = new SolidBrush(Color.FromArgb(242, 240, 234)))
+                    {
+                        g.FillPolygon(sheetBrush, poly);
+                    }
+                    return bmp;
+                }
+
                 // Acik kagit zemini (yuksek kontrast)
-                g.Clear(Color.FromArgb(242, 240, 234));
+                Color paperColor = Color.FromArgb(242, 240, 234);
+                g.Clear(paperColor);
 
                 // Hafif tabaka dokusu (filtreyi bozmayacak kadar acik grid)
                 using (var gridPen = new Pen(Color.FromArgb(228, 225, 218), 1f))
@@ -338,6 +409,7 @@ namespace GrblPlotter
                     float radPx = diamPx / 2f;
 
                     using (var markBrush = new SolidBrush(Color.FromArgb(14, 14, 16)))
+                    using (var paperBrush = new SolidBrush(paperColor))
                     {
                         foreach (RegistrationPoint2D dm in designMarks)
                         {
@@ -352,7 +424,27 @@ namespace GrblPlotter
 
                             if (sx + radPx >= -4 && sx - radPx <= w + 4 && sy + radPx >= -4 && sy - radPx <= h + 4)
                             {
-                                g.FillEllipse(markBrush, sx - radPx, sy - radPx, diamPx, diamPx);
+                                if (geom == RegMarkGeometry.Donut)
+                                {
+                                    g.FillEllipse(markBrush, sx - radPx, sy - radPx, diamPx, diamPx);
+                                    float holeDiam = diamPx * 0.48f;
+                                    float holeRad = holeDiam / 2f;
+                                    g.FillEllipse(paperBrush, sx - holeRad, sy - holeRad, holeDiam, holeDiam);
+                                }
+                                else if (geom == RegMarkGeometry.Cross)
+                                {
+                                    float thick = Math.Max(2.5f, diamPx * 0.22f);
+                                    var state = g.Save();
+                                    g.TranslateTransform(sx, sy);
+                                    g.RotateTransform((float)(-cfg.SheetAngleDeg));
+                                    g.FillRectangle(markBrush, -radPx, -thick / 2f, diamPx, thick);
+                                    g.FillRectangle(markBrush, -thick / 2f, -radPx, thick, diamPx);
+                                    g.Restore(state);
+                                }
+                                else
+                                {
+                                    g.FillEllipse(markBrush, sx - radPx, sy - radPx, diamPx, diamPx);
+                                }
                             }
                         }
                     }

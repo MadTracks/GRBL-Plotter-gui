@@ -339,7 +339,7 @@ function computeSignature(s) {
   return [
     panelMode, s.connected, s.stateTone, f.streaming, f.paused,
     b.phase, b.currentCopy, b.totalCopies, b.produced, b.rejected,
-    b.stepMm, b.tempOrigin, b.motorsUnlocked, b.plotterMode, errKey, tcKey,
+    b.stepMm, b.tempOrigin, b.motorsUnlocked, b.plotterMode, b.adaptiveReg, errKey, tcKey,
     (s.buttons || []).length
   ].join('|');
 }
@@ -394,6 +394,14 @@ function buildLeftHtml() {
             <button class="btn btn-sm" data-act="frameRect" type="button" ${!online ? 'disabled' : ''}>⬚ Sınırı Gezdir</button>
             <button class="btn btn-sm" data-act="gotoZero" type="button" ${!online ? 'disabled' : ''}>⇥ 0,0'a Git</button>
           </div>
+          <div style="display:flex; gap:6px; align-items:center; margin-top:2px;">
+            <select id="adaptiveRegSelect" class="small" style="flex:1; height:28px; border-radius:var(--radius-sm); border:1px solid var(--line); background:var(--panel-alt); color:var(--text); padding:0 6px;" title="Çoklu kopya adaptif kamera hizalama kipi" onchange="post({type:'setAdaptiveReg', mode:this.value})">
+              <option value="off" ${b.adaptiveReg === 'off' || !b.adaptiveReg ? 'selected' : ''}>📷 Adaptif Hizalama: Kapalı</option>
+              <option value="firstOnly" ${b.adaptiveReg === 'firstOnly' ? 'selected' : ''}>📷 Yalnızca 1. Tabaka (Tam)</option>
+              <option value="firstFullThen2Corners" ${b.adaptiveReg === 'firstFullThen2Corners' ? 'selected' : ''}>📷 1. Tam → Sonrakiler 2 Köşe</option>
+            </select>
+            ${b.adaptiveReg && b.adaptiveReg !== 'off' ? `<button class="btn btn-sm" data-batch="runAdaptiveAlign" type="button" title="Kamera hizalamayı başlat">📷 Hizala</button>` : ''}
+          </div>
           <button class="btn btn-primary" data-batch="startCopy" type="button" style="padding:11px; font-size:14px;" ${!online ? 'disabled' : ''}>
             ▶ Kopya ${b.currentCopy || 1} / ${b.totalCopies || 1} Başlat
           </button>
@@ -411,6 +419,10 @@ function buildLeftHtml() {
           <div class="notice ok">
             Yeni malzemeyi yerleştirin. İsterseniz doğrudan sıradaki kopyayı başlatabilir veya bu kopya için referansı kaydırabilirsiniz.
           </div>
+          ${b.adaptiveReg === 'firstFullThen2Corners' ? `
+          <button class="btn" data-batch="runAdaptiveAlign" type="button" style="border-color:var(--accent); color:var(--accent);">
+            📷 Hızlı 2-Köşe Kamera Hizala (Kopya ${nextNr})
+          </button>` : ''}
           <button class="btn btn-primary" data-batch="startNextCopy" type="button" style="padding:11px; font-size:14px;" ${!online ? 'disabled' : ''}>
             ▶ Kopya ${nextNr} / ${b.totalCopies} Başlat
           </button>
@@ -491,7 +503,7 @@ function buildLeftHtml() {
 
     ${state.error ? `
     <div class="notice" style="border-color:var(--alarm); background:var(--alarm-tint);">
-      <strong>Akış Уyarısı:</strong> ${esc(state.error.message)}
+      <strong>Akış Uyarısı:</strong> ${esc(state.error.message)}
       ${state.error.line ? `<div class="mono small muted">Satır #${state.error.line}</div>` : ''}
     </div>` : ''}
 

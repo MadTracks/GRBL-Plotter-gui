@@ -39,6 +39,7 @@ namespace GrblPlotter.WebUI
         public event EventHandler BackToSchemasRequested;
         public event EventHandler BackToPreviewRequested;
         public event EventHandler OpenConnectionRequested;
+        public event EventHandler<int> AdaptiveRegistrationRequested;
 
         private readonly JavaScriptSerializer js = new JavaScriptSerializer();
         private readonly JogWatchdog watchdog;
@@ -65,6 +66,8 @@ namespace GrblPlotter.WebUI
         public double StepSizeMm { get; set; } = 10.0;
         public bool MotorsUnlocked { get; set; }
         public bool RunRecorded { get; private set; }
+        /// <summary>Adaptif Kamera Hizalama kipi: "off" | "firstOnly" | "firstFullThen2Corners".</summary>
+        public string AdaptiveRegistrationMode { get; set; } = "off";
 
         /* --- Gecici Kopya Referansi (Sadece Bu Kopya Baslangic Noktasi) --- */
         public bool HasTemporaryCopyOrigin { get; private set; }
@@ -251,6 +254,13 @@ namespace GrblPlotter.WebUI
                 case "batch":
                     return js.Serialize(HandleBatchCommand(Text(Get(msg, "cmd"))));
 
+                case "setAdaptiveReg":
+                    {
+                        string m = Text(Get(msg, "mode"));
+                        AdaptiveRegistrationMode = (m == "firstOnly" || m == "firstFullThen2Corners") ? m : "off";
+                        return js.Serialize(BuildState());
+                    }
+
                 case "nav":
                     {
                         string to = Text(Get(msg, "to"));
@@ -412,6 +422,13 @@ namespace GrblPlotter.WebUI
                     RecordSchemaRunOnce();
                     return BuildState();
 
+                case "runAdaptiveAlign":
+                    {
+                        int markCount = (AdaptiveRegistrationMode == "firstFullThen2Corners" && CurrentCopy > 1) ? 2 : 4;
+                        AdaptiveRegistrationRequested?.Invoke(this, markCount);
+                        return BuildState();
+                    }
+
                 default:
                     return Failed("bilinmeyen kopya komutu: " + cmd);
             }
@@ -451,6 +468,7 @@ namespace GrblPlotter.WebUI
                         { "stepMm", StepSizeMm },
                         { "tempOrigin", HasTemporaryCopyOrigin },
                         { "motorsUnlocked", MotorsUnlocked },
+                        { "adaptiveReg", AdaptiveRegistrationMode ?? "off" },
                         { "plotterMode", Properties.Settings.Default.DevicePlotterControlIndex == 1 ? "z" : "servo" }
                     }
                 }

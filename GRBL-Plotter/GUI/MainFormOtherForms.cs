@@ -435,6 +435,7 @@ namespace GrblPlotter
                 _camera_form.FormClosed += FormClosed_CameraForm;
                 _camera_form.RaiseXYEvent += OnRaiseCameraClickEvent;
                 _camera_form.RaiseProcessEvent += OnRaiseCameraProcessEvent;
+                _camera_form.MultiPointCompensationApplyRequested += OnRaiseCameraCompensationApply;
 
                 //               _camera_form.setPosMarker(grbl.posMarker);// visuGCode.GetPosMarker());
                 EventCollector.SetOpenForm("Fcam");
@@ -459,6 +460,20 @@ namespace GrblPlotter
             {
                 _process_form?.Feedback("Camera Automatic", e.Value, (e.Value == "finished"));
             }
+        }
+
+        private void OnRaiseCameraCompensationApply(object sender, Tuple<MultiPointRegistrationResult, double> payload)
+        {
+            if (payload == null || payload.Item1 == null || !payload.Item1.Success) return;
+            if (fCTBCode.LinesCount <= 1) return;
+
+            MultiPointRegistrationResult res = payload.Item1;
+            double maxSegMm = payload.Item2;
+
+            VisuGCode.MarkSelectedFigure(-1);
+            TransformStart("Vision " + res.Kind.ToString());
+            fCTBCode.Text = GCodeCompensationTransformer.Apply(fCTBCode.Text, res, maxSegMm);
+            TransformEnd();
         }
 
 

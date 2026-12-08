@@ -1,0 +1,246 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.Linq;
+using GrblPlotter;
+using Xunit;
+
+namespace GrblPlotter.Tests
+{
+    public class RegistrationPhase2Tests
+    {
+        [Fact]
+        public void LinearAffine_Recovers_Independent_ScaleX_ScaleY_Angle_And_Shear()
+        {
+            var design = new List<RegistrationPoint2D>
+            {
+                new RegistrationPoint2D(10, 10),
+                new RegistrationPoint2D(210, 10),
+                new RegistrationPoint2D(210, 160),
+                new RegistrationPoint2D(10, 160)
+            };
+
+            var cfg = new VirtualSheetConfig
+            {
+                Enabled = true,
+                SheetOffsetX = 4.5,
+                SheetOffsetY = -3.2,
+                SheetAngleDeg = 3.5,
+                SheetScale = 1.015,
+                SheetScaleY = 0.992,
+                SheetShearDeg = 1.2,
+                CameraToToolOffsetX = 18.0,
+                CameraToToolOffsetY = -12.0
+            };
+
+            var measured = design.Select(p =>
+            {
+                var sp = VirtualSheetRenderer.MapDesignToVirtualSheet(p, design[0], cfg);
+                return new RegistrationPoint2D(sp.X - cfg.CameraToToolOffsetX, sp.Y - cfg.CameraToToolOffsetY);
+            }).ToList();
+
+            MultiPointRegistrationResult res = MultiPointRegistrationSolver.Solve(
+                design, measured, CompensationKind.LinearAffine,
+                cfg.CameraToToolOffsetX, cfg.CameraToToolOffsetY);
+
+            Assert.True(res.Success, res.Error);
+            Assert.InRange(res.DeltaAngleDeg, 3.4, 3.6);
+            Assert.InRange(res.ScaleX, 1.014, 1.016);
+            Assert.InRange(res.ScaleY, 0.991, 0.993);
+            Assert.InRange(res.ShearDeg, 1.1, 1.3);
+            Assert.True(res.MaxResidualMm < 0.01, "Residual too high: " + res.MaxResidualMm);
+
+            // Interior point should map accurately
+            var testPt = new RegistrationPoint2D(110, 85);
+            var expected = VirtualSheetRenderer.MapDesignToVirtualSheet(testPt, design[0], cfg);
+            var actual = res.TransformPoint(testPt.X, testPt.Y);
+            Assert.InRange(actual.X, expected.X - 0.02, expected.X + 0.02);
+            Assert.InRange(actual.Y, expected.Y - 0.02, expected.Y + 0.02);
+        }
+
+        [Fact]
+        public void FullCompensation_Delaunay_Captures_NonLinear_CornerBow_On_6_Points()
+        {
+            var design = new List<RegistrationPoint2D>
+            {
+                new RegistrationPoint2D(0, 0),
+                new RegistrationPoint2D(100, 0),
+                new RegistrationPoint2D(200, 0),
+                new RegistrationPoint2D(200, 150),
+                new RegistrationPoint2D(100, 150),
+                new RegistrationPoint2D(0, 150)
+            };
+
+            var cfg = new VirtualSheetConfig
+            {
+                Enabled = true,
+                SheetOffsetX = 2.0,
+                SheetOffsetY = 1.5,
+                SheetAngleDeg = 1.8,
+                SheetScale = 1.01,
+                SheetScaleY = 1.005,
+                CornerBowMm = 4.0 // non-linear local distortion!
+            };
+
+            var measured = design.Select(p =>
+                VirtualSheetRenderer.MapDesignToVirtualSheet(p, design[0], cfg)).ToList();
+
+            MultiPointRegistrationResult fullRes = MultiPointRegistrationSolver.Solve(
+                design, measured, CompensationKind.FullCompensation);
+            MultiPointRegistrationResult affineRes = MultiPointRegistrationSolver.Solve(
+                design, measured, CompensationKind.LinearAffine);
+
+            Assert.True(fullRes.Success, fullRes.Error);
+            Assert.True(fullRes.Triangles.Count >= 4, "Expected at least 4 Delaunay triangles for 6 points");
+            Assert.True(fullRes.MaxResidualMm < 0.001, "Delaunay must interpolate control points exactly");
+            Assert.True(affineRes.MaxResidualMm > 0.5, "Affine should have non-zero residual on non-linear bow");
+
+            // Check every control point maps with < 0.001 mm error
+            for (int i = 0; i < design.Count; i++)
+            {
+                var mapped = fullRes.TransformPoint(design[i].X, design[i].Y);
+                Assert.InRange(mapped.X, measured[i].X - 0.001, measured[i].X + 0.001);
+                Assert.InRange(mapped.Y, measured[i].Y - 0.001, measured[i].Y + 0.001);
+            }
+        }
+
+        [Fact]
+        public void GCodeTransformer_Breaks_Long_Lines_And_Linearizes_Arcs()
+        {
+            var design = new List<RegistrationPoint2D>
+            {
+                new RegistrationPoint2D(0, 0),
+                new RegistrationPoint2D(100, 0),
+                new RegistrationPoint2D(100, 100),
+                new RegistrationPoint2D(0, 100)
+            };
+            var cfg = new VirtualSheetConfig
+            {
+                SheetOffsetX = 5.0,
+                SheetOffsetY = 2.0,
+                SheetAngleDeg = 0,
+                SheetScale = 1.0,
+                CornerBowMm = 3.0
+            };
+            var measured = design.Select(p => VirtualSheetRenderer.MapDesignToVirtualSheet(p, design[0], cfg)).ToList();
+            var res = MultiPointRegistrationSolver.Solve(design, measured, CompensationKind.FullCompensation);
+
+            string gcode = string.Join("\n", new[]
+            {
+                "G90",
+                "G0 X0 Y0",
+                "G1 X100 Y0 F1200",
+                "G2 X100 Y20 I0 J10"
+            });
+
+            string transformed = GCodeCompensationTransformer.Apply(gcode, res, maxSegmentLengthMm: 10.0);
+            string[] lines = transformed.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+
+            // 100 mm G1 line broken into 10 segments + linearized G2 arc -> well over 15 G01 lines and NO G2 remaining
+            int g1Count = lines.Count(l => l.StartsWith("G01 ") || l.StartsWith("G1 "));
+            Assert.True(g1Count >= 14, "Expected subdivided G01 + linearized arc segments, got " + g1Count);
+            Assert.DoesNotContain(lines, l => l.StartsWith("G2 ") || l.StartsWith("G02 "));
+        }
+
+        [Fact]
+        public void GCodeTransformer_RegisterCurve_Preserves_Exact_CAD_Dimensions_Per_Figure()
+        {
+            // Sheet stretched by +5% in X and Y, rotated 0 deg, shifted +10,+10
+            var design = new List<RegistrationPoint2D>
+            {
+                new RegistrationPoint2D(0, 0),
+                new RegistrationPoint2D(200, 0),
+                new RegistrationPoint2D(200, 200),
+                new RegistrationPoint2D(0, 200)
+            };
+            var measured = design.Select(p => new RegistrationPoint2D(p.X * 1.05 + 10.0, p.Y * 1.05 + 10.0)).ToList();
+            var res = MultiPointRegistrationSolver.Solve(design, measured, CompensationKind.RegisterCurve);
+            Assert.True(res.Success);
+
+            // A 20x20 mm square centered at (100, 100)
+            string gcode = string.Join("\n", new[]
+            {
+                "(<Figure Id=\"1\" >)",
+                "G0 X90 Y90",
+                "G1 X110 Y90",
+                "G1 X110 Y110",
+                "G1 X90 Y110",
+                "G1 X90 Y90",
+                "(</Figure>)"
+            });
+
+            string outCode = GCodeCompensationTransformer.Apply(gcode, res, maxSegmentLengthMm: 0);
+
+            // Parse all X/Y coordinates in the transformed figure
+            var xs = new List<double>();
+            var ys = new List<double>();
+            foreach (string line in outCode.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (!line.StartsWith("G0") && !line.StartsWith("G1")) continue;
+                foreach (string tok in line.Split(' '))
+                {
+                    if (tok.StartsWith("X")) xs.Add(double.Parse(tok.Substring(1), CultureInfo.InvariantCulture));
+                    if (tok.StartsWith("Y")) ys.Add(double.Parse(tok.Substring(1), CultureInfo.InvariantCulture));
+                }
+            }
+
+            double width = xs.Max() - xs.Min();
+            double height = ys.Max() - ys.Min();
+            double centerX = (xs.Max() + xs.Min()) * 0.5;
+            double centerY = (ys.Max() + ys.Min()) * 0.5;
+
+            // Dimensions MUST remain exact CAD 20x20 mm (NOT 21x21 mm!) while center moves to 100*1.05+10 = 115
+            Assert.InRange(width, 19.95, 20.05);
+            Assert.InRange(height, 19.95, 20.05);
+            Assert.InRange(centerX, 114.9, 115.1);
+            Assert.InRange(centerY, 114.9, 115.1);
+        }
+
+        [Theory]
+        [InlineData(RegMarkGeometry.Circle)]
+        [InlineData(RegMarkGeometry.Donut)]
+        [InlineData(RegMarkGeometry.Cross)]
+        [InlineData(RegMarkGeometry.Edge)]
+        public void ClosedLoop_VirtualSheetRenderer_To_MarkDetector_All_Geometries(RegMarkGeometry geometry)
+        {
+            var design = new List<RegistrationPoint2D>
+            {
+                new RegistrationPoint2D(20, 20),
+                new RegistrationPoint2D(180, 20),
+                new RegistrationPoint2D(180, 120),
+                new RegistrationPoint2D(20, 120)
+            };
+            var cfg = new VirtualSheetConfig
+            {
+                Enabled = true,
+                SheetOffsetX = 3.0,
+                SheetOffsetY = -1.5,
+                SheetAngleDeg = 2.0,
+                SheetScale = 1.0,
+                MarkGeometry = geometry,
+                MarkDiameterMm = 6.0
+            };
+
+            const double pxPerMm = 10.0;
+            RegistrationPoint2D expectedWorld = VirtualSheetRenderer.MapDesignToVirtualSheet(design[0], design[0], cfg);
+
+            // Position camera near expected corner (off by 2 mm so detector has to locate it)
+            double camX = design[0].X;
+            double camY = design[0].Y;
+
+            using (Bitmap frame = VirtualSheetRenderer.RenderFrame(640, 480, camX, camY, pxPerMm, design, cfg))
+            {
+                MarkDetectionResult det = MarkDetector.Detect(frame, geometry, darkThreshold: 110, minSizePx: 18, maxSizePx: 180);
+                Assert.True(det.Found, "Detector failed for geometry: " + geometry);
+
+                double measuredX = camX + (det.CenterPx.X - 320.0) / pxPerMm;
+                double measuredY = camY - (det.CenterPx.Y - 240.0) / pxPerMm;
+
+                double tol = geometry == RegMarkGeometry.Edge ? 0.6 : 0.25;
+                Assert.InRange(measuredX, expectedWorld.X - tol, expectedWorld.X + tol);
+                Assert.InRange(measuredY, expectedWorld.Y - tol, expectedWorld.Y + tol);
+            }
+        }
+    }
+}
