@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR Kod ile Şema Aktarımı — GRBL-Plotter</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body {
+    background: var(--bg); color: var(--ink);
+    display: flex; flex-direction: column; padding: 14px; gap: 12px;
+  }
+  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .scroll { flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .toast {
+    padding: 8px 12px; border-radius: 7px; font-size: 12px; font-weight: 600;
+    background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok); display: none;
+  }
+  .toast.err { background: var(--err-soft); color: var(--err); border-color: var(--err); }
+  .toast.show { display: block; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius-panel); padding: 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .scan-box { width: 100%; font-family: var(--font-mono); font-size: 12px; min-height: 76px; resize: vertical; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .qr-preview {
+    display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap;
+  }
+  .qr-img-wrap {
+    background: #fff; padding: 12px; border-radius: 10px; border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center; min-width: 220px; min-height: 220px;
+  }
+  .qr-img-wrap img { width: 210px; height: 210px; image-rendering: pixelated; }
+  .qr-meta { flex: 1 1 220px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+  .cam-wrap { display: none; flex-direction: column; gap: 8px; }
+  .cam-wrap.on { display: flex; }
+  video { width: 100%; max-height: 240px; background: #000; border-radius: 8px; object-fit: cover; }
+  .hint { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+</style>
+</head>
+<body>
+
+<div class="top-row">
+  <div class="seg" id="tabSeg">
+    <button type="button" data-tab="scan" class="on">📷 QR Tara / İçe Aktar</button>
+    <button type="button" data-tab="export">🏁 Şema için QR Üret</button>
+  </div>
+  <button class="btn btn-sm" id="btnClose" type="button">Kapat</button>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="scroll" id="body"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const bridge = window.chrome && window.chrome.webview;
+function post(m) { if (bridge) bridge.postMessage(JSON.stringify(m)); }
+
+let state = { activeTab: 'scan', schemas: [], selectedId: '', includeSettings: true, externalPath: '', qrDataUrl: '', qrText: '', payloadChars: 0 };
+let camStream = null;
+let camTimer = null;
+
+function stopCam() {
+  if (camTimer) { clearInterval(camTimer); camTimer = null; }
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+}
+
+function showToast(txt, isErr) {
+  const el = $('#toast');
+  if (!txt) { el.className = 'toast'; return; }
+  el.textContent = txt;
+  el.className = 'toast show' + (isErr ? ' err' : '');
+}
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+$('#tabSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-tab]');
+  if (!b) return;
+  stopCam();
+  post({ type: 'setTab', tab: b.dataset.tab });
+});
+
+$('#btnClose').addEventListener('click', () => { stopCam(); post({ type: 'close' }); });
+
+function render() {
+  for (const b of document.querySelectorAll('#tabSeg button'))
+    b.classList.toggle('on', b.dataset.tab === state.activeTab);
+
+  const body = $('#body');
+  if (state.activeTab === 'scan') {
+    body.innerHTML = `
+      <div class="card">
+        <strong>USB Barkod/QR Okuyucu veya Kod Yapıştır</strong>
+        <div class="hint">
+          USB QR okuyucunuzla doğrudan taratın (okuyucu sonunda Enter gönderdiğinde şema otomatik açılır) veya <code>GP1:...</code> kodunu / <code>.zip</code> yolunu aşağıya yapıştırıp <b>İçe Aktar</b>'a basın.
+        </div>
+        <textarea class="input scan-box" id="rawInput" placeholder="GP1:... veya şema kimliği ya da \\\\sunucu\\isler\\paket.zip"></textarea>
+        <div class="row">
+          <button class="btn btn-primary" id="btnImport" type="button">Şemayı Oku ve Aç</button>
+          <button class="btn" id="btnCam" type="button">📷 Kamera ile Tara</button>
+          <label class="btn" style="cursor:pointer;">
+            🖼 QR Görseli Seç (.png/.jpg)
+            <input type="file" id="fileQr" accept="image/*" style="display:none;">
+          </label>
+        </div>
+        <div class="cam-wrap" id="camWrap">
+          <video id="camVideo" autoplay playsinline muted></video>
+          <div class="row">
+            <span class="hint" id="camStatus">Kamera QR arıyor…</span>
+            <button class="btn btn-sm" id="btnStopCam" type="button">Kamerayı Durdur</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <strong>Hibrit QR Nasıl Çalışır?</strong>
+        <div class="hint">
+          • <b>Aynı bilgisayarda:</b> QR içindeki şema kimliği kütüphanede varsa doğrudan çizimiyle birlikte Önizleme'de açılır.<br>
+          • <b>Paylaşımlı klasör / .zip:</b> QR içinde <code>.zip</code> veya çizim yolu varsa otomatik içe aktarılır.<br>
+          • <b>Başka bilgisayarda:</b> Çizim yolu yoksa bile QR içindeki sıkıştırılmış hız, Z/PWM derinlik ve alet ayarlarıyla yeni şema açılır; yalnızca çizim dosyasını seçmeniz yeterli olur.
+        </div>
+      </div>`;
+
+    const inp = $('#rawInput');
+    setTimeout(() => inp.focus(), 40);
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        const val = inp.value.trim();
+        if (val) post({ type: 'importRaw', raw: val });
+      }
+    });
+    $('#btnImport').addEventListener('click', () => {
+      const val = inp.value.trim();
+      if (!val) { showToast('Önce bir QR kodu taratın veya yapıştırın.', true); return; }
+      post({ type: 'importRaw', raw: val });
+    });
+    $('#btnCam').addEventListener('click', startCameraScan);
+    $('#btnStopCam').addEventListener('click', () => {
+      stopCam();
+      const cw = $('#camWrap');
+      if (cw) cw.classList.remove('on');
+    });
+    $('#fileQr').addEventListener('change', handleQrImageFile);
+    return;
+  }
+
+  // Export tab
+  const opts = (state.schemas || []).map(s =>
+    `<option value="${esc(s.id)}" ${s.id === state.selectedId ? 'selected' : ''}>${esc(s.name)} (${esc(s.sourceType || 'ŞEMA')})</option>`
+  ).join('');
+
+  body.innerHTML = `
+    <div class="card">
+      <div class="row">
+        <label style="font-size:12px; font-weight:600;">Şema:</label>
+        <select class="input" id="selSchema" style="flex:1;">${opts || '<option value="">Kayıtlı şema yok</option>'}</select>
+      </div>
+      <div class="row">
+        <label style="display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;">
+          <input type="checkbox" id="chkSettings" ${state.includeSettings ? 'checked' : ''}>
+          <span>Hibrit mod (Ayar + alet özetini QR içine sıkıştır — başka PC'de de çalışır)</span>
+        </label>
+      </div>
+      <div class="row">
+        <input class="input" id="inpExtPath" style="flex:1;" placeholder="İsteğe bağlı paylaşımlı .zip veya çizim yolu (örn. \\\\sunucu\\isler\\etiket.zip)" value="${esc(state.externalPath)}">
+        <button class="btn btn-sm" id="btnApplyPath" type="button">Güncelle</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="qr-preview">
+        <div class="qr-img-wrap">
+          ${state.qrDataUrl ? `<img src="${state.qrDataUrl}" alt="QR">` : '<span class="hint">Şema seçin</span>'}
+        </div>
+        <div class="qr-meta">
+          <div><b>Kod Boyutu:</b> ${state.payloadChars || 0} karakter (${state.includeSettings ? 'Hibrit: Kimlik + Ayarlar' : 'Kısa: Yalnızca Kimlik/Yol'})</div>
+          <textarea class="input" readonly style="height:82px; font-family:var(--font-mono); font-size:11px;">${esc(state.qrText)}</textarea>
+          <div class="row">
+            <button class="btn btn-primary btn-sm" id="btnSavePng" type="button" ${state.qrDataUrl ? '' : 'disabled'}>💾 PNG Kaydet…</button>
+            <button class="btn btn-sm" id="btnCopyCode" type="button" ${state.qrText ? '' : 'disabled'}>📋 Kodu Kopyala</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  $('#selSchema').addEventListener('change', (e) => post({ type: 'selectSchema', id: e.target.value }));
+  $('#chkSettings').addEventListener('change', (e) => post({ type: 'setExportOptions', includeSettings: e.target.checked }));
+  $('#btnApplyPath').addEventListener('click', () => post({ type: 'setExportOptions', externalPath: $('#inpExtPath').value.trim() }));
+  $('#btnSavePng').addEventListener('click', () => post({ type: 'savePng' }));
+  $('#btnCopyCode').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(state.qrText); showToast('QR metni panoya kopyalandı.', false); }
+    catch { showToast('Panoya kopyalanamadı.', true); }
+  });
+}
+
+async function startCameraScan() {
+  if (!('BarcodeDetector' in window)) {
+    showToast('Bu WebView2 sürümünde tarayıcı kamerası QR çözücüsü yok; USB okuyucu veya kod yapıştırma kullanın.', true);
+    return;
+  }
+  try {
+    stopCam();
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const cw = $('#camWrap');
+    const video = $('#camVideo');
+    cw.classList.add('on');
+    video.srcObject = camStream;
+    const detector = new BarcodeDetector({ formats: ['qr_code'] });
+    camTimer = setInterval(async () => {
+      if (video.readyState < 2) return;
+      try {
+        const codes = await detector.detect(video);
+        if (codes && codes.length > 0 && codes[0].rawValue) {
+          const raw = codes[0].rawValue;
+          stopCam();
+          cw.classList.remove('on');
+          const inp = $('#rawInput');
+          if (inp) inp.value = raw;
+          post({ type: 'importRaw', raw });
+        }
+      } catch {}
+    }, 300);
+  } catch (err) {
+    showToast('Kamera açılamadı: ' + (err && err.message ? err.message : err), true);
+  }
+}
+
+async function handleQrImageFile(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  if (!('BarcodeDetector' in window)) {
+    showToast('Bu sistemde görselden QR çözücü desteklenmiyor; USB okuyucu veya kod yapıştırma kullanın.', true);
+    return;
+  }
+  try {
+    const bmp = await createImageBitmap(file);
+    const detector = new BarcodeDetector({ formats: ['qr_code'] });
+    const codes = await detector.detect(bmp);
+    if (codes && codes.length > 0 && codes[0].rawValue) {
+      const raw = codes[0].rawValue;
+      const inp = $('#rawInput');
+      if (inp) inp.value = raw;
+      post({ type: 'importRaw', raw });
+    } else {
+      showToast('Seçilen görselde QR kod bulunamadı.', true);
+    }
+  } catch (err) {
+    showToast('Görsel okunamadı: ' + (err && err.message ? err.message : err), true);
+  }
+}
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.type === 'state') {
+      state = m;
+      render();
+      if (m.toast) showToast(m.toast, false);
+    } else if (m.type === 'error') {
+      showToast(m.reason || 'İşlem başarısız.', true);
+    }
+  });
+}
+
+post({ type: 'load' });
+</script>
+</body>
+</html>

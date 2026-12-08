@@ -362,13 +362,37 @@ namespace GrblPlotter
 
             if (isStreaming)
             {
-                MessageBox.Show(Localization.GetString("mainStreamingActive"));
+                if (uiMode != UiMode.All)
+                    ShowWebNotice("Akış Çalışıyor", Localization.GetString("mainStreamingActive"), "error");
+                else
+                    MessageBox.Show(Localization.GetString("mainStreamingActive"));
                 return;
             }
 
             SimuStop();
             InsertImageResult(bridge.LastGCode);
-            SetLastLoadedFile("Data from image", "");
+            SetLastLoadedFile("Data from image", bridge.SourceFilePath ?? "");
+
+            if (uiMode == UiMode.Editor && editorBridge != null)
+            {
+                if (!string.IsNullOrWhiteSpace(bridge.SourceFilePath))
+                    editorBridge.MarkExternalGraphicLoaded(bridge.SourceFilePath, "GORUNTU");
+                else
+                {
+                    editorBridge.SourceTypeLabel = "GORUNTU";
+                    editorBridge.IsDirty = true;
+                    editorBridge.PushState();
+                }
+            }
+            else if (uiMode == UiMode.Schemas && previewBridge != null)
+            {
+                string title = !string.IsNullOrWhiteSpace(bridge.SourceName)
+                    ? System.IO.Path.GetFileNameWithoutExtension(bridge.SourceName)
+                    : "Görüntü İşi";
+                previewBridge.LoadAdHocJob(title, 1);
+                ApplyMode(UiMode.Preview);
+            }
+            RefreshOperatorDocksAfterCodeChange();
         }
 
         /// <summary>
@@ -997,6 +1021,7 @@ namespace GrblPlotter
             ucSetOffset.SetDimensionText(dimensions);
             CheckMachineLimit();
             RefreshPrepareDocks();  // gomulu Hazirlik yuvalari - katman listesi ve boyut
+            RefreshOperatorDocksAfterCodeChange();
             FeedWebRunFlow();       // web Calistirma paneli - satir sayisi
             _webrun_bridge?.ClearError();   // yeni kod, eski hatanin satiri artik anlamsiz
             try

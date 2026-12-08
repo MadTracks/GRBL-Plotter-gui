@@ -701,6 +701,11 @@ namespace GrblPlotter
             if ((diff <= SystemInformation.DoubleClickTime) && (diff > 100))
             { PictureBox1_DoubleClick(sender, e); } // reset zoom factor on middle btn
 
+            if (uiMode != UiMode.All && e.Button == MouseButtons.Right && !mouseWasMoved && !isStreaming)
+            {
+                ShowWebCanvasContextMenu(Cursor.Position);
+            }
+
             _projector_form?.Invalidate();
         }
 

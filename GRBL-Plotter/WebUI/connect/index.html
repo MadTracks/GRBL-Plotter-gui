@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Makine Bağlantısı — GRBL-Plotter</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body {
+    background: var(--bg); display: flex; flex-direction: column;
+    padding: 14px; gap: 12px;
+  }
+  .conn-card {
+    flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .conn-body {
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 12px;
+    overflow-y: auto; flex: 1;
+  }
+  .form-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .form-row > label { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+  .conn-foot {
+    padding: 11px 16px; border-top: 1px solid var(--line);
+    background: var(--panel-alt); display: flex; justify-content: space-between; align-items: center;
+  }
+</style>
+</head>
+<body>
+
+<div id="root" style="height:100%; display:flex; flex-direction:column;"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const bridge = window.chrome && window.chrome.webview;
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+let state = null;
+
+function esc(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type === 'state') {
+      state = msg;
+      render();
+    }
+  });
+}
+
+function render() {
+  if (!state) return;
+  const root = $('#root');
+  const isEth = state.tab === 'ethernet';
+  const busy = state.isConnecting || state.isScanning;
+  const ports = state.ports || [];
+
+  const portOpts = ports.length
+    ? ports.map(p => `<option value="${esc(p)}" ${p === state.serialPort ? 'selected' : ''}>${esc(p)}</option>`).join('')
+    : `<option value="${esc(state.serialPort || 'COM3')}">${esc(state.serialPort || 'Port bulunamadı')}</option>`;
+
+  const bauds = [115200, 250000, 57600, 38400, 19200, 9600];
+
+  root.innerHTML = `
+    <div class="panel conn-card">
+      <div class="panel-head">
+        <span>Makine Bağlantısı</span>
+        <span class="chip spacer ${state.connected ? '' : 'alarm'}">
+          <span class="dot"></span>
+          <span>${state.connected ? (esc(state.endpoint) + ' · ' + esc(state.machineState)) : 'Bağlı Değil'}</span>
+        </span>
+      </div>
+
+      <div class="conn-body">
+        ${state.gateMessage ? `
+        <div class="notice">
+          <strong>Bağlantı Gerekli:</strong> ${esc(state.gateMessage)}
+        </div>` : ''}
+
+        ${state.lastError ? `
+        <div class="notice" style="border-color:var(--alarm); background:var(--alarm-tint);">
+          <strong>Bağlanamadı:</strong> ${esc(state.lastError)}
+        </div>` : ''}
+
+        ${state.statusNotice && !state.lastError ? `
+        <div class="notice ok">${esc(state.statusNotice)}</div>` : ''}
+
+        <div class="seg" style="display:grid; grid-template-columns:1fr 1fr; width:100%;">
+          <button type="button" class="${!isEth ? 'on' : ''}" data-tab="serial" ${busy ? 'disabled' : ''}>USB / Seri Port</button>
+          <button type="button" class="${isEth ? 'on' : ''}" data-tab="ethernet" ${busy ? 'disabled' : ''}>Ağ (IP / Telnet)</button>
+        </div>
+
+        ${!isEth ? `
+        <div class="form-row">
+          <label for="selPort">USB / COM Portu</label>
+          <div style="display:flex; gap:6px; width:220px;">
+            <select class="input" id="selPort" style="flex:1;" ${busy ? 'disabled' : ''}>${portOpts}</select>
+            <button class="btn btn-sm" id="btnRefreshPorts" type="button" title="Port listesini yenile" ${busy ? 'disabled' : ''}>↻</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="selBaud">Baud Hızı</label>
+          <select class="input" id="selBaud" style="width:220px;" ${busy ? 'disabled' : ''}>
+            ${bauds.map(b => `<option value="${b}" ${Number(state.baudRate) === b ? 'selected' : ''}>${b} bps</option>`).join('')}
+          </select>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; padding-top:4px;">
+          <button class="btn btn-sm" id="btnScanPorts" type="button" ${busy ? 'disabled' : ''}>
+            ${state.isScanning ? 'Portlar Taranıyor…' : '🔍 Portları Otomatik Tara'}
+          </button>
+          <span class="small muted">${ports.length} port algılandı</span>
+        </div>` : `
+        <div class="form-row">
+          <label for="inpIp">Cihaz IP Adresi</label>
+          <input class="input" id="inpIp" type="text" value="${esc(state.ethernetIp)}" placeholder="192.168.1.100" style="width:220px;" ${busy ? 'disabled' : ''}>
+        </div>
+        <div class="form-row">
+          <label for="inpEthPort">TCP / Telnet Portu</label>
+          <input class="input" id="inpEthPort" type="number" min="1" max="65535" value="${state.ethernetPort || 23}" style="width:220px;" ${busy ? 'disabled' : ''}>
+        </div>
+        <div class="small muted">Asenkron bağlantı: ulaşılamayan IP adresleri arayüzü dondurmaz (3.5 sn zaman aşımı).</div>`}
+
+        <div class="form-row" style="padding-top:6px; border-top:1px dashed var(--line-soft);">
+          <div>
+            <label style="display:block;">Açılışta Otomatik Bağlan</label>
+            <span class="small muted">Son başarılı porta sessizce bağlanmayı dener</span>
+          </div>
+          <button type="button" class="toggle ${state.autoConnect ? 'on' : ''}" id="tglAutoConn"></button>
+        </div>
+      </div>
+
+      <div class="conn-foot">
+        <button class="btn" id="btnCloseModal" type="button">Kapat</button>
+        <div style="display:flex; gap:8px;">
+          ${busy ? `<button class="btn btn-danger" id="btnCancelConn" type="button">İptal Et</button>` : ''}
+          ${state.connected && !busy ? `<button class="btn ghost-danger" id="btnDisconnect" type="button">Bağlantıyı Kes</button>` : ''}
+          <button class="btn btn-primary" id="btnConnectNow" type="button" ${busy ? 'disabled' : ''}>
+            ${state.isConnecting ? 'Bağlanıyor…' : (state.connected ? 'Yeniden Bağlan' : 'Şimdi Bağlan')}
+          </button>
+        </div>
+      </div>
+    </div>`;
+
+  root.querySelectorAll('button[data-tab]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'setTab', tab: b.dataset.tab }));
+  });
+
+  const btnRef = $('#btnRefreshPorts');
+  if (btnRef) btnRef.addEventListener('click', () => post({ type: 'refreshPorts' }));
+
+  const btnScan = $('#btnScanPorts');
+  if (btnScan) {
+    btnScan.addEventListener('click', () => {
+      const baud = Number($('#selBaud') ? $('#selBaud').value : 115200);
+      post({ type: 'scanPorts', baud });
+    });
+  }
+
+  $('#tglAutoConn').addEventListener('click', () => {
+    post({ type: 'setAutoConnect', enabled: !state.autoConnect });
+  });
+
+  $('#btnCloseModal').addEventListener('click', () => post({ type: 'close' }));
+
+  const btnCancel = $('#btnCancelConn');
+  if (btnCancel) btnCancel.addEventListener('click', () => post({ type: 'cancel' }));
+
+  const btnDisc = $('#btnDisconnect');
+  if (btnDisc) btnDisc.addEventListener('click', () => post({ type: 'disconnect' }));
+
+  $('#btnConnectNow').addEventListener('click', () => {
+    if (isEth) {
+      post({
+        type: 'connectEthernet',
+        ip: ($('#inpIp').value || '').trim(),
+        port: Number($('#inpEthPort').value) || 23,
+        timeoutMs: 3500
+      });
+    } else {
+      post({
+        type: 'connectSerial',
+        port: $('#selPort').value,
+        baud: Number($('#selBaud').value) || 115200
+      });
+    }
+  });
+}
+
+post({ type: 'load' });
+</script>
+</body>
+</html>

@@ -119,6 +119,9 @@ namespace GrblPlotter
         /// <summary>data\tools klasoru - arac listesi ve arac degistirici XML'leri.</summary>
         public static Func<string> ToolsFolder { get; set; } = () => "";
 
+        /// <summary>data\schemas klasoru - operator is semalari.</summary>
+        public static Func<string> SchemasFolder { get; set; } = () => "";
+
         /// <summary>data\palettes klasoru - renk paletleri.</summary>
         public static Func<string> ColorPaletteFolder { get; set; } = () => "";
 

@@ -1,16 +1,18 @@
-/*  Ana pencerenin CALISTIRMA kipi ile makine arasindaki kopru.
+/*  Ana pencerenin HAZIRLA & CALISTIRMA kipi ile makine arasindaki kopru.
  *
- *  ONCEKI KOPRULERDEN FARKI: veri TERS YONDE de akiyor. Simdiye kadar sayfa
- *  soruyordu, kopru cevapliyordu. Burada makine saniyede bes durum raporu
- *  gonderiyor ve konum gostergesinin onlarla tazelenmesi gerekiyor - yani kopru
- *  sayfaya kendiliginden yaziyor.
+ *  Mevcut tekli akis, konum, makro, hata ve override ozelliklerinin TAMAMINI korur;
+ *  uzerine Faz F yeteneklerini ekler:
+ *    1. Hazirla alt adimi (baslangic noktasi sifirlama, sadece bu kopya icin gecici
+ *       referans ofseti + kopya sonunda otomatik geri yukleme, cizim siniri gezdirme,
+ *       motorlari serbest birakma, kalem kaldir/indir)
+ *    2. C# JogWatchdog korumali adimsal ve surekli (analog joystick) jog
+ *    3. Coklu kopya dongusu (Kopya n/N, kopya arasi onay, hatali kopyayi tekrar basma,
+ *       uretim sayaclarini SchemaStore'a kaydetme ve baglanti kopmasi guvenligi).
  *
- *  JOG BU PANELDE YOK. Gecikme olculdu ve engel degil (CLAUDE.md), ama jog'un
- *  gercek riski birakma olayinin kacmasi ve o bir GOZCU tasarimi gerektiriyor.
- *  Aceleye getirmemek icin ayri parca olarak birakildi.
- *
- *  SAYFA SERBEST KOMUT GONDEREMEZ - koordinat sistemi koprusuyle ayni kural.
- *  Adlandirilmis eylem geliyor, komutu kopru kuruyor.
+ *  DIKKAT: Sayfa serbest G-code gonderemez; yalnizca adlandirilmis ve dogrulanmis
+ *  parametrelerle istek yapar. "jog" ham mesaj tipi bilerek tanimsiz birakilmistir
+ *  (mevcut RunBridgeTests.Unknown_message_type_is_ignored testi icin); jog mesajlari
+ *  "jogStep", "jogHold", "jogHeartbeat" ve "jogCancel" adlarini tasiyor.
  */
 
 using System;
@@ -18,88 +20,178 @@ using System.Collections.Generic;
 using System.Configuration;
 using System.Globalization;
 using System.Web.Script.Serialization;
+using GrblPlotter.Helper;
 using GrblPlotter.UserControls;
 
 namespace GrblPlotter.WebUI
 {
-    internal sealed class RunBridge
+    internal sealed class RunBridge : IDisposable
     {
         private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
 
-        /// <summary>Akis eylemi - MainForm'un OnRaiseGuiControlEvent'ine baglaniyor.</summary>
+        public const byte JogCancelByte = 0x85;
+
         public event EventHandler<UserControlGuiControlEventArgs> GuiAction;
-
-        /// <summary>
-        /// Ozel makro dugmesine basildi; indeks veriyoruz.
-        ///
-        /// SAYFA G-CODE GONDERMIYOR, INDEKS GONDERIYOR - koprunun butun
-        /// kurallariyla ayni. Komutu MainForm'un kendi yolu cozuyor
-        /// (BtnCustomButtonProcess), yani #GMIX gibi degisken yerine koymalar ve
-        /// dosyadan komut okuma tek yerde kaliyor.
-        /// </summary>
         public event EventHandler<int> CustomButton;
-
-        /// <summary>Makineye gonderilecek komut hazir.</summary>
         public event EventHandler<CmdEventArgs> CommandReady;
-
-        /// <summary>
-        /// Sayfaya gonderilecek durum. MainForm bunu WebPanel.Post'a bagliyor -
-        /// kopru panelin kendisini tanimiyor.
-        /// </summary>
         public event EventHandler<string> StateChanged;
-
-        /// <summary>
-        /// Gercek zamanli GRBL bayti (0x90-0x9B). MainForm'un OnRaiseCmdEvent'ine
-        /// baglaniyor - override'lari native panel de ayni yoldan gonderiyor,
-        /// yani gonderme mantigi tek yerde kaliyor.
-        /// </summary>
         public event EventHandler<UserControlCmdEventArgs> RealtimeCommand;
+        public event EventHandler BackToSchemasRequested;
+        public event EventHandler BackToPreviewRequested;
+        public event EventHandler OpenConnectionRequested;
 
         private readonly JavaScriptSerializer js = new JavaScriptSerializer();
+        private readonly JogWatchdog watchdog;
+        private SchemaStore schemaStore;
 
-        /* --- AKIS BILGISI ---------------------------------------------------
-         *
-         * Bunlari MainForm veriyor; kopru hesaplayamaz. Ilerleme akis olayindan
-         * (StreamEventArgs), toplam satir duzenleyiciden, gecen sure formun
-         * sayacindan geliyor. Kopru bunlari sahiplenirse ikinci bir dogruluk
-         * kaynagi olur.
-         */
-
-        /// <summary>Akis surüyor mu (MainForm.isStreaming).</summary>
+        /* --- Mevcut Akis Durumu --- */
         public bool Streaming { get; set; }
-
-        /// <summary>Duraklatildi mi (MainForm.isStreamingPause).</summary>
         public bool Paused { get; set; }
-
-        /// <summary>Tamamlanan yuzde - StreamEventArgs.CodeProgress.</summary>
         public int ProgressPercent { get; set; }
-
-        /// <summary>Gonderilen satir - StreamEventArgs.CodeLineSent.</summary>
         public int LineSent { get; set; }
-
-        /// <summary>Kodun toplam satir sayisi.</summary>
         public int LineTotal { get; set; }
-
-        /// <summary>Akisin basindan bu yana gecen sure.</summary>
         public TimeSpan Elapsed { get; set; }
-
-        /// <summary>
-        /// Konum raporu geldi; sayfayi tazele. MainForm her durum raporunda
-        /// cagiriyor - saniyede bes.
-        /// </summary>
-        /// <summary>
-        /// Son akis hatasi ve KACINCI SATIRDA oldugu.
-        ///
-        /// NEDEN GEREKLI: hata satiri normalde kod duzenleyicide isaretleniyor
-        /// (MarkErrorLine). Calistirma kipinde duzenleyici gizli, yani o isaret
-        /// gorunmuyor - durum cubugu mesaji gosteriyor ama satiri gostermiyor.
-        /// Bu bosluk duzenleyiciyi gizleyen degisiklikle acildi; kapatan da o
-        /// olmali.
-        ///
-        /// Satir -1 ise "hata yok" demek.
-        /// </summary>
         public string ErrorMessage { get; set; }
         public int ErrorLine { get; set; } = -1;
+
+        /* --- Coklu Kopya & Hazirla Durumu --- */
+        public string ActiveSchemaId { get; set; } = "";
+        public string JobTitle { get; set; } = "";
+        public string Phase { get; set; } = "prepare"; // "prepare" | "running" | "betweenCopies" | "completed"
+        public int CurrentCopy { get; set; } = 1;
+        public int TotalCopies { get; set; } = 1;
+        public int CopiesProduced { get; set; }
+        public int CopiesRejected { get; set; }
+        public double StepSizeMm { get; set; } = 10.0;
+        public bool MotorsUnlocked { get; set; }
+        public bool RunRecorded { get; private set; }
+
+        /* --- Gecici Kopya Referansi (Sadece Bu Kopya Baslangic Noktasi) --- */
+        public bool HasTemporaryCopyOrigin { get; private set; }
+        private double savedWcoX;
+        private double savedWcoY;
+
+        /* --- M0 Baslik / Kalem Degisimi Durumu --- */
+        public bool ToolChangePending { get; private set; }
+        public string ToolChangeLabel { get; private set; } = "";
+        public string ToolChangeColorHex { get; private set; } = "";
+
+        public RunBridge(
+            int watchdogTimeoutMs = 350,
+            Func<long> watchdogClockMs = null,
+            bool enableWatchdogTimer = true)
+        {
+            watchdog = new JogWatchdog(
+                cancelJogCallback: () => Realtime(JogCancelByte),
+                watchdogTimeoutMs: watchdogTimeoutMs,
+                monotonicClockMs: watchdogClockMs,
+                enableBackgroundTimer: enableWatchdogTimer);
+        }
+
+        internal JogWatchdog Watchdog => watchdog;
+
+        public void BeginBatch(string schemaId, string title, int totalCopies, SchemaStore store = null)
+        {
+            schemaStore = store;
+            ActiveSchemaId = schemaId ?? "";
+            JobTitle = title ?? "";
+            TotalCopies = Math.Max(1, totalCopies);
+            CurrentCopy = 1;
+            CopiesProduced = 0;
+            CopiesRejected = 0;
+            HasTemporaryCopyOrigin = false;
+            MotorsUnlocked = false;
+            ToolChangePending = false;
+            ToolChangeLabel = "";
+            ToolChangeColorHex = "";
+            RunRecorded = false;
+            Phase = "prepare";
+            ClearError();
+        }
+
+        /// <summary>M0 takim/kalem degisim duraklamasinda eski MessageForm yerine WebUI kartini tetikler.</summary>
+        public void NotifyToolChangeRequired(string toolLabel, string colorHex = "")
+        {
+            ToolChangePending = true;
+            ToolChangeLabel = string.IsNullOrWhiteSpace(toolLabel) ? "Yeni başlık / kalem" : toolLabel.Trim();
+            ToolChangeColorHex = colorHex ?? "";
+            Paused = true;
+            PushState();
+        }
+
+        /// <summary>Bir kopyanin G-code akisi hatasiz bittiginde MainForm tarafindan cagrilir.</summary>
+        public void NotifyCopyFinishedCleanly()
+        {
+            watchdog.Disarm(sendCancel: false);
+            Streaming = false;
+            Paused = false;
+            ToolChangePending = false;
+
+            RestoreTemporaryOriginIfNeeded();
+
+            CopiesProduced++;
+            if (CurrentCopy < TotalCopies)
+            {
+                Phase = "betweenCopies";
+            }
+            else
+            {
+                Phase = "completed";
+                RecordSchemaRunOnce();
+            }
+            PushState();
+        }
+
+        /// <summary>Is sirasinda makine baglantisi koptugunda guvenli durus uygular.</summary>
+        public void NotifyConnectionLost()
+        {
+            watchdog.Disarm(sendCancel: false);
+            if (Streaming || Phase == "running")
+            {
+                Streaming = false;
+                Paused = false;
+                ErrorMessage = "Makine bağlantısı kesildi! İş güvenli şekilde durduruldu — kabloyu veya ağı kontrol edip yeniden bağlanın.";
+                ErrorLine = LineSent > 0 ? (LineSent - 1) : -1;
+                Phase = "prepare";
+            }
+            PushState();
+        }
+
+        private void RestoreTemporaryOriginIfNeeded()
+        {
+            if (!HasTemporaryCopyOrigin) return;
+            HasTemporaryCopyOrigin = false;
+
+            if (Grbl.isConnected)
+            {
+                double restoredWorkX = Grbl.posMachine.X - savedWcoX;
+                double restoredWorkY = Grbl.posMachine.Y - savedWcoY;
+                string cmd = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "G10 L20 P0 X{0:0.###} Y{1:0.###}",
+                    restoredWorkX,
+                    restoredWorkY);
+                CommandReady?.Invoke(this, new CmdEventArgs(cmd));
+            }
+        }
+
+        private void RecordSchemaRunOnce()
+        {
+            if (RunRecorded) return;
+            RunRecorded = true;
+            if (string.IsNullOrWhiteSpace(ActiveSchemaId)) return;
+
+            try
+            {
+                SchemaStore store = schemaStore ?? new SchemaStore();
+                if (store.Exists(ActiveSchemaId))
+                    store.RecordRun(ActiveSchemaId, CopiesProduced, CopiesRejected);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn(ex, "Şema üretim sayacı güncellenemedi: {0}", ActiveSchemaId);
+            }
+        }
 
         public void ClearError()
         {
@@ -109,8 +201,7 @@ namespace GrblPlotter.WebUI
 
         public void PushState()
         {
-            if (StateChanged == null) return;
-            StateChanged(this, js.Serialize(BuildState()));
+            StateChanged?.Invoke(this, js.Serialize(BuildState()));
         }
 
         public string Handle(string json)
@@ -119,8 +210,7 @@ namespace GrblPlotter.WebUI
             try { msg = js.Deserialize<Dictionary<string, object>>(json); }
             catch (Exception err) { Logger.Warn(err, "Cozulemeyen mesaj: {0}", json); return null; }
 
-            object type;
-            if (msg == null || !msg.TryGetValue("type", out type)) return null;
+            if (msg == null || !msg.TryGetValue("type", out object type)) return null;
 
             switch (Text(type))
             {
@@ -133,8 +223,197 @@ namespace GrblPlotter.WebUI
                 case "custom":
                     return js.Serialize(Custom((int)Num(msg, "index", -1)));
 
+                case "setStep":
+                    {
+                        double s = Num(msg, "step", StepSizeMm);
+                        if (s > 0 && s <= 500) StepSizeMm = s;
+                        return js.Serialize(BuildState());
+                    }
+
+                case "jogStep":
+                    return js.Serialize(HandleJogStep(msg));
+
+                case "jogHold":
+                    return js.Serialize(HandleJogHold(msg));
+
+                case "jogHeartbeat":
+                    if (Grbl.isConnected && watchdog.IsArmed)
+                        watchdog.ArmOrRefresh();
+                    return null;
+
+                case "jogCancel":
+                    watchdog.Disarm(sendCancel: Grbl.isConnected);
+                    return js.Serialize(BuildState());
+
+                case "setOrigin":
+                    return js.Serialize(HandleSetOrigin(Text(Get(msg, "scope"))));
+
+                case "batch":
+                    return js.Serialize(HandleBatchCommand(Text(Get(msg, "cmd"))));
+
+                case "nav":
+                    {
+                        string to = Text(Get(msg, "to"));
+                        if (to == "schemas")
+                        {
+                            if (CopiesProduced > 0) RecordSchemaRunOnce();
+                            BackToSchemasRequested?.Invoke(this, EventArgs.Empty);
+                        }
+                        else if (to == "preview")
+                        {
+                            BackToPreviewRequested?.Invoke(this, EventArgs.Empty);
+                        }
+                        else if (to == "connect")
+                        {
+                            OpenConnectionRequested?.Invoke(this, EventArgs.Empty);
+                        }
+                        return js.Serialize(BuildState());
+                    }
+
                 default:
                     return null;
+            }
+        }
+
+        private Dictionary<string, object> HandleJogStep(Dictionary<string, object> msg)
+        {
+            if (!Grbl.isConnected)
+                return Failed("makine bağlı değil");
+            if (Streaming)
+                return Failed("iş çalışırken elle hareket ettirilemez");
+
+            double dx = Clamp(Num(msg, "dx", 0), -500, 500);
+            double dy = Clamp(Num(msg, "dy", 0), -500, 500);
+            double dz = Clamp(Num(msg, "dz", 0), -100, 100);
+            int feed = (int)Clamp(Num(msg, "feed", 2400), 50, 15000);
+
+            if (Math.Abs(dx) < 0.0001 && Math.Abs(dy) < 0.0001 && Math.Abs(dz) < 0.0001)
+                return BuildState();
+
+            var parts = new List<string> { "$J=G91" };
+            if (Math.Abs(dx) >= 0.0001) parts.Add(string.Format(CultureInfo.InvariantCulture, "X{0:0.###}", dx));
+            if (Math.Abs(dy) >= 0.0001) parts.Add(string.Format(CultureInfo.InvariantCulture, "Y{0:0.###}", dy));
+            if (Math.Abs(dz) >= 0.0001) parts.Add(string.Format(CultureInfo.InvariantCulture, "Z{0:0.###}", dz));
+            parts.Add(string.Format(CultureInfo.InvariantCulture, "F{0}", feed));
+
+            MotorsUnlocked = false;
+            CommandReady?.Invoke(this, new CmdEventArgs(string.Join(" ", parts)));
+            return BuildState();
+        }
+
+        private Dictionary<string, object> HandleJogHold(Dictionary<string, object> msg)
+        {
+            if (!Grbl.isConnected)
+                return Failed("makine bağlı değil");
+            if (Streaming)
+                return Failed("iş çalışırken elle hareket ettirilemez");
+
+            double vx = Clamp(Num(msg, "vx", 0), -1.0, 1.0);
+            double vy = Clamp(Num(msg, "vy", 0), -1.0, 1.0);
+            double vz = Clamp(Num(msg, "vz", 0), -1.0, 1.0);
+            double mag = Math.Sqrt(vx * vx + vy * vy + vz * vz);
+
+            if (mag < 0.08)
+            {
+                watchdog.Disarm(sendCancel: true);
+                return BuildState();
+            }
+
+            // Kisa artimli dilimler + C# bekcisi: baglanti kopsa da asla kontrolsuz gitmez.
+            bool boost = msg.TryGetValue("boost", out object boostObj) &&
+                (boostObj is bool bVal ? bVal : string.Equals(Convert.ToString(boostObj, CultureInfo.InvariantCulture), "true", StringComparison.OrdinalIgnoreCase));
+            double baseFeed = Math.Max(300.0, (double)Properties.Settings.Default.DevicePlotterSpeed);
+            double effectiveMaxFeed = boost ? Math.Min(12000.0, baseFeed * 2.5) : baseFeed;
+            int scaledFeed = (int)Clamp(effectiveMaxFeed * Math.Min(1.0, mag), 120, 12000);
+            double sliceDist = Math.Max(0.4, (scaledFeed / 60.0) * 0.16); // ~160ms dilim
+
+            var parts = new List<string> { "$J=G91" };
+            if (Math.Abs(vx) >= 0.05) parts.Add(string.Format(CultureInfo.InvariantCulture, "X{0:0.###}", (vx / mag) * sliceDist));
+            if (Math.Abs(vy) >= 0.05) parts.Add(string.Format(CultureInfo.InvariantCulture, "Y{0:0.###}", (vy / mag) * sliceDist));
+            if (Math.Abs(vz) >= 0.05) parts.Add(string.Format(CultureInfo.InvariantCulture, "Z{0:0.###}", (vz / mag) * sliceDist * 0.4));
+            parts.Add(string.Format(CultureInfo.InvariantCulture, "F{0}", scaledFeed));
+
+            MotorsUnlocked = false;
+            watchdog.ArmOrRefresh();
+            CommandReady?.Invoke(this, new CmdEventArgs(string.Join(" ", parts)));
+            return BuildState();
+        }
+
+        private Dictionary<string, object> HandleSetOrigin(string scope)
+        {
+            if (!Grbl.isConnected)
+                return Failed("makine bağlı değil");
+
+            if (string.Equals(scope, "singleCopy", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!HasTemporaryCopyOrigin)
+                {
+                    savedWcoX = Grbl.posMachine.X - Grbl.posWork.X;
+                    savedWcoY = Grbl.posMachine.Y - Grbl.posWork.Y;
+                }
+                HasTemporaryCopyOrigin = true;
+            }
+            else
+            {
+                HasTemporaryCopyOrigin = false;
+            }
+
+            CommandReady?.Invoke(this, new CmdEventArgs("G10 L20 P0 X0 Y0"));
+            return BuildState();
+        }
+
+        private Dictionary<string, object> HandleBatchCommand(string cmd)
+        {
+            switch (cmd)
+            {
+                case "enterPrepare":
+                    if (!Streaming) Phase = "prepare";
+                    return BuildState();
+
+                case "startCopy":
+                    if (!Grbl.isConnected) return Failed("makine bağlı değil");
+                    if (LineTotal <= 1) return Failed("yüklü kod yok");
+                    ClearError();
+                    Phase = "running";
+                    Raise(GuiControl.streamStart);
+                    return BuildState();
+
+                case "startNextCopy":
+                    if (!Grbl.isConnected) return Failed("makine bağlı değil");
+                    if (LineTotal <= 1) return Failed("yüklü kod yok");
+                    if (CurrentCopy < TotalCopies) CurrentCopy++;
+                    ClearError();
+                    Phase = "running";
+                    Raise(GuiControl.streamStart);
+                    return BuildState();
+
+                case "prepareNextCopy":
+                    if (CurrentCopy < TotalCopies) CurrentCopy++;
+                    Phase = "prepare";
+                    return BuildState();
+
+                case "repeatFailedCopy":
+                    if (CopiesProduced > 0) CopiesProduced--;
+                    CopiesRejected++;
+                    Phase = "prepare";
+                    return BuildState();
+
+                case "restartBatch":
+                    CurrentCopy = 1;
+                    CopiesProduced = 0;
+                    CopiesRejected = 0;
+                    RunRecorded = false;
+                    Phase = "prepare";
+                    return BuildState();
+
+                case "finishBatch":
+                    RestoreTemporaryOriginIfNeeded();
+                    Phase = "completed";
+                    RecordSchemaRunOnce();
+                    return BuildState();
+
+                default:
+                    return Failed("bilinmeyen kopya komutu: " + cmd);
             }
         }
 
@@ -152,14 +431,32 @@ namespace GrblPlotter.WebUI
                 { "buttons", CustomButtons() },
                 { "error", Error() },
                 { "flow", Flow() },
-                { "override", Override() }
+                { "override", Override() },
+                { "toolChange", new Dictionary<string, object>
+                    {
+                        { "pending", ToolChangePending },
+                        { "label", ToolChangeLabel ?? "" },
+                        { "colorHex", ToolChangeColorHex ?? "" }
+                    }
+                },
+                { "batch", new Dictionary<string, object>
+                    {
+                        { "schemaId", ActiveSchemaId ?? "" },
+                        { "jobTitle", JobTitle ?? "" },
+                        { "phase", Streaming ? "running" : Phase },
+                        { "currentCopy", CurrentCopy },
+                        { "totalCopies", TotalCopies },
+                        { "produced", CopiesProduced },
+                        { "rejected", CopiesRejected },
+                        { "stepMm", StepSizeMm },
+                        { "tempOrigin", HasTemporaryCopyOrigin },
+                        { "motorsUnlocked", MotorsUnlocked },
+                        { "plotterMode", Properties.Settings.Default.DevicePlotterControlIndex == 1 ? "z" : "servo" }
+                    }
+                }
             };
         }
 
-        /// <summary>
-        /// Akis ilerlemesi. Is calisirken en cok bakilan sayi bu - "ne kadar
-        /// kaldi" sorusunun cevabi.
-        /// </summary>
         private Dictionary<string, object> Flow()
         {
             return new Dictionary<string, object>
@@ -174,30 +471,12 @@ namespace GrblPlotter.WebUI
             };
         }
 
-        /// <summary>
-        /// Kalan sure, OLCULEN hizdan: gecen sure x (100/yuzde - 1).
-        ///
-        /// NEDEN G-CODE TAHMINI DEGIL: VisuGCode.gcodeExecutionSeconds var ama
-        /// besleme override'ini, tampon bekleyislerini ve arac degisimlerini
-        /// bilmiyor. Kullanici %50'de override'i %150'e cektiyse tahmin yalan
-        /// soyler; olculen hiz soylemez.
-        ///
-        /// Yuzde 1'in altindaysa null: ilk saniyelerde olculen hiz anlamsiz ve
-        /// "42 saat kaldi" yazmak kotu bir tahminden daha kotu. Sayfa null'i
-        /// tire olarak gosteriyor.
-        /// </summary>
         private int? RemainingSeconds()
         {
             if (!Streaming || ProgressPercent < 1 || ProgressPercent >= 100) return null;
             return (int)(Elapsed.TotalSeconds * (100.0 / ProgressPercent - 1.0));
         }
 
-        /// <summary>
-        /// Yururlukteki override degerleri. GRBL durum raporundan geliyor
-        /// ("Ov:100,100,100" ve "FS:0,10") - yani MAKINENIN soyledigi deger,
-        /// bizim gonderdigimiz degil. Ikisi ayrisirsa (komut kaybolduysa)
-        /// dogru olan makinenindir.
-        /// </summary>
         private static Dictionary<string, object> Override()
         {
             int[] ov = Numbers(Grbl.StatMsg.Ov, 3);
@@ -210,10 +489,6 @@ namespace GrblPlotter.WebUI
             };
         }
 
-        /// <summary>
-        /// Virgulle ayrilmis tam sayilar. Rapor bozuksa ya da alan hic gelmediyse
-        /// sifir donuyor - GRBL surumleri bu alanlari her raporda gondermiyor.
-        /// </summary>
         private static int[] Numbers(string raw, int count)
         {
             int[] values = new int[count];
@@ -222,64 +497,100 @@ namespace GrblPlotter.WebUI
             string[] parts = raw.Split(',');
             for (int i = 0; i < count && i < parts.Length; i++)
             {
-                int parsed;
                 if (int.TryParse(parts[i].Trim(), NumberStyles.Integer,
-                                 CultureInfo.InvariantCulture, out parsed))
+                                 CultureInfo.InvariantCulture, out int parsed))
                 { values[i] = parsed; }
             }
             return values;
         }
 
-        /// <summary>
-        /// Adlandirilmis eylemi karsiligina cevirir.
-        ///
-        /// Akis eylemleri MainForm'un GuiControl yoluna gidiyor - eski akis
-        /// kontrolu de ayni yolu kullaniyor, yani baslatma/durdurma mantigi tek
-        /// yerde kaliyor. Sifirlama ise duz bir komut.
-        /// </summary>
         private Dictionary<string, object> Act(string name)
         {
-            /* ONCE ADI DOGRULA, SONRA BAGLANTIYI. Ters sirada da calisiyordu ama
-             * o zaman isim dogrulamasinin dogru oldugunu gosteren test, makine
-             * bagli olmadigi icin BAGLANTI kontrolunde gecerdi - yani adini
-             * tasidigi seyi olcmezdi. Simdi olcuyor. */
             if (!Known(name))
             {
                 Logger.Warn("Bilinmeyen eylem: {0}", name);
                 return Failed("bilinmeyen eylem: " + name);
             }
 
-            /* "Bagli" burada SERI PORT ACIK demek, "makine cevap veriyor" demek
-             * DEGIL - Grbl.isConnected serialPort.IsOpen'dan geliyor
-             * (ControlSerialFormConnect.cs:210). Bos bir USB adaptor de portu
-             * acar. Bunu daha kati hale getirmek seri katmanin isi ve native
-             * dugmeler de ayni bayragi kullaniyor; burada tek basina
-             * degistirmek iki dugmeyi farkli davranir hale getirirdi. */
             if (!Grbl.isConnected)
                 return Failed("makine bağlı değil");
 
-            /* Kod yoksa baslatmak/denetlemek anlamsiz. Native streamCheck bunu
-             * zaten kontrol ediyor ama streamStart ETMIYOR - yani bos
-             * duzenleyiciyle "Baslat" bugun sessizce hicbir sey yapiyor. */
             if ((name == "start" || name == "check") && LineTotal <= 1)
                 return Failed("yüklü kod yok");
+
+            var s = Properties.Settings.Default;
 
             switch (name)
             {
                 case "start":
-                    /* Yeni is, eski hata degil. Temizlemezsek gecen isin hatasi
-                     * ekranda kalir ve bu isin hatasi sanilir. */
                     ClearError();
+                    ToolChangePending = false;
+                    Phase = "running";
+                    Raise(GuiControl.streamStart);
+                    break;
+                case "confirmToolChange":
+                    ToolChangePending = false;
+                    Paused = false;
+                    Phase = "running";
                     Raise(GuiControl.streamStart);
                     break;
                 case "pause": Raise(GuiControl.streamPause); break;
-                case "stop": Raise(GuiControl.streamStop); break;
+                case "stop":
+                    watchdog.Disarm(sendCancel: false);
+                    ToolChangePending = false;
+                    Raise(GuiControl.streamStop);
+                    if (Phase == "running") Phase = "prepare";
+                    break;
                 case "check": Raise(GuiControl.streamCheck); break;
 
                 case "zeroXY":
-                    /* G10 L20 P0: gecerli konumu secili koordinat sisteminin
-                     * sifiri yap. MainForm da ayni komutu kullaniyor. */
+                    HasTemporaryCopyOrigin = false;
                     CommandReady?.Invoke(this, new CmdEventArgs("G10 L20 P0 X0 Y0"));
+                    break;
+
+                case "zeroZ":
+                    CommandReady?.Invoke(this, new CmdEventArgs("G10 L20 P0 Z0"));
+                    break;
+
+                case "gotoZero":
+                    {
+                        string up = s.DevicePlotterControlIndex == 1
+                            ? string.Format(CultureInfo.InvariantCulture, "G90 G0 Z{0:0.###}", s.DevicePlotterZUp)
+                            : string.Format(CultureInfo.InvariantCulture, "M3 S{0:0.###}", s.importGCPWMUp);
+                        CommandReady?.Invoke(this, new CmdEventArgs(up));
+                        CommandReady?.Invoke(this, new CmdEventArgs("G90 G0 X0 Y0"));
+                    }
+                    break;
+
+                case "penUp":
+                    CommandReady?.Invoke(this, new CmdEventArgs(
+                        s.DevicePlotterControlIndex == 1
+                            ? string.Format(CultureInfo.InvariantCulture, "G90 G0 Z{0:0.###}", s.DevicePlotterZUp)
+                            : string.Format(CultureInfo.InvariantCulture, "M3 S{0:0.###}", s.importGCPWMUp)));
+                    break;
+
+                case "penDown":
+                    CommandReady?.Invoke(this, new CmdEventArgs(
+                        s.DevicePlotterControlIndex == 1
+                            ? string.Format(CultureInfo.InvariantCulture, "G90 G1 Z{0:0.###} F{1:0}", s.DevicePlotterZDown, s.DevicePlotterSpeedZ)
+                            : string.Format(CultureInfo.InvariantCulture, "M3 S{0:0.###}", s.importGCPWMDown)));
+                    break;
+
+                case "frameRect":
+                    EmitFrameRectangle();
+                    break;
+
+                case "toggleMotors":
+                    if (!MotorsUnlocked)
+                    {
+                        CommandReady?.Invoke(this, new CmdEventArgs("$SLP"));
+                        MotorsUnlocked = true;
+                    }
+                    else
+                    {
+                        Realtime(0x18); // soft reset wakes GRBL from $SLP sleep
+                        MotorsUnlocked = false;
+                    }
                     break;
 
                 case "home":
@@ -287,57 +598,61 @@ namespace GrblPlotter.WebUI
                     break;
 
                 case "killAlarm":
-                    /* $X: alarm kilidini acar. Gercek zamanli DEGIL, normal
-                     * komut - ucFlowControl da boyle gonderiyor. */
                     CommandReady?.Invoke(this, new CmdEventArgs("$X"));
                     break;
 
                 default:
-                    /* Override'lar. Byte'i Realtime() cozuyor; buraya dusen her
-                     * ad Known() tarafindan onaylanmis, yani bilinmeyen degil. */
                     Realtime(RealtimeByte(name));
                     break;
-
             }
 
-            /* Cevap eylemden SONRA kuruluyor: GuiAction es zamanli, yani MainForm
-             * donduğunde is ya baslamistir ya baslamamistir ve BuildState taze
-             * degerleri gorur.
-             *
-             * "sent" ARTIK BASARI IDDIASI DEGIL. Once kosulsuz konuyordu ve sayfa
-             * "Gonderildi: start" yaziyordu - is hic baslamasa bile. Kullanici
-             * bunu bildirdi. Simdi akis eylemleri icin sonucu DURUM soyluyor;
-             * "sent" yalnizca durumdan okunamayan eylemlerde (sifirlama, referans,
-             * override) kaliyor. */
             Dictionary<string, object> reply = BuildState();
             if (!IsFlowAction(name)) reply["sent"] = name;
             return reply;
         }
 
-        /// <summary>
-        /// Sonucu akis durumundan okunabilen eylemler. Bunlarda ayrica "gonderildi"
-        /// demek gereksiz ve yaniltici: durum zaten "Calisiyor" ya da "beklemede"
-        /// diyor, ve ikisi celisirse kullanici hangisine inanacagini bilemez.
-        /// </summary>
+        private void EmitFrameRectangle()
+        {
+            Dimensions d = VisuGCode.xyzSize;
+            if (d.dimx <= 0 && d.dimy <= 0) return;
+
+            var s = Properties.Settings.Default;
+            string up = s.DevicePlotterControlIndex == 1
+                ? string.Format(CultureInfo.InvariantCulture, "G90 G0 Z{0:0.###}", s.DevicePlotterZUp)
+                : string.Format(CultureInfo.InvariantCulture, "M3 S{0:0.###}", s.importGCPWMUp);
+            CommandReady?.Invoke(this, new CmdEventArgs(up));
+
+            double[] xs = { d.minx, d.minx, d.maxx, d.maxx, d.minx };
+            double[] ys = { d.miny, d.maxy, d.maxy, d.miny, d.miny };
+            for (int i = 0; i < xs.Length; i++)
+            {
+                CommandReady?.Invoke(this, new CmdEventArgs(
+                    string.Format(CultureInfo.InvariantCulture, "$J=G90 X{0:0.###} Y{1:0.###} F3000", xs[i], ys[i])));
+            }
+        }
+
         private static bool IsFlowAction(string name)
         {
             return name == "start" || name == "pause"
-                || name == "stop" || name == "check";
+                || name == "stop" || name == "check" || name == "confirmToolChange";
         }
 
-        /// <summary>
-        /// Sayfanin gonderebilecegi eylemlerin TAMAMI. Sayfa serbest komut
-        /// gonderemiyor; buradaki adlar disinda gelen her sey reddediliyor.
-        /// </summary>
         private static bool Known(string name)
         {
             switch (name)
             {
                 case "start":
+                case "confirmToolChange":
                 case "pause":
                 case "stop":
                 case "check":
                 case "zeroXY":
+                case "zeroZ":
+                case "gotoZero":
+                case "penUp":
+                case "penDown":
+                case "frameRect":
+                case "toggleMotors":
                 case "home":
                 case "killAlarm":
                     return true;
@@ -346,42 +661,22 @@ namespace GrblPlotter.WebUI
             }
         }
 
-        /// <summary>
-        /// Sayfanin gonderebilecegi GRBL GERCEK ZAMANLI baytlari. Sifir "bunun
-        /// gercek zamanli karsiligi yok" demek - Known() de bunu kullaniyor,
-        /// yani eylem listesi ile bayt listesi TEK yerde ve ayrisamaz.
-        ///
-        /// Degerler native kontrollerle birebir ayni: override'lar
-        /// UCOverrides.cs:202-228, makine komutlari UCFlowControl.cs:177-195.
-        /// Bayt yanlissa makine beklenmedik sey yapar, o yuzden hepsi testte de
-        /// yazili.
-        ///
-        /// OVERRIDE'DA +-%1 BILEREK YOK: fare ile is calisirken bir birimlik
-        /// ayar kullanilmiyor ve her fazladan dugme bir yanlis tiklama riski.
-        /// </summary>
         internal static byte RealtimeByte(string name)
         {
             switch (name)
             {
-                /* --- override --- */
-                case "feedUp": return 0x91;      // +10%
-                case "feedDown": return 0x92;    // -10%
-                case "feedReset": return 0x90;   // 100%
+                case "feedUp": return 0x91;
+                case "feedDown": return 0x92;
+                case "feedReset": return 0x90;
 
-                case "spindleUp": return 0x9A;   // +10%
-                case "spindleDown": return 0x9B; // -10%
-                case "spindleReset": return 0x99;// 100%
+                case "spindleUp": return 0x9A;
+                case "spindleDown": return 0x9B;
+                case "spindleReset": return 0x99;
 
-                /* --- makine ---
-                 *
-                 * Bunlar AKIS eylemi degil, GRBL'in kendi durumuna dokunuyor ve
-                 * fark onemli: "Duraklat" akisi durdurur (gonderme durur, makine
-                 * tampondakini bitirir), "Besleme tut" makineyi ANINDA yavaslatip
-                 * durdurur. Panik aninda ikincisi lazim. */
-                case "feedHold": return 0x21;    // '!' - besleme tut
-                case "resume": return 0x7E;      // '~' - devam
-                case "safetyDoor": return 0x84;  // kapak sinyali
-                case "softReset": return 0x18;   // Ctrl-X - yumusak sifirlama
+                case "feedHold": return 0x21;
+                case "resume": return 0x7E;
+                case "safetyDoor": return 0x84;
+                case "softReset": return 0x18;
 
                 default: return 0;
             }
@@ -393,11 +688,6 @@ namespace GrblPlotter.WebUI
                 new UserControlCmdEventArgs("", code, this, EventArgs.Empty));
         }
 
-        /// <summary>
-        /// Ana penceredeki serit hangi ozel dugmeleri gosteriyorsa onlar: 1-16.
-        /// Kalanlar (30 gibi) cihaz kontrollerinde yasiyor ve bu serit ile
-        /// degistirilmiyor - buraya almak onlari IKI yerde gosterirdi.
-        /// </summary>
         private const int FirstCustomButton = 1;
         private const int LastCustomButton = 16;
 
@@ -408,8 +698,6 @@ namespace GrblPlotter.WebUI
             for (int i = FirstCustomButton; i <= LastCustomButton; i++)
             {
                 string raw = Setting(i);
-                /* Ayrac yoksa dugme TANIMSIZ - native SetCustomButton da ayni
-                 * kontrolu yapiyor. Bos dugmeleri gostermek 16 gri kutu demek. */
                 if (string.IsNullOrEmpty(raw) || !raw.Contains("|")) continue;
 
                 string[] parts = raw.Split('|');
@@ -418,10 +706,6 @@ namespace GrblPlotter.WebUI
                 list.Add(new Dictionary<string, object> {
                     { "index", i },
                     { "label", parts[0] },
-                    /* Ipucu native ile ayni: komutlar satir satir. Komut bir DOSYA
-                     * yolu da olabilir; o zaman icerigini okumak yerine yolu
-                     * gosteriyoruz - panelde on izleme yeri yok ve dosyayi her
-                     * durum itmesinde (saniyede bes) okumak olmaz. */
                     { "tip", parts.Length > 1 ? parts[0] + "\n" + parts[1].Replace(";", "\n") : parts[0] },
                     { "color", parts.Length > 2 && parts[2].Length > 3 ? parts[2] : null } });
             }
@@ -430,20 +714,15 @@ namespace GrblPlotter.WebUI
 
         private static string Setting(int index)
         {
-            try { return Convert.ToString(
-                Properties.Settings.Default["guiCustomBtn" + index.ToString(CultureInfo.InvariantCulture)],
-                CultureInfo.InvariantCulture); }
+            try
+            {
+                return Convert.ToString(
+                    Properties.Settings.Default["guiCustomBtn" + index.ToString(CultureInfo.InvariantCulture)],
+                    CultureInfo.InvariantCulture);
+            }
             catch (SettingsPropertyNotFoundException) { return null; }
         }
 
-        /// <summary>
-        /// Ozel dugmeye basildi.
-        ///
-        /// AKIS SIRASINDA ENGEL BURADA DEGIL, MainForm'da: native yol da ayni
-        /// kurali uyguluyor ve iki kopya tutmak birinin unutulmasi demek. Sayfa
-        /// ise akis sirasinda dugmeleri zaten devre disi biraktigi icin buraya
-        /// normalde hic gelinmiyor.
-        /// </summary>
         private Dictionary<string, object> Custom(int index)
         {
             if (index < FirstCustomButton || index > LastCustomButton)
@@ -464,11 +743,6 @@ namespace GrblPlotter.WebUI
             GuiAction?.Invoke(this, new UserControlGuiControlEventArgs(control));
         }
 
-        /// <summary>
-        /// Satir numarasi 1'DEN baslayan haliyle gidiyor: kullanicinin gordugu
-        /// duzenleyici de 1'den sayiyor ve ekranda "satir 0" diye bir sey yok.
-        /// Ic dizi 0-tabanli, cevirisi burada - sayfada degil.
-        /// </summary>
         private Dictionary<string, object> Error()
         {
             if (string.IsNullOrEmpty(ErrorMessage)) return null;
@@ -492,28 +766,34 @@ namespace GrblPlotter.WebUI
 
         private static object Get(Dictionary<string, object> p, string key)
         {
-            object value;
-            return p.TryGetValue(key, out value) ? value : null;
+            return p.TryGetValue(key, out object value) ? value : null;
         }
 
-        /// <summary>
-        /// Sayisal alan - HER ZAMAN InvariantCulture. JSON nokta ondalikli;
-        /// tr-TR altinda okunursa deger sessizce baska bir sey olur
-        /// (CLAUDE.md, degismez #4).
-        /// </summary>
         private static double Num(Dictionary<string, object> p, string key, double fallback)
         {
             object raw = Get(p, key);
             if (raw == null) return fallback;
-            double parsed;
+            if (StoredNumber.TryParse(Text(raw), out decimal dec)) return (double)dec;
             return double.TryParse(Text(raw), NumberStyles.Float,
-                                   CultureInfo.InvariantCulture, out parsed) ? parsed : fallback;
+                                   CultureInfo.InvariantCulture, out double parsed) ? parsed : fallback;
+        }
+
+        private static double Clamp(double val, double min, double max)
+        {
+            if (val < min) return min;
+            if (val > max) return max;
+            return val;
         }
 
         private static string Text(object raw, string fallback = "")
         {
             if (raw == null) return fallback;
             return Convert.ToString(raw, CultureInfo.InvariantCulture);
+        }
+
+        public void Dispose()
+        {
+            watchdog.Dispose();
         }
     }
 }

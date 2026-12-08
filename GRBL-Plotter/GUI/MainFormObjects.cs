@@ -109,6 +109,7 @@ namespace GrblPlotter
         public static string Automations { get => AppDataFolder + "\\data\\automations"; }
         public static string Fonts { get => AppDataFolder + "\\data\\fonts"; }
         public static string Tools { get => AppDataFolder + "\\data\\tools"; }
+        public static string Schemas { get => AppDataFolder + "\\data\\schemas"; }
         public static string ColorPalette { get => AppDataFolder + "\\data\\palettes"; }
         public static string Scripts { get => AppDataFolder + "\\data\\scripts"; }
         public static string Usecases { get => AppDataFolder + "\\data\\usecases"; }

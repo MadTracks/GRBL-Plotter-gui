@@ -6,68 +6,67 @@
 <title>Kamera</title>
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js"></script>
 <style>
-  /*  Bu panel canli videonun SAGINDA duran dar bir sutun. Video native
-   *  PictureBox olarak kaliyor - koprudden gecmiyor.
-   *
-   *  TEK KAYDIRICI: main. Calistirma panelinde bu ders uc kez ogrenildi -
-   *  sutunlarin kendi "overflow-y" degeri olunca panel kendi kenarindan
-   *  degil sutunun kenarindan kesiliyor. Burada bastan tek kaydirici var.
-   *
-   *  YATAY KAYDIRMA YOK: bir kontrol panelinde yatay kaydirma, dugmenin
-   *  yarisini gorunmez yapmak demek. */
-  body { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+  body { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--bg); }
 
   main {
     flex-grow: 1; min-height: 0;
-    display: flex; flex-direction: column; gap: var(--gap);
-    padding: var(--gap);
+    display: flex; flex-direction: column; gap: 10px;
+    padding: 10px;
     overflow-x: hidden; overflow-y: auto;
   }
 
-  .panel { flex-shrink: 0; }          /* kaydirirken panel EZILMESIN */
-  .panel-body { padding: var(--pad-panel); display: grid; gap: 10px; }
+  .panel { flex-shrink: 0; }
+  .panel-body { padding: 10px 12px; display: grid; gap: 8px; }
 
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .row .label { flex-shrink: 0; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .row .label { flex-shrink: 0; font-size: 11px; color: var(--muted); }
 
-  /* Uzun cihaz adlari sutunu tasirmasin - "OBS Virtual Camera" gibi. */
   .value {
     font-family: var(--font-mono); font-size: 12px; color: var(--ink);
     text-align: right; overflow-wrap: anywhere; min-width: 0;
   }
 
   select, .btn { width: 100%; font: inherit; }
-  select {
-    padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--radius);
-    background: var(--panel); color: var(--ink);
+  select, input[type="number"] {
+    padding: 6px 9px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+    background: var(--panel-alt); color: var(--ink); font-size: 12px;
+  }
+  input[type="number"] {
+    width: 96px; text-align: right; font-family: var(--font-mono);
   }
 
-  /* Anahtar: onay kutusu yerine tikla-degistir satiri. Dar sutunda daha
-     buyuk hedef ve etiketin tamami tiklanabilir. */
-  .toggle {
+  .cam-toggle {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius);
-    background: var(--panel-alt); cursor: pointer;
+    padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+    background: var(--panel-alt); cursor: pointer; user-select: none;
+    transition: border-color .15s, background .15s;
   }
-  .toggle:hover { background: var(--surface); }
-  .toggle .state { font-size: var(--fs-label); font-weight: 600; letter-spacing: .07em;
-                   text-transform: uppercase; color: var(--muted-2); }
-  .toggle[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); }
-  .toggle[aria-pressed="true"] .state { color: var(--accent); }
+  .cam-toggle:hover { background: var(--surface); }
+  .cam-toggle .state {
+    font-size: 10px; font-weight: 700; letter-spacing: .07em;
+    text-transform: uppercase; color: var(--muted-2);
+  }
+  .cam-toggle[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); }
+  .cam-toggle[aria-pressed="true"] .state { color: var(--accent); }
 
   .chip { justify-content: center; }
   .chip.warn { border-color: var(--accent); background: var(--accent-tint); color: var(--accent); }
   .chip.warn .dot { background: var(--accent); }
 
-  .readout { font-family: var(--font-mono); font-size: 18px; }
+  .readout { font-family: var(--font-mono); font-size: 16px; font-weight: 600; }
   .muted { color: var(--muted); }
 
   .btn-primary:disabled, .btn:disabled { opacity: .45; cursor: default; }
 
-  /* Reddedilen eylemin sebebi. Sessizce yutmak, kullaniciyi "bastim ama
-     bir sey olmadi" haline birakir - bu oturumda bir kez yasandi. */
-  #note { min-height: 16px; font-size: 12px; color: var(--alarm); }
+  .hint-box {
+    font-size: 11px; color: var(--muted); line-height: 1.35;
+    padding: 6px 8px; border-radius: var(--radius-sm);
+    background: var(--panel-alt); border: 1px dashed var(--line);
+  }
+
+  #note { min-height: 14px; font-size: 11px; color: var(--alarm); }
 </style>
 </head>
 <body>
@@ -75,70 +74,89 @@
 <main>
 
   <section class="panel">
-    <div class="panel-head">Kaynak</div>
+    <div class="panel-head">Kamera Kaynağı</div>
     <div class="panel-body">
       <select id="device" aria-label="Kamera"></select>
 
       <div class="row">
-        <span class="label">Kip</span>
+        <span class="label">Çözünürlük</span>
         <span class="value" id="mode">—</span>
       </div>
       <div class="row">
-        <span class="label">Akış</span>
+        <span class="label">Canlı Akış</span>
         <span class="value" id="flow">—</span>
       </div>
 
-      <div class="chip warn" id="simChip" hidden><span class="dot"></span>SİMÜLASYON</div>
-      <div class="toggle" id="simulate" role="button" tabindex="0" aria-pressed="false">
+      <div class="chip warn" id="simChip" hidden><span class="dot"></span>SİMÜLASYON KİPİ</div>
+      <div class="cam-toggle" id="simulate" role="button" tabindex="0" aria-pressed="false">
         <span>Kamerayı simüle et</span><span class="state">kapalı</span>
       </div>
     </div>
   </section>
 
   <section class="panel">
-    <div class="panel-head">Şekil tanıma</div>
+    <div class="panel-head">Şekil Hizalama</div>
     <div class="panel-body">
-      <div class="toggle" id="shapeDetection" role="button" tabindex="0" aria-pressed="false">
+      <div class="cam-toggle" id="shapeDetection" role="button" tabindex="0" aria-pressed="false">
         <span>Şekil tanıma</span><span class="state">kapalı</span>
       </div>
 
       <select id="preset" aria-label="Filtre ön ayarı"></select>
 
-      <div class="toggle" id="showFilter" role="button" tabindex="0" aria-pressed="false">
+      <div class="cam-toggle" id="showFilter" role="button" tabindex="0" aria-pressed="false">
         <span>Filtreyi göster</span><span class="state">kapalı</span>
       </div>
 
       <div class="row">
-        <span class="label">Bulunan</span>
+        <span class="label">Algılanan</span>
         <span class="readout" id="found">—</span>
       </div>
 
-      <button class="btn btn-primary" id="goToShape" disabled>Şekle git</button>
+      <button class="btn btn-primary" id="goToShape" disabled>◎ Bulunan Şekle Git</button>
       <div id="note"></div>
     </div>
   </section>
 
-  <!-- Kalibrasyon seridi varsayilan olarak kapali. Nadir kullaniliyor ve
-       ekranin yarisini yiyordu; bir tik uzakta duruyor. -->
-  <div class="toggle" id="advanced" role="button" tabindex="0" aria-pressed="false">
-    <span>Kalibrasyon araçları</span><span class="state">kapalı</span>
+  <div class="cam-toggle" id="advanced" role="button" tabindex="0" aria-pressed="false">
+    <span>⚙ Kalibrasyon &amp; Montaj</span><span class="state">kapalı</span>
   </div>
+
+  <section class="panel" id="calibPanel" hidden>
+    <div class="panel-head">Kalibrasyon &amp; Montaj</div>
+    <div class="panel-body">
+      <div class="row">
+        <span class="label">Montaj Tipi</span>
+      </div>
+      <select id="mountSelect" aria-label="Kamera montaj tipi"></select>
+
+      <div class="row">
+        <span class="label">Ölçek (px/mm)</span>
+        <input type="number" id="scalingInput" step="0.05" min="0.05" max="2000">
+      </div>
+
+      <div class="row">
+        <span class="label">Döndürme (°)</span>
+        <input type="number" id="rotationInput" step="0.5" min="-360" max="360">
+      </div>
+
+      <div class="cam-toggle" id="overlayGraphics" role="button" tabindex="0" aria-pressed="true">
+        <span>Nişangah &amp; çizim katmanı</span><span class="state">açık</span>
+      </div>
+
+      <button class="btn" id="teachCrosshairBtn" hidden>✚ Sabit Nişangah Noktası Seç</button>
+      <div class="hint-box" id="statusHint">Görüntüye çift tıklayarak ilgili noktaya gidebilirsiniz.</div>
+    </div>
+  </section>
 
 </main>
 
 <script>
-/*  Sayfa KOMUT URETMEZ, eylem adi gonderir. Koordinat ya da G-code buradan
- *  cikmaz; "goToShape" der, hareketi C# yapar. Bu depodaki butun kopruler
- *  ayni sozlesmede.  */
-
-const post = (msg) => window.chrome.webview.postMessage(JSON.stringify(msg));
+const post = (msg) => window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify(msg));
 const act  = (name, value) => post({ type: 'action', name, value });
 
 const $ = (id) => document.getElementById(id);
 let state = null;
 
-/* Anahtarlar: tiklama ve klavye (Space/Enter) ayni yolu kullansin - dar
-   sutunda fare disi erisim de calismali. */
 function wireToggle(id, action) {
   const el = $(id);
   const fire = () => act(action, el.getAttribute('aria-pressed') !== 'true');
@@ -151,10 +169,22 @@ wireToggle('shapeDetection', 'shapeDetection');
 wireToggle('showFilter', 'showFilter');
 wireToggle('simulate', 'simulate');
 wireToggle('advanced', 'advanced');
+wireToggle('overlayGraphics', 'overlayGraphics');
 
 $('preset').addEventListener('change', (e) => act('selectPreset', Number(e.target.value)));
 $('device').addEventListener('change', (e) => act('selectDevice', Number(e.target.value)));
+$('mountSelect').addEventListener('change', (e) => act('selectMount', Number(e.target.value)));
 $('goToShape').addEventListener('click', () => act('goToShape', null));
+$('teachCrosshairBtn').addEventListener('click', () => act('teachCrosshair', null));
+
+$('scalingInput').addEventListener('change', (e) => {
+  const v = parseFloat(e.target.value);
+  if (Number.isFinite(v) && v > 0) act('setScaling', v);
+});
+$('rotationInput').addEventListener('change', (e) => {
+  const v = parseFloat(e.target.value);
+  if (Number.isFinite(v)) act('setRotation', v);
+});
 
 function setToggle(id, on) {
   const el = $(id);
@@ -162,8 +192,6 @@ function setToggle(id, on) {
   el.querySelector('.state').textContent = on ? 'açık' : 'kapalı';
 }
 
-/* Acilir listeyi yalnizca ICERIGI degistiyse yeniden kur. Her durum
-   itmesinde yeniden kurmak, kullanici listeyi acikken secimi kaydiriyordu. */
 function fillSelect(el, items, index) {
   const same = el.options.length === items.length &&
                items.every((t, i) => el.options[i].textContent === t);
@@ -175,7 +203,7 @@ function fillSelect(el, items, index) {
       el.appendChild(o);
     });
   }
-  if (index >= 0) el.value = String(index);
+  if (index >= 0 && index < items.length) el.value = String(index);
   el.disabled = items.length === 0;
 }
 
@@ -184,11 +212,10 @@ function render(s) {
 
   fillSelect($('device'), s.devices || [], s.deviceIndex);
   fillSelect($('preset'), s.presets || [], s.presetIndex);
+  fillSelect($('mountSelect'), s.mounts || ['Sabit Kamera', 'XY Başlıkta', 'XYZ Başlıkta'], s.mountIndex || 0);
 
-  $('mode').textContent = s.mode || 'kip atanmadı';
+  $('mode').textContent = s.mode || 'atanmadı';
 
-  /* Akis gostergesi: "kare yok" sessiz siyah ekranin adi. O adin ekranda
-     yazmamasi bu oturumda uc tur teshis surdurdu. */
   if (s.simulated)      $('flow').textContent = 'simülasyon';
   else if (s.fps > 0)   $('flow').textContent = s.fps + ' fps';
   else                  $('flow').textContent = 'KARE YOK';
@@ -199,9 +226,23 @@ function render(s) {
   setToggle('shapeDetection', s.shapeDetection);
   setToggle('showFilter', s.showFilter);
   setToggle('advanced', s.advanced);
+  setToggle('overlayGraphics', s.overlayGraphics !== false);
+
+  $('calibPanel').hidden = !s.advanced;
+  $('teachCrosshairBtn').hidden = (s.mountIndex !== 0);
+
+  if (document.activeElement !== $('scalingInput') && typeof s.scalingPxPerMm === 'number') {
+    $('scalingInput').value = s.scalingPxPerMm;
+  }
+  if (document.activeElement !== $('rotationInput') && typeof s.rotationDeg === 'number') {
+    $('rotationInput').value = s.rotationDeg;
+  }
+  if (s.statusHint) {
+    $('statusHint').textContent = s.statusHint;
+  }
 
   if (s.shapeFound) {
-    const mm = s.shapeDiameterMm ? ('  ' + s.shapeDiameterMm.toFixed(2) + ' mm') : '';
+    const mm = s.shapeDiameterMm ? (' · ' + s.shapeDiameterMm.toFixed(2) + ' mm') : '';
     $('found').textContent = Math.round(s.shapeDiameterPx) + ' px' + mm;
     $('found').classList.remove('muted');
   } else {
@@ -209,18 +250,18 @@ function render(s) {
     $('found').classList.add('muted');
   }
 
-  /* MAKINEYI OYNATAN TEK DUGME. Sekil yokken kapali - kopru de ayrica
-     reddediyor, yani sayfaya guvenilmiyor; bu yalnizca gorunur hali. */
   $('goToShape').disabled = !s.shapeFound;
   if (s.shapeFound) $('note').textContent = '';
 }
 
-window.chrome.webview.addEventListener('message', (e) => {
-  let msg;
-  try { msg = JSON.parse(e.data); } catch { return; }
-  if (msg.type === 'state') render(msg);
-  else if (msg.type === 'error') $('note').textContent = msg.reason || 'reddedildi';
-});
+if (window.chrome && window.chrome.webview) {
+  window.chrome.webview.addEventListener('message', (e) => {
+    let msg;
+    try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type === 'state') render(msg);
+    else if (msg.type === 'error') $('note').textContent = msg.reason || 'reddedildi';
+  });
+}
 
 post({ type: 'load' });
 </script>

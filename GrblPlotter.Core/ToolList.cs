@@ -47,6 +47,7 @@ namespace GrblPlotter
         public DeviceToolProperties Laser { get; set; }
         public DeviceToolProperties Plotter { get; set; }
         public DeviceToolProperties Router { get; set; }
+        public string ToolType { get; set; }
         public double Diff { get; set; } // helper
         public ToolProperty()
         { ResetToolProperties(); }
@@ -59,7 +60,7 @@ namespace GrblPlotter
         public void ResetToolProperties()
         {
             ToolNr = 1; GroupColor = Color.Black; GroupWidth = 1;
-            GroupLayer = "1"; ToolName = "default"; Diff = 0; Gcode = ""; //Position = new XyzPoint();
+            GroupLayer = "1"; ToolName = "default"; ToolType = "pen"; Diff = 0; Gcode = ""; //Position = new XyzPoint();
             Laser = new DeviceToolProperties();
             Plotter = new DeviceToolProperties();
             Router = new DeviceToolProperties();
@@ -88,11 +89,12 @@ namespace GrblPlotter
         public void WriteXML(ref XmlWriter w)
         {
             w.WriteStartElement("Tool");
-            w.WriteAttributeString("Nr", ToolNr.ToString());
+            w.WriteAttributeString("Nr", ToolNr.ToString(CultureInfo.InvariantCulture));
             w.WriteAttributeString("Color", ColorTranslator.ToHtml(GroupColor));
-            w.WriteAttributeString("Width", GroupWidth.ToString());
+            w.WriteAttributeString("Width", GroupWidth.ToString(CultureInfo.InvariantCulture));
             w.WriteAttributeString("Layer", GroupLayer);
             w.WriteAttributeString("Name", ToolName);
+            w.WriteAttributeString("Type", string.IsNullOrEmpty(ToolType) ? "pen" : ToolType);
             w.WriteAttributeString("Gcode", Gcode.ToString());
             Laser.WriteXML(ref w, "Laser");
             Plotter.WriteXML(ref w, "Plotter");
@@ -504,6 +506,7 @@ namespace GrblPlotter
                                 toolListArray[toolCnt].GroupWidth = XML.GetFloat(reader, "Width", 1);
                                 toolListArray[toolCnt].GroupLayer = XML.GetString(reader, "Layer", "not set");
                                 toolListArray[toolCnt].ToolName = XML.GetString(reader, "Name", "Default black");
+                                toolListArray[toolCnt].ToolType = XML.GetString(reader, "Type", "pen");
                                 toolListArray[toolCnt].Gcode = XML.GetString(reader, "Gcode", "");
                                 break;
                             case "Laser":
@@ -597,7 +600,7 @@ namespace GrblPlotter
             w.WriteStartDocument();
             w.WriteStartElement("ToolList");
             w.WriteAttributeString("Device", DeviceProfile.GetSelectedDeviceName());
-            w.WriteAttributeString("Amount", toolListArray.Count.ToString());
+            w.WriteAttributeString("Amount", toolListArray.Count.ToString(CultureInfo.InvariantCulture));
 
             if (toolListArray.Count > 0)
             {
@@ -610,6 +613,33 @@ namespace GrblPlotter
             w.Flush();
             w.Close();
             w.Dispose();
+        }
+
+        public static string WriteXMLToString()
+        {
+            var sb = new System.Text.StringBuilder();
+            var set = new XmlWriterSettings { Indent = true, OmitXmlDeclaration = false };
+            XmlWriter w = XmlWriter.Create(sb, set);
+            try
+            {
+                w.WriteStartDocument();
+                w.WriteStartElement("ToolList");
+                w.WriteAttributeString("Device", DeviceProfile.GetSelectedDeviceName());
+                w.WriteAttributeString("Amount", toolListArray.Count.ToString(CultureInfo.InvariantCulture));
+                for (int i = 0; i < toolListArray.Count; i++)
+                {
+                    ToolProperty tp = toolListArray[i];
+                    tp.WriteXML(ref w);
+                }
+                w.WriteEndElement();
+                w.Flush();
+            }
+            finally
+            {
+                w.Close();
+                w.Dispose();
+            }
+            return sb.ToString();
         }
     }
 
@@ -655,18 +685,18 @@ namespace GrblPlotter
         public void WriteXML(ref XmlWriter w, string tag)
         {
             w.WriteStartElement(tag);
-            w.WriteAttributeString("Diameter", Diameter.ToString().Replace(',', '.'));
-            w.WriteAttributeString("FeedXY", FeedXY.ToString().Replace(',', '.'));
-            w.WriteAttributeString("FeedZ", FeedZ.ToString().Replace(',', '.'));
-            w.WriteAttributeString("FinalZ", FinalZ.ToString().Replace(',', '.'));
-            w.WriteAttributeString("SaveZ", SaveZ.ToString().Replace(',', '.'));
-            w.WriteAttributeString("FinalS", FinalS.ToString().Replace(',', '.'));
-            w.WriteAttributeString("SaveS", SaveS.ToString().Replace(',', '.'));
+            w.WriteAttributeString("Diameter", Diameter.ToString(CultureInfo.InvariantCulture));
+            w.WriteAttributeString("FeedXY", FeedXY.ToString(CultureInfo.InvariantCulture));
+            w.WriteAttributeString("FeedZ", FeedZ.ToString(CultureInfo.InvariantCulture));
+            w.WriteAttributeString("FinalZ", FinalZ.ToString(CultureInfo.InvariantCulture));
+            w.WriteAttributeString("SaveZ", SaveZ.ToString(CultureInfo.InvariantCulture));
+            w.WriteAttributeString("FinalS", FinalS.ToString(CultureInfo.InvariantCulture));
+            w.WriteAttributeString("SaveS", SaveS.ToString(CultureInfo.InvariantCulture));
 
             w.WriteAttributeString("UseM3", UseM3.ToString());
             w.WriteAttributeString("UseAir", UseAir.ToString());
             w.WriteAttributeString("UseS", UseSorZ.ToString());
-            w.WriteAttributeString("Passes", Passes.ToString().Replace(',', '.'));
+            w.WriteAttributeString("Passes", Passes.ToString(CultureInfo.InvariantCulture));
 
             Fill.WriteXML(ref w);
 
@@ -746,16 +776,16 @@ namespace GrblPlotter
             public void WriteXML(ref XmlWriter w)
             {
                 w.WriteStartElement("HatchFill");
-                w.WriteAttributeString("Enable", Enable.ToString());
-                w.WriteAttributeString("Cross", Cross.ToString());
-                w.WriteAttributeString("Distance", Distance.ToString().Replace(',', '.'));
-                w.WriteAttributeString("Gradient", Gradient.ToString().Replace(',', '.'));
-                w.WriteAttributeString("Angle", Angle.ToString().Replace(',', '.'));
-                w.WriteAttributeString("IncAngleEnable", AngleIncrementEnable.ToString());
-                w.WriteAttributeString("IncAngle", AngleIncrement.ToString().Replace(',', '.'));
+                w.WriteAttributeString("Enable", Enable.ToString(CultureInfo.InvariantCulture));
+                w.WriteAttributeString("Cross", Cross.ToString(CultureInfo.InvariantCulture));
+                w.WriteAttributeString("Distance", Distance.ToString(CultureInfo.InvariantCulture));
+                w.WriteAttributeString("Gradient", Gradient.ToString(CultureInfo.InvariantCulture));
+                w.WriteAttributeString("Angle", Angle.ToString(CultureInfo.InvariantCulture));
+                w.WriteAttributeString("IncAngleEnable", AngleIncrementEnable.ToString(CultureInfo.InvariantCulture));
+                w.WriteAttributeString("IncAngle", AngleIncrement.ToString(CultureInfo.InvariantCulture));
 
-                w.WriteAttributeString("Inset", InsetDistance.ToString().Replace(',', '.'));
-                w.WriteAttributeString("DeletePath", DeletePath.ToString().Replace(',', '.'));
+                w.WriteAttributeString("Inset", InsetDistance.ToString(CultureInfo.InvariantCulture));
+                w.WriteAttributeString("DeletePath", DeletePath.ToString(CultureInfo.InvariantCulture));
                 w.WriteEndElement();
             }
             public void ReadXML(XmlReader reader)

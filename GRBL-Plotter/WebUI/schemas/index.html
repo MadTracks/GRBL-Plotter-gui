@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Şemalar — GRBL-Plotter</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js"></script>
+<style>
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    display: flex; flex-direction: column;
+    background: var(--bg);
+  }
+
+  .toolbar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 18px; background: var(--band-bg);
+    border-bottom: 1px solid var(--line);
+    flex-shrink: 0; flex-wrap: wrap;
+  }
+  .search-wrap {
+    position: relative; flex: 1 1 240px; max-width: 360px;
+  }
+  .search-wrap input { padding-left: 30px; }
+  .search-wrap svg {
+    position: absolute; left: 9px; top: 50%; transform: translateY(-50%);
+    color: var(--muted-2); pointer-events: none;
+  }
+
+  .toolbar .spacer { flex: 1 1 auto; }
+
+  .workspace {
+    flex: 1 1 auto; display: grid;
+    grid-template-columns: 1fr 330px;
+    gap: 16px; padding: 16px 18px;
+    min-height: 0; overflow: hidden;
+  }
+  .workspace.empty-mode { grid-template-columns: 1fr; }
+
+  .catalog {
+    overflow-y: auto; min-height: 0; padding-right: 4px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+    gap: 14px;
+  }
+
+  .schema-card {
+    display: flex; flex-direction: column;
+    overflow: hidden; cursor: pointer;
+  }
+  .schema-card .th {
+    height: 138px; background: var(--canvas-bg);
+    border-bottom: 1px solid var(--line-soft);
+    display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: hidden;
+  }
+  .schema-card .th img {
+    max-width: 92%; max-height: 92%; object-fit: contain;
+  }
+  .schema-card .copies-badge {
+    position: absolute; top: 8px; right: 8px;
+    max-width: 45%; overflow: hidden; text-overflow: ellipsis;
+  }
+  .schema-card .mode-badge {
+    position: absolute; top: 8px; left: 8px;
+    max-width: 48%; overflow: hidden; text-overflow: ellipsis;
+  }
+  .schema-card .body {
+    padding: 11px 13px; display: flex; flex-direction: column; gap: 7px; flex: 1;
+  }
+  .schema-card .nm {
+    font-weight: 600; font-size: 14px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .schema-card .meta {
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--font-mono); font-size: 11px; color: var(--muted);
+  }
+  .swatches {
+    display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-height: 18px;
+  }
+  .swatch {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 6px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--canvas-bg);
+    font-family: var(--font-mono); font-size: 10px;
+  }
+  .swatch i {
+    width: 8px; height: 8px; border-radius: 50%; display: inline-block;
+  }
+  .card-actions {
+    display: flex; gap: 6px; padding: 9px 13px;
+    border-top: 1px solid var(--line-soft); background: var(--panel-alt);
+  }
+  .card-actions .btn { flex: 1; padding: 6px 8px; font-size: 12px; }
+
+  /* Tablo görünümü */
+  table.schema-table {
+    width: 100%; border-collapse: collapse;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius-panel); overflow: hidden;
+  }
+  .schema-table th {
+    text-align: left; padding: 9px 12px;
+    font-family: var(--font-mono); font-size: 11px; text-transform: uppercase;
+    color: var(--muted); background: var(--panel-alt); border-bottom: 1px solid var(--line);
+  }
+  .schema-table td {
+    padding: 9px 12px; border-bottom: 1px solid var(--line-soft);
+    font-size: 12.5px; cursor: pointer;
+  }
+  .schema-table tr.sel td { background: var(--accent-tint); }
+  .schema-table tr:hover td { filter: brightness(0.98); }
+
+  /* Sağ detay paneli */
+  .detail {
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .detail-body {
+    padding: 14px; overflow-y: auto; flex: 1;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .detail-preview {
+    height: 170px; border-radius: var(--radius);
+    border: 1px solid var(--line); background: var(--canvas-bg);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .detail-preview img { max-width: 94%; max-height: 94%; object-fit: contain; }
+  .kv-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .kv {
+    padding: 8px 10px; border-radius: var(--radius);
+    background: var(--panel-alt); border: 1px solid var(--line-soft);
+  }
+  .kv .k { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; color: var(--muted-2); }
+  .kv .v { font-family: var(--font-mono); font-size: 13px; font-weight: 600; margin-top: 2px; }
+
+  .detail-foot {
+    padding: 12px 14px; border-top: 1px solid var(--line);
+    background: var(--panel-alt); display: flex; flex-direction: column; gap: 8px;
+  }
+  .detail-subactions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+
+  /* Boş durum */
+  .empty-state {
+    max-width: 720px; margin: 36px auto; padding: 32px;
+    text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px;
+  }
+  .empty-steps {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; text-align: left;
+  }
+  .empty-step {
+    padding: 14px; border-radius: var(--radius);
+    background: var(--panel-alt); border: 1px solid var(--line);
+  }
+  .empty-step .num {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    color: var(--accent); margin-bottom: 5px;
+  }
+  .empty-step .ttl { font-weight: 600; margin-bottom: 4px; }
+  .empty-step .dsc { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+  /* Küçük çözünürlük / yüksek DPI responsive düzeni */
+  @media (max-width: 1080px) {
+    .workspace { grid-template-columns: minmax(0, 1fr) 290px; gap: 12px; padding: 12px 14px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 10px; }
+  }
+  @media (max-width: 840px) {
+    .workspace {
+      grid-template-columns: minmax(0, 1fr);
+      overflow-y: auto;
+    }
+    .catalog { overflow-y: visible; }
+    .detail { overflow: visible; }
+    .detail-body { overflow-y: visible; }
+    .empty-steps { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="search-wrap">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
+    </svg>
+    <input class="input" id="searchInput" type="search" placeholder="Şema adı, başlık türü veya ölçü ara…">
+  </div>
+
+  <select class="input" id="sortSelect" style="width:auto;">
+    <option value="recent">Sırala: Son kullanılan</option>
+    <option value="name">Sırala: Ada göre (A–Z)</option>
+    <option value="runs">Sırala: En çok üretilen</option>
+  </select>
+
+  <div class="seg" id="viewSeg">
+    <button type="button" data-view="grid" class="on">Kartlar</button>
+    <button type="button" data-view="table">Tablo</button>
+  </div>
+
+  <span class="spacer"></span>
+
+  <button class="btn btn-sm" id="btnImportQr" type="button" title="QR kod tarayarak şema aç veya içe aktar">📷 QR Tara</button>
+  <button class="btn btn-sm" id="btnImportZip" type="button" title="Yedeklenmiş .zip şema paketini içe aktar">İçe Aktar (.zip)</button>
+  <button class="btn btn-sm" id="btnQuickFile" type="button" title="Şema kaydetmeden tek seferlik çizim dosyası aç">Tek Seferlik Dosya Aç…</button>
+  <button class="btn btn-primary" id="btnNewSchema" type="button">+ Yeni Şema</button>
+</div>
+
+<div class="workspace" id="workspace">
+  <div class="catalog" id="catalog"></div>
+
+  <aside class="panel detail" id="detailPane">
+    <div class="panel-head">
+      <span>Şema Özeti</span>
+      <span class="tag spacer" id="detModeTag">SERVO</span>
+    </div>
+    <div class="detail-body" id="detailBody"></div>
+    <div class="detail-foot">
+      <button class="btn btn-primary" id="btnSelectMain" type="button">Seç ve Önizlemeye Geç →</button>
+      <button class="btn" id="btnEditMain" type="button">✎ Şemayı Düzenle</button>
+      <div class="detail-subactions">
+        <button class="btn btn-sm" id="btnDuplicate" type="button">Çoğalt</button>
+        <button class="btn btn-sm" id="btnExportQr" type="button">QR Üret</button>
+        <button class="btn btn-sm" id="btnExportZip" type="button">.zip Yedekle</button>
+        <button class="btn btn-sm ghost-danger" id="btnDelete" type="button">Sil</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- Silme Onay Modalı -->
+<div class="modal-backdrop" id="deleteModal" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <span>Şemayı Sil</span>
+    </div>
+    <div class="modal-body">
+      <p style="margin:0;">
+        <strong id="delSchemaName"></strong> şemasını ve içindeki kayıtlı G-code ile araç ayarlarını kalıcı olarak silmek istiyor musunuz?
+      </p>
+      <div class="notice off small">Kaynak orijinal dosyanız bilgisayarınızdaki asıl klasöründe etkilenmez; yalnızca şema kopyası silinir.</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="btnCancelDelete" type="button">Vazgeç</button>
+      <button class="btn btn-danger" id="btnConfirmDelete" type="button">Kalıcı Olarak Sil</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="errorModal" hidden>
+  <div class="modal">
+    <div class="modal-head"><span>İşlem Hatası</span></div>
+    <div class="modal-body"><p id="errorText" style="margin:0;"></p></div>
+    <div class="modal-foot"><button class="btn btn-primary" id="btnCloseError" type="button">Tamam</button></div>
+  </div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const bridge = window.chrome && window.chrome.webview;
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+let state = { schemas: [], selectedId: '' };
+let viewMode = 'grid';
+let searchQuery = '';
+let sortMode = 'recent';
+let pendingDeleteId = '';
+
+$('#searchInput').addEventListener('input', (e) => {
+  searchQuery = (e.target.value || '').trim().toLowerCase();
+  render();
+});
+
+$('#sortSelect').addEventListener('change', (e) => {
+  sortMode = e.target.value;
+  render();
+});
+
+$('#viewSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-view]');
+  if (!b) return;
+  viewMode = b.dataset.view;
+  for (const el of document.querySelectorAll('#viewSeg button'))
+    el.classList.toggle('on', el.dataset.view === viewMode);
+  render();
+});
+
+$('#btnNewSchema').addEventListener('click', () => post({ type: 'create' }));
+$('#btnQuickFile').addEventListener('click', () => post({ type: 'openQuickFile' }));
+$('#btnImportQr').addEventListener('click', () => post({ type: 'importQr' }));
+$('#btnImportZip').addEventListener('click', () => post({ type: 'importZip' }));
+
+$('#btnSelectMain').addEventListener('click', () => {
+  if (state.selectedId) post({ type: 'select', id: state.selectedId });
+});
+$('#btnEditMain').addEventListener('click', () => {
+  if (state.selectedId) post({ type: 'edit', id: state.selectedId });
+});
+$('#btnDuplicate').addEventListener('click', () => {
+  if (state.selectedId) post({ type: 'duplicate', id: state.selectedId });
+});
+$('#btnExportQr').addEventListener('click', () => {
+  if (state.selectedId) post({ type: 'exportQr', id: state.selectedId });
+});
+$('#btnExportZip').addEventListener('click', () => {
+  if (state.selectedId) post({ type: 'exportZip', id: state.selectedId });
+});
+$('#btnDelete').addEventListener('click', () => {
+  const cur = state.schemas.find(s => s.id === state.selectedId);
+  if (!cur) return;
+  pendingDeleteId = cur.id;
+  $('#delSchemaName').textContent = cur.name;
+  $('#deleteModal').hidden = false;
+});
+$('#btnCancelDelete').addEventListener('click', () => {
+  pendingDeleteId = '';
+  $('#deleteModal').hidden = true;
+});
+$('#btnConfirmDelete').addEventListener('click', () => {
+  if (pendingDeleteId) post({ type: 'delete', id: pendingDeleteId });
+  pendingDeleteId = '';
+  $('#deleteModal').hidden = true;
+});
+$('#btnCloseError').addEventListener('click', () => { $('#errorModal').hidden = true; });
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type === 'state') {
+      state = msg;
+      render();
+    } else if (msg.type === 'error') {
+      $('#errorText').textContent = msg.reason || 'İşlem gerçekleştirilemedi.';
+      $('#errorModal').hidden = false;
+    }
+  });
+}
+
+function fmtDuration(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  if (s < 60) return s + ' sn';
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return m + ' dk ' + (rem > 0 ? rem + ' sn' : '');
+}
+
+function fmtDate(iso) {
+  if (!iso) return 'Henüz çalıştırılmadı';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+function placeholderSvg(s) {
+  const w = Math.max(10, Number(s.widthMm) || 100);
+  const h = Math.max(10, Number(s.heightMm) || 70);
+  const color = (s.tools && s.tools[0] && s.tools[0].colorHex) ? s.tools[0].colorHex : '#ff5a1f';
+  return `<svg width="140" height="90" viewBox="0 0 140 90" fill="none">
+    <rect x="14" y="12" width="112" height="66" rx="4" stroke="var(--line-strong)" stroke-dasharray="4 3"/>
+    <path d="M26 64 L54 26 L86 56 L114 24" stroke="${esc(color)}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="26" cy="64" r="3.5" fill="var(--accent)"/>
+    <text x="70" y="86" text-anchor="middle" fill="var(--muted-2)" font-family="IBM Plex Mono, monospace" font-size="9">${w}×${h} mm</text>
+  </svg>`;
+}
+
+function esc(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function filteredSchemas() {
+  let list = (state.schemas || []).slice();
+  if (searchQuery) {
+    list = list.filter(s => {
+      const hay = [
+        s.name, s.notes, s.widthMm + 'x' + s.heightMm,
+        ...(s.tools || []).map(t => t.name + ' ' + t.toolTypeLabel)
+      ].join(' ').toLowerCase();
+      return hay.includes(searchQuery);
+    });
+  }
+  if (sortMode === 'name') {
+    list.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'tr'));
+  } else if (sortMode === 'runs') {
+    list.sort((a, b) => (b.totalCopiesProduced || 0) - (a.totalCopiesProduced || 0));
+  } else {
+    list.sort((a, b) => String(b.lastUsedUtc || b.updatedUtc || '').localeCompare(String(a.lastUsedUtc || a.updatedUtc || '')));
+  }
+  return list;
+}
+
+function render() {
+  const all = state.schemas || [];
+  const ws = $('#workspace');
+  const catalog = $('#catalog');
+  const detailPane = $('#detailPane');
+
+  if (all.length === 0) {
+    ws.classList.add('empty-mode');
+    detailPane.hidden = true;
+    catalog.innerHTML = `
+      <div class="panel empty-state">
+        <div class="tag warn">OPERATÖR İŞ ŞEMALARI</div>
+        <h2 style="margin:0; font-size:20px;">Henüz kayıtlı bir üretim şeması yok</h2>
+        <p class="muted" style="margin:0; max-width:520px; line-height:1.5;">
+          Şema; çizim dosyasını (SVG, DXF, HPGL, Gerber), kalem/bıçak başlıklarını, kesim hızını ve kopya adedini tek bir reçetede dondurur. Operatör bir sonraki işte ayar aramadan tek tıkla üretime geçer.
+        </p>
+        <div class="empty-steps">
+          <div class="empty-step">
+            <div class="num">ADIM 01</div>
+            <div class="ttl">Şema Oluştur</div>
+            <div class="dsc">Dosyayı seçin, kalem veya kesici bıçak başlıklarını ve hız/derinlik ayarlarını kaydedin.</div>
+          </div>
+          <div class="empty-step">
+            <div class="num">ADIM 02</div>
+            <div class="ttl">Önizle & Kontrol Et</div>
+            <div class="dsc">Kopya sayısını belirleyin, kağıt sınırını makineye gezdirerek yerleşimi doğrulayın.</div>
+          </div>
+          <div class="empty-step">
+            <div class="num">ADIM 03</div>
+            <div class="ttl">Hazırla & Üret</div>
+            <div class="dsc">Analog joystick ile başlangıç noktasını sıfırlayın ve kopyaları arka arkaya basın.</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:10px; margin-top:6px;">
+          <button class="btn btn-primary" type="button" id="emptyCreateBtn">+ İlk Şemayı Oluştur</button>
+          <button class="btn" type="button" id="emptyQuickBtn">Dosyadan Tek Seferlik Aç…</button>
+        </div>
+      </div>`;
+    $('#emptyCreateBtn').addEventListener('click', () => post({ type: 'create' }));
+    $('#emptyQuickBtn').addEventListener('click', () => post({ type: 'openQuickFile' }));
+    return;
+  }
+
+  ws.classList.remove('empty-mode');
+  detailPane.hidden = false;
+
+  const list = filteredSchemas();
+  if (list.length === 0) {
+    catalog.innerHTML = `<div class="panel" style="padding:28px; text-align:center;">
+      <div class="muted">Arama ölçütüne uyan şema bulunamadı.</div>
+    </div>`;
+  } else if (viewMode === 'grid') {
+    catalog.innerHTML = `<div class="grid">${list.map(s => {
+      const isSel = s.id === state.selectedId;
+      const thumb = s.thumbDataUrl
+        ? `<img src="${s.thumbDataUrl}" alt="${esc(s.name)}">`
+        : placeholderSvg(s);
+      const swatches = (s.tools || []).slice(0, 4).map(t =>
+        `<span class="swatch"><i style="background:${esc(t.colorHex)}"></i>${esc(t.badge || t.name)}</span>`
+      ).join('');
+      return `<div class="card schema-card ${isSel ? 'sel' : ''}" data-id="${esc(s.id)}">
+        <div class="th">
+          <span class="tag mode-badge">${s.plotterMode === 'z' ? 'Z-EKSEN' : 'SERVO'}</span>
+          <span class="tag warn copies-badge">×${s.defaultCopies} KOPYA</span>
+          ${thumb}
+        </div>
+        <div class="body">
+          <div class="nm" title="${esc(s.name)}">${esc(s.name)}</div>
+          <div class="meta">
+            <span>${s.widthMm} × ${s.heightMm} mm</span>
+            <span>~${fmtDuration(s.estimatedSeconds)}</span>
+          </div>
+          <div class="swatches">${swatches || '<span class="small muted">Varsayılan başlık</span>'}</div>
+        </div>
+        <div class="card-actions">
+          <button class="btn btn-sm" type="button" data-act="edit" data-id="${esc(s.id)}">Düzenle</button>
+          <button class="btn btn-sm btn-primary" type="button" data-act="select" data-id="${esc(s.id)}">Seç →</button>
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+  } else {
+    catalog.innerHTML = `<table class="schema-table">
+      <thead>
+        <tr>
+          <th>Şema Adı</th>
+          <th>Boyut (mm)</th>
+          <th>Başlıklar</th>
+          <th>Vars. Kopya</th>
+          <th>Toplam Üretim</th>
+          <th>Son Kullanım</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        ${list.map(s => `
+          <tr class="${s.id === state.selectedId ? 'sel' : ''}" data-id="${esc(s.id)}">
+            <td><strong>${esc(s.name)}</strong></td>
+            <td class="mono">${s.widthMm} × ${s.heightMm}</td>
+            <td>${(s.tools || []).length || 1} araç</td>
+            <td class="mono">×${s.defaultCopies}</td>
+            <td class="mono">${s.totalCopiesProduced || 0} adet</td>
+            <td class="small muted">${esc(fmtDate(s.lastUsedUtc))}</td>
+            <td style="text-align:right; white-space:nowrap;">
+              <button class="btn btn-sm" type="button" data-act="edit" data-id="${esc(s.id)}">Düzenle</button>
+              <button class="btn btn-sm btn-primary" type="button" data-act="select" data-id="${esc(s.id)}">Seç →</button>
+            </td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+  }
+
+  catalog.querySelectorAll('[data-id]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      const actBtn = e.target.closest('button[data-act]');
+      if (actBtn) {
+        e.stopPropagation();
+        post({ type: actBtn.dataset.act, id: actBtn.dataset.id });
+        return;
+      }
+      const id = el.dataset.id;
+      if (id && id !== state.selectedId) {
+        state.selectedId = id;
+        post({ type: 'focus', id });
+        render();
+      }
+    });
+    el.addEventListener('dblclick', () => {
+      if (el.dataset.id) post({ type: 'select', id: el.dataset.id });
+    });
+  });
+
+  renderDetail(all.find(s => s.id === state.selectedId) || all[0]);
+}
+
+function renderDetail(s) {
+  const body = $('#detailBody');
+  if (!s) {
+    body.innerHTML = '<div class="muted">Bir şema seçin.</div>';
+    return;
+  }
+  $('#detModeTag').textContent = s.plotterMode === 'z' ? 'Z-EKSEN' : 'SERVO';
+  const thumb = s.thumbDataUrl
+    ? `<img src="${s.thumbDataUrl}" alt="${esc(s.name)}">`
+    : placeholderSvg(s);
+
+  const toolsHtml = (s.tools && s.tools.length > 0)
+    ? s.tools.map(t => `
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:6px 8px; border-radius:var(--radius); background:var(--panel-alt); border:1px solid var(--line-soft); font-size:12px;">
+        <span style="display:flex; align-items:center; gap:7px;">
+          <i style="width:10px; height:10px; border-radius:50%; background:${esc(t.colorHex)}; display:inline-block;"></i>
+          <strong>${esc(t.name || t.toolTypeLabel)}</strong>
+        </span>
+        <span class="mono muted small">${t.feedXY} mm/dk</span>
+      </div>`).join('')
+    : '<div class="small muted">Tekli varsayılan çizici başlığı</div>';
+
+  body.innerHTML = `
+    <div class="detail-preview">${thumb}</div>
+    <div>
+      <div style="font-size:16px; font-weight:700;">${esc(s.name)}</div>
+      ${s.notes ? `<div class="small muted" style="margin-top:4px;">${esc(s.notes)}</div>` : ''}
+    </div>
+    <div class="kv-grid">
+      <div class="kv"><div class="k">Çizim Boyutu</div><div class="v">${s.widthMm} × ${s.heightMm} mm</div></div>
+      <div class="kv"><div class="k">Tahmini Süre</div><div class="v">~${fmtDuration(s.estimatedSeconds)}</div></div>
+      <div class="kv"><div class="k">Varsayılan Kopya</div><div class="v">×${s.defaultCopies} adet</div></div>
+      <div class="kv"><div class="k">Toplam Üretilen</div><div class="v">${s.totalCopiesProduced || 0} adet</div></div>
+    </div>
+    <div>
+      <div class="label" style="margin-bottom:6px;">Başlıklar / Araçlar</div>
+      <div style="display:flex; flex-direction:column; gap:5px;">${toolsHtml}</div>
+    </div>
+    <div class="small muted mono">Son kullanım: ${esc(fmtDate(s.lastUsedUtc))}</div>
+  `;
+}
+
+post({ type: 'load' });
+</script>
+
+</body>
+</html>

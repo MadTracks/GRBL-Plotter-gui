@@ -1,12 +1,7 @@
 /*  Bir WebPanel'i tek basina barindiran pencere.
  *
- *  Faz 4'un basi: web adalari once ayri pencerelerde dogrulanacak, ana pencereye
- *  yerlestirme sonra gelecek. Boylece WebView2 tesisati, tasarim dili ve kopru,
- *  MainForm'un yerlesimine dokunmadan calisir halde gorulebiliyor.
- *
- *  Boyut kasitli olarak uygulamanin kendi olculerinde: MainForm varsayilani
- *  1264x631, en kucugu 800x670. Responsive davranis bu araliklarda sinaniyor,
- *  mockup'in cizildigi 1440x900'de degil.
+ *  Tema duyarli arka plan (#d3d0c8 / #171923), esnek minimum boyut ve Escape ile
+ *  hizli kapatma destegi sunar.
  */
 
 using System;
@@ -19,14 +14,17 @@ namespace GrblPlotter.WebUI
     {
         private readonly WebPanel panel;
 
-        public WebPanelForm(string title, string pageFile)
+        public WebPanelForm(string title, string pageFile, Size? clientSize = null, Size? minimumSize = null)
         {
             Text = title;
-            ClientSize = new Size(1264, 631);
-            MinimumSize = new Size(800, 670);
+            MinimumSize = minimumSize ?? new Size(340, 200);
+            ClientSize = clientSize ?? new Size(1040, 620);
             StartPosition = FormStartPosition.CenterParent;
-            BackColor = Color.FromArgb(0xF4, 0xF2, 0xEF);
+
+            bool isDark = MainForm.IsSavedWebThemeDark();
+            BackColor = isDark ? ColorTranslator.FromHtml("#171923") : ColorTranslator.FromHtml("#d3d0c8");
             Icon = Properties.Resources.Icon;
+            KeyPreview = true;
 
             panel = new WebPanel(pageFile) { Dock = DockStyle.Fill };
             panel.RuntimeMissing += ShowRuntimeMissing;
@@ -49,10 +47,16 @@ namespace GrblPlotter.WebUI
             await panel.StartAsync();
         }
 
-        /// <summary>
-        /// WebView2 Runtime yoksa uygulama cokmemeli - panel yerine ne yapilmasi
-        /// gerektigini soyleyen bir metin gosteriliyor.
-        /// </summary>
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.KeyCode == Keys.Escape)
+            {
+                e.Handled = true;
+                Close();
+            }
+        }
+
         private void ShowRuntimeMissing(object sender, Exception err)
         {
             Controls.Remove(panel);

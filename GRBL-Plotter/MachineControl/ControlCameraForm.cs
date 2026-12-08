@@ -423,7 +423,7 @@ namespace GrblPlotter
                     Logger.Trace("OnLoad 2 select cam {0}) '{1}' ", cameraIndex, cameraIndexName);
                 }
                 else
-                    MessageBox.Show(Localization.GetString("cameraNoCamera"));
+                    SetToolStrip(Color.Orange, Localization.GetString("cameraNoCamera"));
             }
             toolStripCameraMount.Click += ToolStripCameraMount_SelectedIndexChanged;
 

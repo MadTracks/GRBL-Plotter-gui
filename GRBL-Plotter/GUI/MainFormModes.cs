@@ -1,86 +1,107 @@
-﻿/*  Ana pencerenin calisma kipleri - Yon C'nin "iki mod" fikri.
+﻿/*  Ana pencerenin calisma kipleri — Sema Tabanli Operator Is Akisi (Faz B–F).
  *
- *  SORUN: bugun her sey ayni anda ekranda. Dosya hazirlarken jog kollari, akis
- *  kontrolu ve override'lar duruyor; is calisirken arac listesi ve cihaz profili
- *  sekmeleri duruyor. Kullanicinin o an ilgilenmedigi seyler yer kapliyor ve
- *  hangisine dokunmasi gerektigini gizliyor.
+ *  Mevcut "Tumu" (UiMode.All) ve "Hazirlik" (UiMode.Prepare) kiplerini bozmadan
+ *  operatorun gunluk kesim/cizim akisini 4 ana ekranda yonetir:
+ *    - UiMode.Schemas (Semalar — acilis katalog ekrani)
+ *    - UiMode.Editor  (Sema Duzenleyici — yeni sema / mevcut semayi duzenle)
+ *    - UiMode.Preview (Onizleme — kopya sayisi, sinir gezdirme, tek seferlik duzenleme)
+ *    - UiMode.Run     (Hazirla & Coklu Kopya Calistirma + Analog Joystick)
  *
- *  COZUM: Designer'a DOKUNMADAN, calisma aninda panelleri gosterip gizlemek.
- *  Yerlesimi yeniden cizmiyoruz - o, 4.965 satirlik Designer dosyasini elden
- *  gecirmek demek olurdu ve tek bir kip dugmesi icin orantisiz bir risk.
- *
- *  VARSAYILAN "Tumu" - yani BUGUNKU davranis. Kipler tercih; kimse bir seyini
- *  kaybetmiyor, ve secim ayarda saklandigi icin her acilista sifirlanmiyor.
- *
- *  DIKKAT - GIZLEMEK HER YERDE AYNI SEY DEGIL. Panellerin boyutlamasi farkli
- *  (olculdu, MainForm.resx'teki LayoutSettings):
- *
- *    tLPLinks              satirlar Absolute 160/245/115/100 -> kontrol gizlenince
- *                          satir DURUYOR, 160 px'lik bos delik kaliyor
- *    tLPRechtsUntenRechts  satirlar AutoSize -> temiz cokuyor
- *    tLPRechtsOben         ucdro AutoSize sutunda -> temiz cokuyor
- *
- *  Bu yuzden sol taraf icin ayrica satir yuksekligi sifirlaniyor ve ilk
- *  yukseklikler acilista saklaniyor. Yalnizca Visible ile birakilsa arayuz
- *  "bozuk" gorunurdu.
- *
- *  ARAC LISTESI BANDINA (tLPRechtsOben) DOKUNMAK ISTEYENE UYARI - bu, yeni ust
- *  bant DEGIL, onun altindaki eski serit. Oradaki gorunurlugu ZATEN baska kod
- *  suruyor. TC_RouterPlotterLaser_SelectedIndexChanged (MainFormUserControls.cs)
- *  cihaz sekmesi her degistiginde ucToolList.Visible = true ve
- *  GbCustomButtons.Visible = false yapiyor. Kip mantigi o iki kontrole dokunsa,
- *  kullanici sekme degistirdigi anda sessizce ezilirdi - once o isleyiciyle
- *  anlasmak gerekiyor.
+ *  MainForm.Designer.cs dosyasina DOKUNULMAZ; tum WebView2 yuvalari calisma
+ *  zamaninda yerlestirilir ve yalnizca gorunduklerinde tembel (lazy) baslatilir.
  */
 
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.IO;
 using System.Windows.Forms;
 
 namespace GrblPlotter
 {
     public partial class MainForm : Form
     {
-        /// <summary>Ana pencerenin gosterim kipi.</summary>
         private enum UiMode
         {
-            /// <summary>Bugunku davranis: her sey gorunur.</summary>
             All = 0,
-            /// <summary>Dosya hazirlama: makineyi surme kontrolleri gizli.</summary>
             Prepare = 1,
-            /// <summary>Is calistirma: hazirlik ve profil kontrolleri gizli.</summary>
-            Run = 2
+            Run = 2,
+            Schemas = 3,
+            Editor = 4,
+            Preview = 5
         }
 
-        /// <summary>
-        /// lastLoadSource / lastLoadFile alanlarinin baslangic metni (MainForm.cs).
-        /// Dosya adi degil, "henuz bir sey yok" anlamina geliyor.
-        /// </summary>
         private const string NothingLoaded = "Nothing loaded";
+        private const float ModernRightColumnWidth = 308f;
 
-        private UiMode uiMode = UiMode.All;
+        private UiMode uiMode = UiMode.Schemas;
 
-        /* Ust bant artik bir WebView2 adasi (WebUI/main/topbar.html). Eskiden
-         * ToolStrip'ti; mockup'in segment anahtarini ve durum noktasini WinForms'ta
-         * elle cizmek gerekiyordu ve stil ikinci bir kaynaktan gelirdi. */
         private WebUI.WebPanel topBar;
         private WebUI.TopBarBridge topBarBridge;
         private readonly Dictionary<int, float> tLPLinksRowHeights = new Dictionary<int, float>();
 
-        /* tLPLinks satir indeksleri - MainForm.resx'teki LayoutSettings ile ayni.
-         * Degistirilirse burasi da degismeli; sabit sayi yerine ad kullanmak
-         * yanlis satiri sifirlama hatasini gorunur kiliyor. */
         private const int RowStreaming = 0;
         private const int RowOverrides = 1;
         private const int RowFlowControl = 2;
         private const int RowSetOffset = 3;
 
-        /// <summary>
-        /// Ust bandi kurar ve saklanan kipi uygular. MainForm_Load'dan cagriliyor.
-        /// </summary>
+        /* Mevcut Hazirlik yuvalari */
+        private WebUI.PrepareBridge prepareBridge;
+        private WebUI.WebPanel leftDock;
+        private WebUI.WebPanel rightDock;
+        private bool prepareDocksStarted;
+
+        /* Calistirma sol + sag (Analog Joystick) yuvalari */
+        private WebUI.WebPanel runDock;
+        private WebUI.WebPanel runRightDock;
+        private bool runDockStarted;
+        private bool runRightDockStarted;
+
+        /* Sema Tabanli Operator Yuvalari & Kopruleri */
+        private SchemaStore schemaStore;
+        private WebUI.SchemaBridge schemaBridge;
+        private WebUI.WebPanel schemasDock;
+        private bool schemasDockStarted;
+
+        private WebUI.SchemaEditorBridge editorBridge;
+        private WebUI.WebPanel editorHeaderDock;
+        private WebUI.WebPanel editorToolbarDock;
+        private WebUI.WebPanel editorLeftDock;
+        private WebUI.WebPanel editorRightDock;
+        private bool editorDocksStarted;
+
+        private WebUI.PreviewBridge previewBridge;
+        private WebUI.WebPanel previewLeftDock;
+        private WebUI.WebPanel previewRightDock;
+        private WebUI.WebPanel previewFooterDock;
+        private bool previewDocksStarted;
+
+        /* Baglanti Penceresi & Baglanti Kapisi */
+        private WebUI.ConnectionBridge connectionBridge;
+        private WebUI.WebPanelForm _webconnect_form;
+        private bool pendingTransitionToRun;
+        private bool lastKnownGrblConnected;
+        private bool suppressDirtyOnInternalLoad;
+
+        /* Dinamik kapsayicilar */
+        private Panel canvasHostPanel;
+        private Panel modernRightHost;
+
+        private float toolBandHeight;
+        private Image promoBackground;
+        private bool promoHidden;
+
+        private const double LeftDockShare = 0.55;
+        private const int LeftDockMinHeight = 220;
+        private const double RightDockShare = 0.55;
+        private const int RightDockMinHeight = 260;
+
         private void InstallModeSwitch()
         {
+            LoadPersistedWebTheme();
+
             foreach (KeyValuePair<int, float> row in new Dictionary<int, float> {
                 { RowStreaming, 0 }, { RowOverrides, 0 }, { RowFlowControl, 0 }, { RowSetOffset, 0 } })
             {
@@ -89,15 +110,28 @@ namespace GrblPlotter
 
             toolBandHeight = tLPRechts.RowStyles[0].Height;
             promoBackground = pictureBox1.BackgroundImage;
+            lastKnownGrblConnected = Grbl.isConnected;
 
-            topBarBridge = new WebUI.TopBarBridge();
-            topBarBridge.ModeChanged += (s, mode) => ApplyMode(ParseMode(mode));
+            schemaStore = new SchemaStore();
+            try { schemaStore.EnsureRoot(); } catch { }
+            try { ToolTypeCatalog.LoadUserDefaults(GetToolDefaultsFilePath()); } catch { }
 
-            /* Cihaz secimi: yalnizca SelectedIndex'i degistiriyoruz ve mevcut
-             * isleyici (TC_RouterPlotterLaser_SelectedIndexChanged) geri kalan
-             * her seyi yapiyor - arac listesi gorunumu, ikinci sekme kontrolunun
-             * senkronu, panel genislikleri. Ust bant bir UZAKTAN KUMANDA;
-             * cihaz mantiginin ikinci bir kopyasi yok. */
+            InstallDynamicHostContainers();
+            InstallConnectionBridge();
+
+            topBarBridge = new WebUI.TopBarBridge { Theme = ActiveWebTheme };
+            topBarBridge.ModeChanged += (s, mode) => HandleTopBarModeRequest(ParseMode(mode));
+            topBarBridge.OpenConnectionRequested += (s, e) => FormOpenWebConnect(null);
+            topBarBridge.OpenToolsRequested += (s, e) => FormOpenWebTools();
+            topBarBridge.ThemeChanged += (s, theme) =>
+            {
+                SavePersistedWebTheme(theme);
+                GraphicPropertiesSetup();
+                pictureBox1.Invalidate();
+                BroadcastThemeToWebPanels(theme);
+                RefreshTopBar();
+            };
+
             topBarBridge.DeviceChanged += (s, index) =>
             {
                 if (index >= 0 && index < tC_RouterPlotterLaser.TabCount)
@@ -108,7 +142,7 @@ namespace GrblPlotter
             topBar = new WebUI.WebPanel("main/topbar.html")
             {
                 Dock = DockStyle.Top,
-                Height = 56
+                Height = 54
             };
             topBarBridge.StateChanged += (s, payload) => topBar.Post(payload);
             topBar.MessageReceived += (s, json) =>
@@ -116,142 +150,650 @@ namespace GrblPlotter
                 string reply = topBarBridge.Handle(json);
                 if (reply != null) topBar.Post(reply);
             };
-            /* WebView2 Runtime yoksa bant bos kalir. Uygulamanin geri kalani
-             * calismaya devam etmeli - kip anahtari bir kolaylik, zorunluluk degil.
-             * Bandi tamamen kaldiriyoruz ki 56 px'lik bos beyaz serit kalmasin. */
             topBar.RuntimeMissing += (s, err) =>
             {
                 Logger.Warn(err, "Ust bant yuklenemedi - WebView2 Runtime yok");
                 topBar.Visible = false;
             };
 
-            Controls.Add(topBar);
-            /* Dock sirasi: WinForms koleksiyonun SONUNDAN basa dogru uyguluyor,
-             * yani koleksiyonun sonundaki kontrol ust kenari alir. topBar en sona
-             * eklendi, yani menunun ustune otururdu - menuyu sona alarak duzeltiyoruz.
-             * TEK cagri yetiyor; birden fazla SendToBack birbirini geri alir. */
-            menuStrip1.SendToBack();
-
             InstallPrepareDocks();
             InstallRunDock();
+            InstallSchemasDock();
+            InstallEditorDocks();
+            InstallPreviewDocks();
+            InstallOperatorMenuCleanup();
 
-            ApplyMode((UiMode)Properties.Settings.Default.guiMainMode);
+            /* Ana pencere Ust/Alt kenar siralama garantisi:
+             * Koleksiyonun SONUNDAKI kontrol en dis kenari alir. */
+            Controls.Add(editorHeaderDock);
+            Controls.Add(topBar);
+            Controls.Add(previewFooterDock);
+            Controls.Add(schemasDock);
 
-            /* Sayfa yuklendikten sonra kendi "load" mesajini gonderiyor, yani
-             * ilk durumu oradan aliyor - burada Post etmek erken olurdu. */
+            menuStrip1.SendToBack();
+            statusStrip1.SendToBack();
+            schemasDock.BringToFront();
+            splitContainer1.BringToFront();
+
+            int savedModeInt = Properties.Settings.Default.guiMainMode;
+            UiMode startupMode = Enum.IsDefined(typeof(UiMode), savedModeInt)
+                ? (UiMode)savedModeInt
+                : UiMode.Schemas;
+
+            /* Ilk kurulumda (varsayilan 0) dogrudan Semalar acilis ekranina gir */
+            if (startupMode == UiMode.All && !HasExplicitClassicModePreference())
+                startupMode = UiMode.Schemas;
+
+            ApplyMode(startupMode);
+
             _ = topBar.StartAsync();
+
+            /* Acilista sessiz arka plan otomatik baglanti denemesi */
+            if (!Grbl.isConnected && connectionBridge != null)
+                _ = connectionBridge.TrySilentAutoConnectAsync(2200);
         }
 
-        /* --- HAZIRLIK YUVALARI -------------------------------------------
-         *
-         * Mockup'ta (design/Main.dc.html) Hazirlik modu UC sutun: Katmanlar |
-         * 2D gorunum | Ozellikler. Bugunku ana pencerede bunlarin karsiligi
-         * hazir duruyor - sol sutun, orta resim ve sag sutun - yani Designer'a
-         * dokunmadan yerine oturuyor.
-         *
-         * ILK DENEMEDE IKISI DE SOLA KONDU ve tasti: ~290 px'lik sutuna
-         * Katmanlar ve Ozellikler birlikte sigmiyor, panel kayiyordu. Mockup
-         * zaten Ozellikler'i sagda gosteriyor; ayirmak hem tasmayi cozuyor hem
-         * tasarima yakinlastiriyor.
-         *
-         * TEK KOPRU, IKI PANEL. Ikisine ayri PrepareBridge vermek kolaydi ama
-         * yanlis olurdu: "Arac tablosunu uygula" (sag panel) katman
-         * genisliklerinin duzenlenebilir olup olmadigini (sol panel) belirliyor.
-         * Ayri koprulerle sag tarafta anahtari kapatmak solu ESKI halinde
-         * birakirdi. Bu yuzden her cevap ve her itme IKI panele de gidiyor.
-         *
-         * NEDEN YALNIZ HAZIRLIK: Calistirma modunun sol sutununda ucOverrides
-         * var - is sirasinda besleme/mil hizi ezmesi. Web calistirma panelinde
-         * onun karsiligi, ayrica satir ilerlemesi ve kalan sure de YOK. Oraya
-         * yuva acmak bugun islev kaybi olurdu.
-         *
-         * YUKSEKLIK ORANTILI, sabit degil: sabit piksel pencere buyuyunce alttaki
-         * kontrolleri eziyor, kuculunce paneli yok ediyor. Gercek cozum bir
-         * ayirici ve o yerlesim fazina ait.
-         */
-        private WebUI.PrepareBridge prepareBridge;
-        private WebUI.WebPanel leftDock;      // Katmanlar
-        private WebUI.WebPanel rightDock;     // Ozellikler
-        private bool prepareDocksStarted;
+        private string ClassicModePrefPath => Path.Combine(Datapath.AppDataFolder, "ui_mode_pref.txt");
 
-        /* --- CALISTIRMA YUVASI ----------------------------------------------
-         *
-         * Sol sutuna giriyor, Hazirlik yuvasiyla ayni yere - iki kip ayni anda
-         * acik olmadigi icin catismiyorlar.
-         *
-         * ARTIK ISLEV KAYBI YOK. Onceki adimda yuva acilmamisti cunku web
-         * panelinde override, satir ilerlemesi ve kalan sure yoktu; ucuncusu de
-         * eklendi. Bu adimda makine komutlari (besleme tut, devam, yumusak
-         * sifirlama, alarm temizleme, kapak sinyali) da eklendi - yani sol
-         * sutundaki dort native kontrolun hepsinin karsiligi var.
-         *
-         * SAG SUTUN NATIVE KALIYOR: orada jog var ve web jog'u yazilmadi
-         * (gozcu tasarimi gerekiyor - CLAUDE.md). Calistirma kipinde sag sutun
-         * bugunku haliyle duruyor.
-         */
-        private WebUI.WebPanel runDock;
-        private bool runDockStarted;
+        private bool HasExplicitClassicModePreference()
+        {
+            try
+            {
+                return File.Exists(ClassicModePrefPath) &&
+                       string.Equals(File.ReadAllText(ClassicModePrefPath).Trim(), "classic", StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
+        }
 
-        /* Arac listesi bandinin (tLPRechtsOben) ilk yuksekligi. Satir Absolute
-         * 182 px; gizlemek TEK BASINA yetmiyor, satir durur ve 182 px'lik bos
-         * delik kalir - kullanici bunu bir kez gordu ve "cirkin" dedi. */
-        private float toolBandHeight;
+        private void SaveClassicModePreference(bool classic)
+        {
+            try
+            {
+                File.WriteAllText(ClassicModePrefPath, classic ? "classic" : "operator");
+            }
+            catch { }
+        }
 
-        /* Acilistaki tanitim gorseli (resx'te gomulu 3D makine resmi). Ilk dosya
-         * yuklenene kadar tuvali komple ortuyor - yani yeni kiplerde modern bir
-         * cercevenin ortasinda bir urun reklami duruyor.
-         *
-         * REFERANSLA karsilastiriliyor, "null mu" diye degil: pictureBox1'in
-         * BackgroundImage'i IKINCI bir is daha yapiyor - akis sirasinda takim
-         * yolu bir bitmap'e cizilip oraya konuyor (OnPaint_setBackground).
-         * Ikisini ayirt etmenin dogru yolu, sakladigimiz nesneyle ayni mi diye
-         * bakmak; "doluysa temizle" deseydik akis sirasinda kip degistirmek
-         * onbellegi silerdi. */
-        private Image promoBackground;
-        private bool promoHidden;
+        private void InstallDynamicHostContainers()
+        {
+            /* 1. pictureBox1 ustune Duzenleyici Donusum Cubugu yerlestirmek icin sarmalayici */
+            canvasHostPanel = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            tLPMitteUnten.Controls.Remove(pictureBox1);
+            pictureBox1.Dock = DockStyle.Fill;
+            canvasHostPanel.Controls.Add(pictureBox1);
+            tLPMitteUnten.Controls.Add(canvasHostPanel, 0, 0);
 
+            /* 2. Sag sutun icin 308px genisliginde modern WebView2 yuvasi sutunu */
+            modernRightHost = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0), Visible = false };
+            tLPRechtsUnten.ColumnCount = 3;
+            while (tLPRechtsUnten.ColumnStyles.Count < 3)
+                tLPRechtsUnten.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0f));
+            tLPRechtsUnten.Controls.Add(modernRightHost, 2, 0);
+        }
 
-        private const double LeftDockShare = 0.55;
-        private const int LeftDockMinHeight = 220;
-        private const double RightDockShare = 0.55;
-        private const int RightDockMinHeight = 260;
+        private void InstallConnectionBridge()
+        {
+            var backend = new WebUI.SerialFormConnectionBackend(() => _serial_form);
+            connectionBridge = new WebUI.ConnectionBridge(backend);
+            connectionBridge.ConnectedSuccessfully += (s, e) => OnOperatorConnectionSucceeded();
+            connectionBridge.CloseRequested += (s, e) => _webconnect_form?.Close();
+            connectionBridge.StateChanged += (s, payload) => _webconnect_form?.Post(payload);
+        }
 
+        internal void FormOpenWebConnect(string gateMessage = null)
+        {
+            if (connectionBridge == null) InstallConnectionBridge();
+            connectionBridge.PendingGateMessage = gateMessage ?? "";
+
+            if (_webconnect_form == null)
+            {
+                _webconnect_form = new WebUI.WebPanelForm("Makine Bağlantısı", "connect/index.html")
+                {
+                    Size = new Size(500, 470),
+                    StartPosition = FormStartPosition.CenterParent
+                };
+                _webconnect_form.FormClosed += (s, a) =>
+                {
+                    if (!Grbl.isConnected)
+                        pendingTransitionToRun = false;
+                    connectionBridge.PendingGateMessage = "";
+                    _webconnect_form = null;
+                };
+                _webconnect_form.MessageReceived += (s, json) =>
+                {
+                    string reply = connectionBridge?.Handle(json);
+                    if (reply != null) _webconnect_form?.Post(reply);
+                };
+                _webconnect_form.Show(this);
+            }
+            else
+            {
+                _webconnect_form.Visible = true;
+                _webconnect_form.WindowState = FormWindowState.Normal;
+                _webconnect_form.BringToFront();
+                connectionBridge.PushState();
+            }
+        }
+
+        private void OnOperatorConnectionSucceeded()
+        {
+            lastKnownGrblConnected = true;
+            RefreshTopBar();
+            previewBridge?.PushState();
+            editorBridge?.PushState();
+            _webrun_bridge?.PushState();
+            _webgrbl_bridge?.PushState();
+            _webconsole_bridge?.PushState();
+
+            if (pendingTransitionToRun)
+            {
+                pendingTransitionToRun = false;
+                connectionBridge.PendingGateMessage = "";
+                _webconnect_form?.Close();
+                StartBatchRunFromPreview();
+            }
+        }
+
+        internal void NotifyConnectionStateTick()
+        {
+            bool nowConnected = Grbl.isConnected;
+            if (nowConnected == lastKnownGrblConnected) return;
+
+            lastKnownGrblConnected = nowConnected;
+            if (nowConnected)
+            {
+                OnOperatorConnectionSucceeded();
+            }
+            else
+            {
+                _webrun_bridge?.NotifyConnectionLost();
+                previewBridge?.PushState();
+                editorBridge?.PushState();
+                connectionBridge?.PushState();
+                _webgrbl_bridge?.PushState();
+                _webconsole_bridge?.PushState();
+            }
+        }
+
+        private void HandleTopBarModeRequest(UiMode requested)
+        {
+            if (requested == UiMode.Run && uiMode != UiMode.Run)
+            {
+                RequestTransitionToRun();
+                return;
+            }
+            if (requested == UiMode.All)
+                SaveClassicModePreference(true);
+            else if (requested == UiMode.Schemas)
+                SaveClassicModePreference(false);
+
+            ApplyMode(requested);
+        }
+
+        private void RequestTransitionToRun()
+        {
+            if (!Grbl.isConnected)
+            {
+                pendingTransitionToRun = true;
+                FormOpenWebConnect("Çalıştırma adımına geçmek için makineye bağlanın — bağlantı kurulduğunda otomatik devam edilecek.");
+                return;
+            }
+            StartBatchRunFromPreview();
+        }
+
+        private void StartBatchRunFromPreview()
+        {
+            EnsureRunBridge();
+            string schemaId = previewBridge?.CurrentSchema?.Id ?? "";
+            string title = previewBridge?.CurrentSchema?.Name
+                ?? (!string.IsNullOrEmpty(previewBridge?.AdHocTitle) ? previewBridge.AdHocTitle : ShortJobTitle());
+            int copies = previewBridge != null ? Math.Max(1, previewBridge.PlannedCopies) : 1;
+
+            _webrun_bridge.BeginBatch(schemaId, title, copies, schemaStore);
+            FeedWebRunFlow();
+            ApplyMode(UiMode.Run);
+        }
+
+        private string ShortJobTitle()
+        {
+            string path = (lastLoadFile ?? "").Trim();
+            if (!string.IsNullOrEmpty(path) && path != NothingLoaded)
+            {
+                try { return Path.GetFileNameWithoutExtension(path); }
+                catch { return path; }
+            }
+            return !string.IsNullOrEmpty(lastLoadSource) && lastLoadSource != NothingLoaded
+                ? lastLoadSource
+                : "Üretim İşi";
+        }
+
+        /* ---------------- SEMALAR (KUTUPHANE) YUVASI ---------------- */
+        private void InstallSchemasDock()
+        {
+            schemaBridge = new WebUI.SchemaBridge(schemaStore);
+            schemaBridge.StateChanged += (s, payload) => schemasDock?.Post(payload);
+
+            schemaBridge.SchemaSelected += (s, id) => OpenSchemaInPreview(id);
+            schemaBridge.SchemaEditRequested += (s, id) => OpenExistingSchemaInEditor(id);
+            schemaBridge.NewSchemaRequested += (s, e) => OpenNewSchemaInEditor();
+            schemaBridge.OpenQuickFileRequested += (s, e) => OpenQuickAdHocFile();
+            schemaBridge.ImportZipRequested += (s, e) => ImportSchemasFromZipDialog();
+            schemaBridge.ExportZipRequested += (s, id) => ExportSchemaToZipDialog(id);
+            schemaBridge.ImportQrRequested += (s, e) => BeginInvoke((Action)(() => FormOpenWebSchemaQr("scan", null)));
+            schemaBridge.ExportQrRequested += (s, id) => BeginInvoke((Action)(() => FormOpenWebSchemaQr("export", id)));
+
+            schemasDock = new WebUI.WebPanel("schemas/index.html")
+            {
+                Dock = DockStyle.Fill,
+                Visible = false
+            };
+            schemasDock.MessageReceived += (s, json) =>
+            {
+                string reply = schemaBridge?.Handle(json);
+                if (reply != null) schemasDock?.Post(reply);
+            };
+            schemasDock.RuntimeMissing += (s, err) =>
+            {
+                Logger.Warn(err, "Semalar yuvasi yuklenemedi - WebView2 Runtime yok");
+                schemasDock.Visible = false;
+            };
+        }
+
+        private void ShowSchemasDock(bool visible)
+        {
+            if (schemasDock == null) return;
+            schemasDock.Visible = visible;
+            if (!visible) return;
+
+            schemasDock.BringToFront();
+            if (schemasDockStarted) { schemaBridge?.PushState(); return; }
+            schemasDockStarted = true;
+            _ = schemasDock.StartAsync();
+        }
+
+        internal void OpenNewSchemaInEditor()
+        {
+            suppressDirtyOnInternalLoad = true;
+            try
+            {
+                ClearWorkspace();
+                editorBridge.BeginNew("Yeni Şema");
+            }
+            finally
+            {
+                suppressDirtyOnInternalLoad = false;
+            }
+            ApplyMode(UiMode.Editor);
+        }
+
+        internal void OpenExistingSchemaInEditor(string schemaId)
+        {
+            if (string.IsNullOrWhiteSpace(schemaId) || !schemaStore.Exists(schemaId))
+            {
+                OpenNewSchemaInEditor();
+                return;
+            }
+
+            suppressDirtyOnInternalLoad = true;
+            try
+            {
+                JobSchema schema = editorBridge.BeginEdit(schemaId);
+                string gcode = schemaStore.ReadGCode(schema.Id);
+                LoadGCodeStringDirect(gcode, schema.Name);
+            }
+            finally
+            {
+                suppressDirtyOnInternalLoad = false;
+            }
+            editorBridge.IsDirty = false;
+            ApplyMode(UiMode.Editor);
+        }
+
+        internal void OpenSchemaInPreview(string schemaId)
+        {
+            suppressDirtyOnInternalLoad = true;
+            try
+            {
+                previewBridge.LoadSchema(schemaId);
+            }
+            finally
+            {
+                suppressDirtyOnInternalLoad = false;
+            }
+
+            ApplyMode(UiMode.Preview);
+
+            if (!Grbl.isConnected && connectionBridge != null)
+                _ = connectionBridge.TrySilentAutoConnectAsync(2000);
+        }
+
+        private void OpenQuickAdHocFile()
+        {
+            using (var ofd = new OpenFileDialog
+            {
+                Title = "Tek Seferlik Çizim / Kesim Dosyası Aç",
+                Filter = "Desteklenen Çizimler (*.svg;*.dxf;*.plt;*.hpgl;*.gbr;*.nc;*.gcode;*.png;*.jpg)|*.svg;*.dxf;*.plt;*.hpgl;*.gbr;*.nc;*.gcode;*.png;*.jpg|Tüm Dosyalar (*.*)|*.*"
+            })
+            {
+                if (ofd.ShowDialog(this) != DialogResult.OK) return;
+                SchemaSettingsSnapshotForQuickFile();
+                string ext = Path.GetExtension(ofd.FileName).ToLowerInvariant();
+                bool isDeferredGenerator = (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" || ext == ".gif" || ext == ".txt");
+                LoadFile(ofd.FileName);
+                if (!isDeferredGenerator || fCTBCode.LinesCount > 1)
+                {
+                    previewBridge.LoadAdHocJob(Path.GetFileNameWithoutExtension(ofd.FileName), 1);
+                    ApplyMode(UiMode.Preview);
+                }
+            }
+        }
+
+        private static void SchemaSettingsSnapshotForQuickFile()
+        {
+            DeviceProfile.SelectedDevice = DeviceSelection.Plotter;
+            WebUI.SchemaSettingsSnapshot.SyncPlotterDeviceProfileFromMemory();
+        }
+
+        /* ---------------- SEMA DUZENLEYICI YUVALARI ---------------- */
+        private void InstallEditorDocks()
+        {
+            editorBridge = new WebUI.SchemaEditorBridge(schemaStore)
+            {
+                ReadCurrentGCode = () => fCTBCode.Text ?? "",
+                CaptureThumbnailPng = CaptureCanvasThumbnailPng,
+                ReadEstimatedSeconds = () => VisuGCode.gcodeExecutionSeconds
+            };
+
+            editorBridge.StateChanged += (s, payload) => PostToEditorDocks(payload);
+            editorBridge.BrowseSourceFileRequested += (s, e) => BrowseSourceFileForEditor();
+            editorBridge.OpenGeneratorRequested += (s, kind) => OpenWebGeneratorByKind(kind);
+            editorBridge.ReimportRequested += (s, e) => ReimportInEditor();
+            editorBridge.TransformRequested += (s, req) => ExecuteSchemaTransform(req);
+            editorBridge.ViewToggleRequested += (s, target) => Toggle2DViewOption(target);
+            editorBridge.MachineCommandRequested += (s, cmd) => SendCommandsLines(cmd);
+            editorBridge.SchemaSaved += (s, saved) =>
+            {
+                schemaBridge.SelectedId = saved.Id;
+                ApplyMode(UiMode.Schemas);
+            };
+            editorBridge.Cancelled += (s, e) => ApplyMode(UiMode.Schemas);
+            editorBridge.ConfirmDiscardRequested += (s, e) =>
+            {
+                BeginInvoke((Action)(() =>
+                {
+                    if (ShowWebConfirmDialog(
+                        "Kaydedilmemiş Değişiklikler",
+                        "Bu şemada kaydedilmemiş değişiklikler var. Kaydetmeden çıkarsanız yaptığınız değişiklikler geri alınacak.",
+                        "Değişiklikleri At ve Çık",
+                        "Düzenlemeye Devam Et",
+                        danger: true))
+                    {
+                        editorBridge.IsDirty = false;
+                        ApplyMode(UiMode.Schemas);
+                    }
+                }));
+            };
+            editorBridge.OpenToolDefaultsRequested += (s, e) => BeginInvoke((Action)FormOpenWebToolDefaults);
+            editorBridge.PromptSaveAsRequested += (s, suggested) =>
+            {
+                BeginInvoke((Action)(() =>
+                {
+                    string chosen = ShowWebPromptDialog(
+                        "Yeni Şema Olarak Kaydet",
+                        "Yeni Şema Adı",
+                        suggested,
+                        "Kaydet",
+                        "Vazgeç");
+                    if (!string.IsNullOrWhiteSpace(chosen))
+                    {
+                        JobSchema saved = editorBridge.SaveToStore(saveAsNew: true, overrideName: chosen.Trim());
+                        if (saved != null)
+                        {
+                            schemaBridge.SelectedId = saved.Id;
+                            ApplyMode(UiMode.Schemas);
+                        }
+                    }
+                }));
+            };
+
+            editorHeaderDock = NewEditorDock("header", DockStyle.Top, 46);
+            editorToolbarDock = NewEditorDock("toolbar", DockStyle.Top, 42);
+            editorLeftDock = NewEditorDock("left", DockStyle.Fill, 0);
+            editorRightDock = NewEditorDock("right", DockStyle.Fill, 0);
+
+            canvasHostPanel.Controls.Add(editorToolbarDock);
+            pictureBox1.BringToFront();
+
+            splitContainer1.Panel1.Controls.Add(editorLeftDock);
+            modernRightHost.Controls.Add(editorRightDock);
+        }
+
+        private WebUI.WebPanel NewEditorDock(string panel, DockStyle dockStyle, int height)
+        {
+            var dock = new WebUI.WebPanel("editor/index.html?panel=" + panel)
+            {
+                Dock = dockStyle,
+                Visible = false
+            };
+            if (height > 0) dock.Height = height;
+
+            dock.MessageReceived += (s, json) =>
+            {
+                string reply = editorBridge?.Handle(json);
+                if (reply != null) PostToEditorDocks(reply);
+                RefreshTopBar();
+            };
+            dock.RuntimeMissing += (s, err) =>
+            {
+                Logger.Warn(err, "Duzenleyici yuvasi yuklenemedi ({0})", panel);
+                dock.Visible = false;
+            };
+            return dock;
+        }
+
+        private void PostToEditorDocks(string payload)
+        {
+            editorHeaderDock?.Post(payload);
+            editorToolbarDock?.Post(payload);
+            editorLeftDock?.Post(payload);
+            editorRightDock?.Post(payload);
+        }
+
+        private void ShowEditorDocks(bool visible)
+        {
+            if (editorLeftDock == null) return;
+
+            editorHeaderDock.Visible = visible;
+            editorToolbarDock.Visible = visible;
+            editorLeftDock.Visible = visible;
+            editorRightDock.Visible = visible;
+
+            if (visible)
+            {
+                editorLeftDock.BringToFront();
+                editorRightDock.BringToFront();
+                pictureBox1.BringToFront();
+            }
+
+            if (!visible) return;
+
+            if (editorDocksStarted) { editorBridge?.PushState(); return; }
+            editorDocksStarted = true;
+            _ = editorHeaderDock.StartAsync();
+            _ = editorToolbarDock.StartAsync();
+            _ = editorLeftDock.StartAsync();
+            _ = editorRightDock.StartAsync();
+        }
+
+        private void BrowseSourceFileForEditor()
+        {
+            using (var ofd = new OpenFileDialog
+            {
+                Title = "Şema Kaynak Dosyasını Seç",
+                Filter = "Vektör & Çizim (*.svg;*.dxf;*.plt;*.hpgl;*.gbr;*.drl;*.csv;*.png;*.jpg;*.bmp;*.nc;*.gcode)|*.svg;*.dxf;*.plt;*.hpgl;*.gbr;*.drl;*.csv;*.png;*.jpg;*.bmp;*.nc;*.gcode|Tüm Dosyalar (*.*)|*.*"
+            })
+            {
+                if (ofd.ShowDialog(this) != DialogResult.OK) return;
+                string selected = ofd.FileName;
+                editorBridge.SourceFilePath = selected;
+                editorBridge.SourceTypeLabel = Path.GetExtension(selected).TrimStart('.').ToUpperInvariant();
+                if (string.IsNullOrWhiteSpace(editorBridge.SchemaName) || editorBridge.SchemaName == "Yeni Şema")
+                    editorBridge.SchemaName = Path.GetFileNameWithoutExtension(selected);
+
+                WebUI.SchemaSettingsSnapshot.SyncPlotterDeviceProfileFromMemory();
+                LoadFile(selected);
+                editorBridge.IsDirty = true;
+                editorBridge.PushState();
+                RefreshTopBar();
+            }
+        }
+
+        private void ReimportInEditor()
+        {
+            if (!string.IsNullOrWhiteSpace(editorBridge.SourceFilePath) && File.Exists(editorBridge.SourceFilePath))
+            {
+                LoadFile(editorBridge.SourceFilePath);
+            }
+            else if (!string.IsNullOrWhiteSpace(lastLoadFile) && File.Exists(lastLoadFile))
+            {
+                ReStartConvertFileFromSetup(this, EventArgs.Empty);
+            }
+            else
+            {
+                ShowWebNotice(
+                    "Kaynak Çizim Dosyası Yok",
+                    "Bu şemanın kayıtlı kaynak çizim dosyası bulunmuyor (örneğin yalnızca G-code olarak veya eski bir kayıtla oluşturulmuş olabilir). Ayarları yeni bir çizime uygulamak için 'Dosya Seç' düğmesini kullanın.",
+                    "warning");
+            }
+            editorBridge.PushState();
+        }
+
+        private void OpenWebGeneratorByKind(string kind)
+        {
+            switch (kind)
+            {
+                case "text": FormOpenWebText(this, EventArgs.Empty); break;
+                case "barcode": FormOpenWebBarcode(this, EventArgs.Empty); break;
+                case "shape": FormOpenWebShape(this, EventArgs.Empty); break;
+                case "image": FormOpenWebImage(this, EventArgs.Empty); break;
+            }
+        }
+
+        /* ---------------- ONIZLEME YUVALARI ---------------- */
+        private void InstallPreviewDocks()
+        {
+            previewBridge = new WebUI.PreviewBridge(schemaStore)
+            {
+                ReadCurrentGCode = () => fCTBCode.Text ?? "",
+                CaptureThumbnailPng = CaptureCanvasThumbnailPng,
+                ReadEstimatedSeconds = () => VisuGCode.gcodeExecutionSeconds
+            };
+
+            previewBridge.StateChanged += (s, payload) => PostToPreviewDocks(payload);
+            previewBridge.BackToSchemasRequested += (s, e) => ApplyMode(UiMode.Schemas);
+            previewBridge.EditInEditorRequested += (s, schemaId) =>
+            {
+                if (!string.IsNullOrEmpty(schemaId) && schemaStore.Exists(schemaId))
+                    OpenExistingSchemaInEditor(schemaId);
+                else
+                {
+                    editorBridge.BeginNew(previewBridge.AdHocTitle);
+                    ApplyMode(UiMode.Editor);
+                }
+            };
+            previewBridge.OpenConnectionRequested += (s, e) => FormOpenWebConnect(null);
+            previewBridge.OpenCameraRequested += (s, e) => CameraToolStripMenuItem_Click(this, EventArgs.Empty);
+            previewBridge.ProceedToRunRequested += (s, e) => RequestTransitionToRun();
+            previewBridge.GCodeReloadedFromSchema += (s, code) =>
+            {
+                LoadGCodeStringDirect(code, previewBridge.CurrentSchema?.Name ?? "Şema");
+            };
+            previewBridge.MachineCommandRequested += (s, cmd) => SendCommandsLines(cmd);
+            previewBridge.QuickTransformRequested += (s, act) =>
+            {
+                ExecuteSchemaTransform(new WebUI.SchemaTransformRequest { Action = act });
+                previewBridge.PushState();
+            };
+
+            previewLeftDock = NewPreviewDock("left", DockStyle.Fill, 0);
+            previewRightDock = NewPreviewDock("right", DockStyle.Fill, 0);
+            previewFooterDock = NewPreviewDock("footer", DockStyle.Bottom, 52);
+
+            splitContainer1.Panel1.Controls.Add(previewLeftDock);
+            modernRightHost.Controls.Add(previewRightDock);
+        }
+
+        private WebUI.WebPanel NewPreviewDock(string panel, DockStyle dockStyle, int height)
+        {
+            var dock = new WebUI.WebPanel("preview/index.html?panel=" + panel)
+            {
+                Dock = dockStyle,
+                Visible = false
+            };
+            if (height > 0) dock.Height = height;
+
+            dock.MessageReceived += (s, json) =>
+            {
+                string reply = previewBridge?.Handle(json);
+                if (reply != null) PostToPreviewDocks(reply);
+                RefreshTopBar();
+            };
+            dock.RuntimeMissing += (s, err) =>
+            {
+                Logger.Warn(err, "Onizleme yuvasi yuklenemedi ({0})", panel);
+                dock.Visible = false;
+            };
+            return dock;
+        }
+
+        private void PostToPreviewDocks(string payload)
+        {
+            previewLeftDock?.Post(payload);
+            previewRightDock?.Post(payload);
+            previewFooterDock?.Post(payload);
+        }
+
+        private void ShowPreviewDocks(bool visible)
+        {
+            if (previewLeftDock == null) return;
+
+            previewLeftDock.Visible = visible;
+            previewRightDock.Visible = visible;
+            previewFooterDock.Visible = visible;
+
+            if (visible)
+            {
+                previewLeftDock.BringToFront();
+                previewRightDock.BringToFront();
+            }
+
+            if (!visible) return;
+
+            if (previewDocksStarted) { previewBridge?.PushState(); return; }
+            previewDocksStarted = true;
+            _ = previewLeftDock.StartAsync();
+            _ = previewRightDock.StartAsync();
+            _ = previewFooterDock.StartAsync();
+        }
+
+        /* ---------------- HAZIRLIK & CALISTIRMA YUVALARI ---------------- */
         private void InstallPrepareDocks()
         {
             prepareBridge = new WebUI.PrepareBridge();
             prepareBridge.ReimportNeeded += ReStartConvertFileFromSetup;
-            prepareBridge.SwitchToRun += (s, e) => ApplyMode(UiMode.Run);
+            prepareBridge.SwitchToRun += (s, e) => RequestTransitionToRun();
             prepareBridge.StateChanged += (s, payload) => PostToPrepareDocks(payload);
 
             leftDock = NewPrepareDock("layers");
             rightDock = NewPrepareDock("properties");
 
-            /* SOL: splitContainer1.Panel1 duz bir Panel, icinde tLPLinks Dock=Fill.
-             * Yeni kontrol koleksiyonun sonuna gidiyor, yani ONCE yerlestiriliyor
-             * ve ust kenari aliyor; kalani tLPLinks dolduruyor. */
             splitContainer1.Panel1.Controls.Add(leftDock);
 
-            /* SAG: tLPRechtsUntenRechts bir TableLayoutPanel - orada Dock ISLEMEZ,
-             * kontroller HUCREYE yerlesir. Ustelik 1 sutun x 5 satirin BESI DE
-             * dolu: hucre belirtmeden eklemek TableLayoutPanel'in kendi
-             * "bos hucre bul" mantigina birakmak olur ve konum tahmin edilemez.
-             * Bu yuzden satiri acikca ekliyoruz.
-             *
-             * ALTA giriyor, uste degil: uste koymak mevcut bes kontrolun hepsini
-             * bir satir asagi kaydirmak, yani resx'teki LayoutSettings'i elden
-             * gecirmek demekti. Hazirlik kipinde ustteki iki satir cihaz sekmeleri
-             * ve "grafige git" - ikisi de hazirlik isi, yani Ozellikler'in onlarin
-             * altinda durmasi okuma sirasi olarak da tutarli. */
             tLPRechtsUntenRechts.RowCount += 1;
             tLPRechtsUntenRechts.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             tLPRechtsUntenRechts.Controls.Add(rightDock, 0, tLPRechtsUntenRechts.RowCount - 1);
 
             splitContainer1.Panel1.Resize += (s, e) => SizePrepareDocks();
-            /* Sag yuvanin yuksekligi EBEVEYNDEN (tLPRechtsUnten) hesaplaniyor,
-             * kendi kabindan degil: tLPRechtsUntenRechts AutoSize, yani cocugunun
-             * yuksekligini degistirmek onun boyutunu degistirir ve Resize'i yeniden
-             * tetikler - donen bir dongu. Ebeveynin yuksekligi ise ustteki
-             * splitContainer'dan geliyor, cocugumdan bagimsiz. */
             tLPRechtsUnten.Resize += (s, e) => SizePrepareDocks();
             SizePrepareDocks();
         }
@@ -268,7 +810,6 @@ namespace GrblPlotter
             dock.MessageReceived += (s, json) =>
             {
                 string reply = prepareBridge?.Handle(json);
-                /* Cevap IKI panele de gidiyor - yukaridaki "tek kopru" gerekcesi. */
                 if (reply != null) PostToPrepareDocks(reply);
             };
             dock.RuntimeMissing += (s, err) =>
@@ -285,15 +826,6 @@ namespace GrblPlotter
             rightDock?.Post(payload);
         }
 
-        /// <summary>
-        /// Yuvalari ILK GORUNDUKLERINDE baslatir, kurulumda degil.
-        ///
-        /// NEDEN: WebView2 gizli ve boyutsuz bir kontrolde gezinmeyi erteleyebilir;
-        /// varsayilan kip "Tumu" oldugu icin yuvalar acilista gizli olur ve
-        /// kullanici Hazirlik'a gectiginde bos panel gorebilirdi. Boyle bir sey
-        /// once kimsenin fark etmedigi, sonra "bazen bos aciliyor" diye anlatilan
-        /// turden bir hata olur.
-        /// </summary>
         private void ShowPrepareDocks(bool visible)
         {
             if (leftDock == null) return;
@@ -305,15 +837,10 @@ namespace GrblPlotter
             if (prepareDocksStarted) { RefreshPrepareDocks(); return; }
 
             prepareDocksStarted = true;
-            _ = leftDock.StartAsync();      // sayfalar yuklenince kendi "load"unu gonderiyor
+            _ = leftDock.StartAsync();
             _ = rightDock.StartAsync();
         }
 
-        /// <summary>
-        /// Yuklu grafik degisti; katman listesini ve boyutu tazele.
-        /// Update_GCode_Depending_Controls cagiriyor - G-code'a bagli her seyi
-        /// tazeleyen yer zaten orasi.
-        /// </summary>
         internal void RefreshPrepareDocks()
         {
             if (leftDock == null || !leftDock.Visible || !prepareDocksStarted) return;
@@ -330,11 +857,6 @@ namespace GrblPlotter
                 (int)(tLPRechtsUnten.ClientSize.Height * RightDockShare)));
         }
 
-        /// <summary>
-        /// Yuksekligi yalnizca DEGISTIYSE yazar. AutoSize bir kapta cocugun
-        /// yuksekligini her seferinde yeniden atamak Resize'i tetikleyip kendini
-        /// cagirabiliyor; esitlik kontrolu o dongunun kapisini kapatiyor.
-        /// </summary>
         private static void SetHeight(Control control, int height)
         {
             if (control.Height != height) control.Height = height;
@@ -342,29 +864,13 @@ namespace GrblPlotter
 
         private void InstallRunDock()
         {
-            /* Kopru ZATEN VAR olabilir: bagimsiz Calistirma penceresi acilmissa
-             * _webrun_bridge kurulu. Ikinci bir kopru kurmak konum itmesini
-             * bolerdi - pencere ve yuva ayni koprüyü paylasiyor. */
             EnsureRunBridge();
 
-            /* TEK YUVA, SOL SUTUNUN TAMAMI.
-             *
-             * Iki deneme yanlis cikti ve ikisini de kullanici gordu:
-             *
-             *   1. Yedi panel dar bir seride yigildi -> iki ekran boyu kaydirma,
-             *      akis ilerlemesi gorunmuyor.
-             *   2. Yarisi sag sutuna tasindi -> sag sutun ~200 px genis ve zaten
-             *      jog'la dolu; icerik hem yatay hem dikey tasti.
-             *
-             * Dogru cevap mockup'ta zaten yaziliydi: CALISTIRMA KIPINDE KOD
-             * DUZENLEYICI YOK. Yuva sol sutunun tamamini alinca yedi panel de
-             * rahatca siginiyor ve hicbir yon tasmiyor.
-             *
-             * NE KAYBEDILIYOR: akis sirasinda duzenleyicinin isaretledigi
-             * yururlukteki satir. Bunun karsiligi panelde var (satir X / Y ve
-             * yuzde) ve konumu 2D gorunum gosteriyor; metnin satir satir akmasi
-             * ucunun en az bakilan. "Tumu" kipinde her sey yerinde duruyor. */
-            runDock = new WebUI.WebPanel("run/index.html?embed=1")
+            _webrun_bridge.BackToSchemasRequested += (s, e) => ApplyMode(UiMode.Schemas);
+            _webrun_bridge.BackToPreviewRequested += (s, e) => ApplyMode(UiMode.Preview);
+            _webrun_bridge.OpenConnectionRequested += (s, e) => FormOpenWebConnect(null);
+
+            runDock = new WebUI.WebPanel("run/index.html?panel=left")
             {
                 Dock = DockStyle.Fill,
                 Visible = false
@@ -372,15 +878,39 @@ namespace GrblPlotter
             runDock.MessageReceived += (s, json) =>
             {
                 string reply = _webrun_bridge?.Handle(json);
-                if (reply != null) runDock?.Post(reply);
+                if (reply != null) PostToRunDocks(reply);
             };
             runDock.RuntimeMissing += (s, err) =>
             {
-                Logger.Warn(err, "Calistirma yuvasi yuklenemedi - WebView2 Runtime yok");
+                Logger.Warn(err, "Calistirma sol yuvasi yuklenemedi");
                 runDock.Visible = false;
             };
 
+            runRightDock = new WebUI.WebPanel("run/index.html?panel=right")
+            {
+                Dock = DockStyle.Fill,
+                Visible = false
+            };
+            runRightDock.MessageReceived += (s, json) =>
+            {
+                string reply = _webrun_bridge?.Handle(json);
+                if (reply != null) PostToRunDocks(reply);
+            };
+            runRightDock.RuntimeMissing += (s, err) =>
+            {
+                Logger.Warn(err, "Calistirma joystick yuvasi yuklenemedi");
+                runRightDock.Visible = false;
+            };
+
             splitContainer1.Panel1.Controls.Add(runDock);
+            modernRightHost.Controls.Add(runRightDock);
+        }
+
+        internal void PostToRunDocks(string payload)
+        {
+            _webrun_form?.Post(payload);
+            runDock?.Post(payload);
+            runRightDock?.Post(payload);
         }
 
         private void ShowRunDock(bool visible)
@@ -388,31 +918,237 @@ namespace GrblPlotter
             if (runDock == null) return;
 
             runDock.Visible = visible;
+            runRightDock.Visible = visible;
 
-            /* Kod duzenleyicisini tasiyan tLPLinks Calistirma kipinde gizleniyor;
-             * yuva Dock=Fill oldugu icin sol sutunun tamamini aliyor.
-             *
-             * BringToFront SART: WinForms Dock'u koleksiyonun SONUNDAN basa dogru
-             * uyguluyor, yani Fill olan kontrol EN BASTA olmali ki kalani alsin.
-             * Yuva en son eklendi - one almazsak once o yerlesir ve tLPLinks'e
-             * yer kalmaz (kip degistirince geri donusu de bozardi). */
-            tLPLinks.Visible = !visible;
-            if (visible) runDock.BringToFront();
+            if (visible)
+            {
+                runDock.BringToFront();
+                runRightDock.BringToFront();
+            }
 
             if (!visible) return;
 
-            FeedWebRunFlow();       // satir sayisi ve akis durumu taze olsun
+            FeedWebRunFlow();
 
-            if (runDockStarted) { _webrun_bridge?.PushState(); return; }
-
-            runDockStarted = true;
-            _ = runDock.StartAsync();
+            if (!runDockStarted)
+            {
+                runDockStarted = true;
+                _ = runDock.StartAsync();
+            }
+            if (!runRightDockStarted)
+            {
+                runRightDockStarted = true;
+                _ = runRightDock.StartAsync();
+            }
+            if (runDockStarted && runRightDockStarted)
+                _webrun_bridge?.PushState();
         }
 
+        /* ---------------- YARDIMCI ISLEMLER (G-CODE, DONUSUM, KUCUK RESIM) ---------------- */
+        private void LoadGCodeStringDirect(string gcode, string label)
+        {
+            NewCodeStart(false);
+            SetFctbCodeText(gcode ?? "");
+            lastLoaded = label ?? "Şema";
+            lastLoadSource = label ?? "Şema";
+            lastLoadFile = "";
+            showPaths = true;
+            NewCodeEnd();
+            fCTBCode.Refresh();
+            FoldBlocks1();
+            ZoomToFitCanvas();
+        }
+
+        private void SendCommandsLines(string rawCommands)
+        {
+            if (string.IsNullOrWhiteSpace(rawCommands) || !Grbl.isConnected) return;
+            foreach (string part in rawCommands.Split(new[] { ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string cmd = part.Trim();
+                if (cmd.Length > 0) SendCommand(cmd);
+            }
+        }
+
+        private void ExecuteSchemaTransform(WebUI.SchemaTransformRequest req)
+        {
+            if (req == null || isStreaming) return;
+            if (req.Action == "fit")
+            {
+                ZoomToFitCanvas();
+                return;
+            }
+            if (fCTBCode.LinesCount <= 1) return;
+
+            switch (req.Action)
+            {
+                case "undo":
+                    UnDoToolStripMenuItem_Click(this, EventArgs.Empty);
+                    break;
+                case "mirrorX":
+                    MirrorXToolStripMenuItem_Click(this, EventArgs.Empty);
+                    break;
+                case "mirrorY":
+                    MirrorYToolStripMenuItem_Click(this, EventArgs.Empty);
+                    break;
+                case "rotCW":
+                    Rotate90ToolStripMenuItem_Click(this, EventArgs.Empty);
+                    break;
+                case "rotCCW":
+                    Rotate90ToolStripMenuItem1_Click(this, EventArgs.Empty);
+                    break;
+                case "rot180":
+                    Rotate180ToolStripMenuItem_Click(this, EventArgs.Empty);
+                    break;
+                case "scaleMm":
+                    {
+                        double oldW = VisuGCode.xyzSize.dimx;
+                        double oldH = VisuGCode.xyzSize.dimy;
+                        if (oldW > 0.001 && oldH > 0.001 && req.ValueX > 0 && req.ValueY > 0)
+                        {
+                            double pctX = 100.0 * req.ValueX / oldW;
+                            double pctY = 100.0 * req.ValueY / oldH;
+                            if (VisuGCode.ContainsG2G3Command() && Math.Abs(pctX - pctY) > 0.05)
+                            {
+                                TransformStart("Replace G2 / G3");
+                                fCTBCode.Text = VisuGCode.ReplaceG23();
+                                TransformEnd();
+                            }
+                            TransformStart("Scale");
+                            fCTBCode.Text = VisuGCode.TransformGCodeScale(pctX, pctY, useOrigin.Checked);
+                            TransformEnd();
+                        }
+                        break;
+                    }
+                case "origin":
+                    if (req.OriginCorner >= 1 && req.OriginCorner <= 9)
+                    {
+                        TransformStart("Apply Offset");
+                        zoomFactor = 1;
+                        fCTBCode.Text = VisuGCode.TransformGCodeOffset(0, 0, VisuGCode.GetTranslate(req.OriginCorner));
+                        TransformEnd();
+                    }
+                    break;
+            }
+        }
+
+        private void Toggle2DViewOption(string target)
+        {
+            switch (target)
+            {
+                case "ruler":
+                    toolStripViewRuler.Checked = !toolStripViewRuler.Checked;
+                    UpdatePathDisplay(this, EventArgs.Empty);
+                    break;
+                case "penup":
+                    toolStripViewPenUp.Checked = !toolStripViewPenUp.Checked;
+                    UpdatePathDisplay(this, EventArgs.Empty);
+                    break;
+                case "limits":
+                    toolStripViewMachine.Checked = !toolStripViewMachine.Checked;
+                    UpdatePathDisplay(this, EventArgs.Empty);
+                    break;
+                case "fit":
+                    ZoomToFitCanvas();
+                    break;
+            }
+        }
+
+        private void ZoomToFitCanvas()
+        {
+            zoomFactor = 1.00f;
+            pBoxTransform.Reset();
+            pictureBox1.Invalidate();
+        }
+
+        internal byte[] CaptureCanvasThumbnailPng()
+        {
+            try
+            {
+                int srcW = Math.Max(64, pictureBox1.Width);
+                int srcH = Math.Max(64, pictureBox1.Height);
+                using (var full = new Bitmap(srcW, srcH))
+                {
+                    pictureBox1.DrawToBitmap(full, new Rectangle(0, 0, srcW, srcH));
+                    const int thumbW = 360;
+                    const int thumbH = 220;
+                    using (var scaled = new Bitmap(thumbW, thumbH))
+                    using (Graphics g = Graphics.FromImage(scaled))
+                    using (var ms = new MemoryStream())
+                    {
+                        g.Clear(TokenBg);
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.SmoothingMode = SmoothingMode.HighQuality;
+
+                        float ratio = Math.Min((float)thumbW / srcW, (float)thumbH / srcH);
+                        int drawW = Math.Max(1, (int)(srcW * ratio));
+                        int drawH = Math.Max(1, (int)(srcH * ratio));
+                        int offX = (thumbW - drawW) / 2;
+                        int offY = (thumbH - drawH) / 2;
+
+                        g.DrawImage(full, new Rectangle(offX, offY, drawW, drawH));
+                        scaled.Save(ms, ImageFormat.Png);
+                        return ms.ToArray();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn(ex, "Kucuk resim uretilemedi");
+                return null;
+            }
+        }
+
+        internal void RefreshOperatorDocksAfterCodeChange()
+        {
+            if (!suppressDirtyOnInternalLoad)
+            {
+                if (uiMode == UiMode.Editor && editorBridge != null)
+                {
+                    editorBridge.IsDirty = true;
+                    editorBridge.PushState();
+                }
+                else if (uiMode == UiMode.Preview && previewBridge != null)
+                {
+                    previewBridge.MarkTemporaryChange();
+                }
+            }
+            else
+            {
+                editorBridge?.PushState();
+                previewBridge?.PushState();
+            }
+            RefreshTopBar();
+        }
+
+        private void BroadcastThemeToWebPanels(string theme)
+        {
+            string payload = "{\"type\":\"theme\",\"theme\":\"" + (theme == "dark" ? "dark" : "te") + "\"}";
+            topBar?.Post(payload);
+            schemasDock?.Post(payload);
+            PostToEditorDocks(payload);
+            PostToPreviewDocks(payload);
+            PostToPrepareDocks(payload);
+            PostToRunDocks(payload);
+            _webconnect_form?.Post(payload);
+            _webtools_form?.Post(payload);
+            _webgrbl_form?.Post(payload);
+            _webconsole_form?.Post(payload);
+            _webimage_form?.Post(payload);
+            _webtext_form?.Post(payload);
+            _webbarcode_form?.Post(payload);
+            _webshape_form?.Post(payload);
+            _webcoords_form?.Post(payload);
+            _websettings_form?.Post(payload);
+        }
+
+        /* ---------------- KIP UYGULAMA VE UST BANT SENKRONU ---------------- */
         private static UiMode ParseMode(string mode)
         {
             switch (mode)
             {
+                case "schemas": return UiMode.Schemas;
+                case "editor": return UiMode.Editor;
+                case "preview": return UiMode.Preview;
                 case "prepare": return UiMode.Prepare;
                 case "run": return UiMode.Run;
                 default: return UiMode.All;
@@ -423,25 +1159,22 @@ namespace GrblPlotter
         {
             switch (mode)
             {
+                case UiMode.Schemas: return "schemas";
+                case UiMode.Editor: return "editor";
+                case UiMode.Preview: return "preview";
                 case UiMode.Prepare: return "prepare";
                 case UiMode.Run: return "run";
                 default: return "all";
             }
         }
 
-        /// <summary>
-        /// Ust bandi tazeler: kip, dosya adi, baglanti ve makine durumu.
-        /// OnRaisePosEvent her konum raporunda cagiriyor - saniyede bes.
-        /// </summary>
         internal void RefreshTopBar()
         {
             if (topBarBridge == null) return;
             topBarBridge.Mode = ModeName(uiMode);
+            topBarBridge.Theme = ActiveWebTheme;
+            topBarBridge.ConnectionEndpoint = _serial_form != null ? _serial_form.CurrentEndpointSummary : "";
 
-            /* Etiketler sekme kontrolunden okunuyor, koprude sabit yazili degil:
-             * resx'ten geliyorlar, yani dil ayariyla degisiyorlar. Sekmelerdeki
-             * "-Laser-" gibi tireler serit icin bir gorsel aliskanlik; bantta
-             * gereksiz, o yuzden kirpiliyor. */
             List<string> devices = new List<string>();
             foreach (TabPage page in tC_RouterPlotterLaser.TabPages)
                 devices.Add(page.Text.Trim().Trim('-').Trim());
@@ -449,78 +1182,74 @@ namespace GrblPlotter
             topBarBridge.Devices = devices;
             topBarBridge.DeviceIndex = tC_RouterPlotterLaser.SelectedIndex;
 
-            /* "Bir sey yuklu mu" sorusunun cevabi lastLoaded: bos string "hayir"
-             * demek, ve ana pencerenin basligi da (ShowFormText) ayni gostergeyi
-             * kullaniyor - yani bant ile baslik ayni seyi soyluyor.
-             *
-             * lastLoadSource ve lastLoadFile ikisi de "Nothing loaded" METNIYLE
-             * basliyor; onlara bakmak dosya adi olarak o cumleyi gostermek olurdu.
-             *
-             * Dosya yolu bos olabilir - uretilen G-code'un (metin, barkod, sekil,
-             * goruntu) dosyasi yok. O zaman kaynak aciklamasi gosteriliyor. */
             string path = (lastLoadFile ?? "").Trim();
             topBarBridge.FilePath = string.IsNullOrEmpty(lastLoaded) ? null
                 : (path.Length > 0 && path != NothingLoaded) ? path : lastLoadSource;
 
+            if (uiMode == UiMode.Editor && editorBridge != null)
+            {
+                topBarBridge.ActiveSchemaId = editorBridge.EditingSchemaId;
+                topBarBridge.ActiveSchemaName = editorBridge.SchemaName;
+                topBarBridge.IsDirty = editorBridge.IsDirty;
+            }
+            else if ((uiMode == UiMode.Preview || uiMode == UiMode.Run) && previewBridge != null)
+            {
+                topBarBridge.ActiveSchemaId = previewBridge.CurrentSchema?.Id ?? "";
+                topBarBridge.ActiveSchemaName = previewBridge.CurrentSchema?.Name ?? previewBridge.AdHocTitle;
+                topBarBridge.IsDirty = previewBridge.HasTemporaryChanges;
+            }
+            else
+            {
+                topBarBridge.ActiveSchemaId = "";
+                topBarBridge.ActiveSchemaName = "";
+                topBarBridge.IsDirty = false;
+            }
+
+            topBarBridge.CanPreview = fCTBCode.LinesCount > 1 || previewBridge?.CurrentSchema != null;
             topBarBridge.PushState();
         }
 
-        /// <summary>
-        /// Kipi uygular: hangi panel gorunur, hangi satir yer kaplar.
-        /// </summary>
         private void ApplyMode(UiMode mode)
         {
             uiMode = mode;
             Properties.Settings.Default.guiMainMode = (int)mode;
 
-            bool prepare = mode != UiMode.Run;      // hazirlik araclari
-            bool run = mode != UiMode.Prepare;      // makineyi surme araclari
+            bool isAll = mode == UiMode.All;
+            bool isPrepare = mode == UiMode.Prepare;
+            bool isSchemas = mode == UiMode.Schemas;
+            bool isEditor = mode == UiMode.Editor;
+            bool isPreview = mode == UiMode.Preview;
+            bool isRun = mode == UiMode.Run;
+            bool usesModernRight = isEditor || isPreview || isRun;
 
             SuspendLayout();
             try
             {
-                /* --- sol sutun ---
-                 *
-                 * Akis, override ve makine komutlari artik YALNIZCA "Tumu"
-                 * kipinde native. Calistirma kipinde web yuvasi ayni islevi
-                 * tasiyor (baslat/duraklat/durdur/denetle, +-%10 besleme ve mil,
-                 * besleme tut / devam / yumusak sifirlama / alarm temizleme /
-                 * kapak) ve ikisini birden gostermek ayni dugmeyi iki kez
-                 * cizmek olurdu.
-                 *
-                 * Bu ESLESME ELLE dogrulandi, derleyici zorlamiyor: yuvadan bir
-                 * eylem silinirse burasi sessizce islev kaybeder. Yeni bir native
-                 * kontrol eklenirse once web karsiligini yaz. */
-                bool nativeFlow = mode == UiMode.All;
-                SetLeftRow(RowStreaming, ucStreaming, nativeFlow);
-                SetLeftRow(RowOverrides, ucOverrides, nativeFlow);
-                SetLeftRow(RowFlowControl, ucFlowControl, nativeFlow);
-                SetLeftRow(RowSetOffset, ucSetOffset, prepare);
+                /* Ust eski WinForms menuStrip1 ve alt eski statusStrip1 ("Check for new...")
+                 * modern operator gorunumlerinde tamamen gizlenir; yalnizca Klasik (Tumu) kipte aciktir. */
+                menuStrip1.Visible = isAll;
+                statusStrip1.Visible = isAll;
+                pictureBox1.ContextMenuStrip = isAll ? cmsPictureBox : null;
 
-                /* Sol yuva yalnizca Hazirlik'ta. "Tumu" bugunku ana pencere
-                 * olmali - oraya da acmak varsayilan gorunumu degistirirdi. */
-                ShowPrepareDocks(mode == UiMode.Prepare);
-                ShowRunDock(mode == UiMode.Run);
+                /* 1. Tam ekran Semalar katalog kipi vs Calisma alani */
+                splitContainer1.Visible = !isSchemas;
+                ShowSchemasDock(isSchemas);
 
-                /* --- ARAC LISTESI BANDI (tLPRechtsOben) ---
-                 *
-                 * Mockup'ta yok ve artik icindeki dort seyin de yeni evi var:
-                 *
-                 *   ozel makro dugmeleri -> Calistirma paneli
-                 *   DRO                  -> Calistirma paneli
-                 *   arac listesi         -> Hazirlik / Katmanlar paneli
-                 *   cihaz sekmeleri      -> ust bant
-                 *
-                 * "Tumu" kipinde duruyor - orasi bugunku ana pencere.
-                 *
-                 * SEKME KONTROLU GIZLI AMA CALISIYOR: ust bant hala onun
-                 * SelectedIndex'ini suruyor ve gizli bir kontrolde bu sorunsuz.
-                 * Cihaz mantigi hala tek yerde. */
-                bool toolBand = mode == UiMode.All;
+                /* 2. Sol sutun: modern yuvalarda native tLPLinks gizlenir */
+                bool showNativeLeft = isAll || isPrepare;
+                tLPLinks.Visible = showNativeLeft;
+                SetLeftRow(RowStreaming, ucStreaming, isAll);
+                SetLeftRow(RowOverrides, ucOverrides, isAll);
+                SetLeftRow(RowFlowControl, ucFlowControl, isAll);
+                SetLeftRow(RowSetOffset, ucSetOffset, isAll || isPrepare);
 
-                /* Tanitim gorseli yalnizca "Tumu"de. Dosya yuklendiyse zaten
-                 * temizlenmis (MainFormLoadFile.cs:337) ve geri KOYULMAMALI -
-                 * yuklu cizimin ustune reklam basmak olurdu. */
+                ShowPrepareDocks(isPrepare);
+                ShowEditorDocks(isEditor);
+                ShowPreviewDocks(isPreview);
+                ShowRunDock(isRun);
+
+                /* 3. Ust Serit (tLPRechtsOben) & Tanitim Resmi */
+                bool toolBand = isAll;
                 if (!toolBand && ReferenceEquals(pictureBox1.BackgroundImage, promoBackground)
                     && promoBackground != null)
                 {
@@ -536,59 +1265,26 @@ namespace GrblPlotter
                 tLPRechtsOben.Visible = toolBand;
                 tLPRechts.RowStyles[0].Height = toolBand ? toolBandHeight : 0;
 
-                /* --- sag sutun: AutoSize, Visible yetiyor ---
-                 *
-                 * ucdro BANDIN ICINDE, yani band kalkinca o da kalkiyor. Yine de
-                 * acikca yaziyoruz: "run" demek, kapsayicisi gizliyken gorunur
-                 * yapmaya calismak olurdu - kodu okuyan icin celiski. */
+                /* 4. Orta Kanvas altindaki eski radyolar / URL satiri yalnizca Tumu'de */
+                tLPMitteUnten1Zeile.Visible = isAll;
+                CbAddGraphic.Visible = isAll;
+                tBURL.Visible = isAll;
+
+                /* 5. Sag sutun: Editor / Preview / Run kiplerinde pencere genisligine duyarli sutun acilir */
+                tLPRechtsUntenRechts.Visible = isAll || isPrepare;
+                modernRightHost.Visible = usesModernRight;
+                AdaptModernColumnWidths();
+
                 ucdro.Visible = toolBand;
-                ucJogControlAll.Visible = run;
-                ucMoveToZero.Visible = run;
-                ucSetCoordinateSystem.Visible = run;
-                ucMoveToGraphic.Visible = prepare;
+                ucJogControlAll.Visible = isAll;
+                ucMoveToZero.Visible = isAll;
+                ucSetCoordinateSystem.Visible = isAll;
+                ucMoveToGraphic.Visible = isAll || isPrepare;
 
-                /* --- UST BANDA DOKUNULMUYOR: arac listesi, ozel dugmeler, cihaz
-                 * sekmeleri her iki kipte de duruyor.
-                 *
-                 * Iki yol denendi, ikisi de kotu gorundu. Icerigi gizlemek: kap
-                 * yerinde kaliyor, iki bos gri kutu. Panel1Collapsed: bosluk gidiyor
-                 * ama cihaz sekmeleri tum bant boyunca geriliyor ve ortasi bos
-                 * kaliyor - kullanici hakli olarak "cirkin" dedi.
-                 *
-                 * SEBEP, gizlemenin yontemi degil: tLPRechts'in ust satiri sabit
-                 * 182 px (MainForm.resx) ve Calistirma kipinde orayi dolduracak
-                 * kadar icerik YOK. Duzgun gorunmesi icin bandin kendisinin yeniden
-                 * kurulmasi gerekiyor; onu buradan uydurmak yerine ayri bir ise
-                 * birakiyoruz. O zamana kadar bant bugunku halinde - arac listesi
-                 * is calisirken de bilgi veriyor (hangi kalem/renk kullaniliyor),
-                 * yani durmasi zaten savunulabilir. */
+                UpdateMenuVisibilityForMode(mode);
 
-                /* --- menuler ---
-                 *
-                 * Siniflandirma ADLARDAN degil, iceriklerinden cikarildi - ad
-                 * yaniltiyor: "workpiece" hazirlik gibi duruyor ama icinde is
-                 * parcasi probing'i, yuzey taramasi ve jog yolu var, hepsi makine
-                 * isi. Ada bakip gecseydik yanlis kipe koyuyorduk.
-                 *
-                 * "file" ve "view" ikisinde de duruyor: dosya acmak/kaydetmek bir
-                 * kipe ait degil ve gizlemek kullaniciyi kilitler.
-                 *
-                 * BEDELI: gizli menunun kisayolu da calismaz. Alt+H / Alt+V
-                 * (aynala) gCode menusunde, yani Calistirma kipinde olu. Aynalama
-                 * hazirlik islemi oldugu icin kabul edilebilir - ama sessiz degil,
-                 * yazili. */
-                createGCodeToolStripMenuItem.Visible = prepare;
-                gCodeToolStripMenuItem.Visible = prepare;
-                machineToolStripMenuItem.Visible = run;
-                workpieceToolStripMenuItem.Visible = run;
-
-                /* 2D gorunumun kalemleri kipe gore renk degistiriyor
-                 * (MainFormPalette2D.cs). Kalemler bir kez kuruluyor ve
-                 * saklaniyor, yani kip degisince YENIDEN kurulmali - yoksa
-                 * renkler bir sonraki ayar degisikligine kadar eski kalir. */
                 GraphicPropertiesSetup();
                 pictureBox1.Invalidate();
-
                 RefreshTopBar();
             }
             finally
@@ -599,14 +1295,52 @@ namespace GrblPlotter
             Logger.Info("Arayuz kipi: {0}", mode);
         }
 
-        /// <summary>
-        /// Sol sutunda bir satiri gosterir/gizler. Visible TEK BASINA yetmiyor -
-        /// satirlar Absolute, yani gizlenen kontrolun yeri bos delik olarak kalir.
-        /// </summary>
         private void SetLeftRow(int row, Control control, bool visible)
         {
             control.Visible = visible;
             tLPLinks.RowStyles[row].Height = visible ? tLPLinksRowHeights[row] : 0;
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (uiMode != UiMode.All && IsHandleCreated && WindowState != FormWindowState.Minimized)
+            {
+                AdaptModernColumnWidths();
+            }
+        }
+
+        private void AdaptModernColumnWidths()
+        {
+            bool usesModernRight = (uiMode == UiMode.Editor || uiMode == UiMode.Preview || uiMode == UiMode.Run);
+            int totalW = Math.Max(800, ClientSize.Width);
+
+            float rightW = 0f;
+            if (usesModernRight)
+            {
+                if (totalW < 1080) rightW = 262f;
+                else if (totalW < 1340) rightW = 290f;
+                else rightW = 312f;
+            }
+
+            if (tLPRechtsUnten != null && tLPRechtsUnten.ColumnStyles.Count >= 3)
+            {
+                tLPRechtsUnten.ColumnStyles[2].SizeType = SizeType.Absolute;
+                if (Math.Abs(tLPRechtsUnten.ColumnStyles[2].Width - rightW) > 0.5f)
+                    tLPRechtsUnten.ColumnStyles[2].Width = rightW;
+            }
+
+            if (usesModernRight && splitContainer1 != null && splitContainer1.Width > 620)
+            {
+                int minLeft = totalW < 1080 ? 236 : 264;
+                int maxLeft = Math.Max(minLeft + 10, (int)(totalW * 0.28));
+                int current = splitContainer1.SplitterDistance;
+                int target = Math.Max(minLeft, Math.Min(maxLeft, current));
+                if (Math.Abs(current - target) > 6)
+                {
+                    try { splitContainer1.SplitterDistance = target; } catch { }
+                }
+            }
         }
     }
 }

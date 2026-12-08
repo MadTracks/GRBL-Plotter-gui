@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onay</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body {
+    background: var(--bg); color: var(--ink);
+    padding: 12px; display: flex; flex-direction: column;
+  }
+  .dlg {
+    flex: 1; min-height: 0;
+    background: var(--panel); border: 1px solid var(--line-strong);
+    border-radius: var(--radius-panel); box-shadow: var(--sh-panel);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .dlg-head {
+    padding: 12px 16px; border-bottom: 1px solid var(--line);
+    font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px;
+  }
+  .dlg-body {
+    flex: 1; padding: 14px 16px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 10px;
+    font-size: 13px; line-height: 1.5;
+  }
+  .dlg-foot {
+    padding: 11px 16px; border-top: 1px solid var(--line);
+    background: var(--panel-alt);
+    display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+  }
+</style>
+</head>
+<body>
+<div class="dlg">
+  <div class="dlg-head" id="dlgTitle">Onay</div>
+  <div class="dlg-body">
+    <div id="dlgMsg"></div>
+    <div id="promptWrap" hidden>
+      <label class="label" for="promptInput" id="promptLabel" style="display:block; margin-bottom:6px;">Ad</label>
+      <input class="input" id="promptInput" type="text">
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn" id="btnCancel" type="button">Vazgeç</button>
+    <button class="btn btn-primary" id="btnOk" type="button">Onayla</button>
+  </div>
+</div>
+<script>
+const bridge = window.chrome && window.chrome.webview;
+function post(m) { if (bridge) bridge.postMessage(JSON.stringify(m)); }
+
+let mode = 'confirm';
+
+function submitOk() {
+  if (mode === 'prompt') {
+    post({ type: 'ok', value: document.getElementById('promptInput').value || '' });
+  } else {
+    post({ type: 'ok' });
+  }
+}
+
+document.getElementById('btnCancel').addEventListener('click', () => post({ type: 'cancel' }));
+document.getElementById('btnOk').addEventListener('click', submitOk);
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') post({ type: 'cancel' });
+  else if (e.key === 'Enter') submitOk();
+});
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.type !== 'init') return;
+    mode = m.kind || 'confirm';
+    document.getElementById('dlgTitle').textContent = m.title || 'Onay';
+    document.getElementById('dlgMsg').textContent = m.message || '';
+    document.getElementById('dlgMsg').hidden = !m.message;
+    document.getElementById('btnCancel').textContent = m.cancelLabel || 'Vazgeç';
+    const okBtn = document.getElementById('btnOk');
+    okBtn.textContent = m.confirmLabel || 'Onayla';
+    okBtn.className = m.danger ? 'btn btn-danger' : 'btn btn-primary';
+
+    const pw = document.getElementById('promptWrap');
+    if (mode === 'prompt') {
+      pw.hidden = false;
+      document.getElementById('promptLabel').textContent = m.inputLabel || 'Değer';
+      const inp = document.getElementById('promptInput');
+      inp.value = m.defaultValue || '';
+      setTimeout(() => { inp.focus(); inp.select(); }, 40);
+    } else {
+      pw.hidden = true;
+    }
+  });
+}
+
+post({ type: 'load' });
+</script>
+</body>
+</html>

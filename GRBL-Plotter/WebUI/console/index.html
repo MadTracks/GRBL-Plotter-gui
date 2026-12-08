@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seri Komut Konsolu — GRBL-Plotter</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { display: flex; flex-direction: column; background: var(--bg); padding: 12px; gap: 10px; }
+
+  .top-row, .cmd-row, .quick-row {
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap;
+  }
+  .spacer { flex: 1 1 auto; }
+
+  .terminal {
+    flex: 1 1 auto; overflow-y: auto;
+    padding: 12px 14px; border-radius: var(--radius-panel);
+    background: #14161e; color: #e2e6f3;
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--sh-well);
+    font-family: var(--font-mono); font-size: 12px; line-height: 1.5;
+    user-select: text; -webkit-user-select: text;
+  }
+  .ln { white-space: pre-wrap; word-break: break-all; }
+  .ln.tx { color: #ff8a5c; font-weight: 600; }
+  .ln.ok { color: #46d6a3; }
+  .ln.err { color: #ff6b7b; font-weight: 600; }
+  .ln.sys { color: #9ea6c2; }
+</style>
+</head>
+<body>
+
+<div class="top-row">
+  <span class="chip" id="connChip"><span class="dot"></span><span id="connTxt">—</span></span>
+  <button class="btn btn-sm" id="btnOpenConn" type="button">Bağlantı Ayarları…</button>
+  <span class="spacer"></span>
+  <label style="display:flex; align-items:center; gap:6px; font-size:12px;" class="muted">
+    <input type="checkbox" id="chkAutoScroll" checked> Otomatik kaydır
+  </label>
+  <button class="btn btn-sm" id="btnClear" type="button">Günlüğü Temizle</button>
+  <button class="btn btn-sm" id="btnClose" type="button">Kapat</button>
+</div>
+
+<div class="quick-row">
+  <button class="btn btn-sm" data-q="$I" type="button">$I Sürüm</button>
+  <button class="btn btn-sm" data-q="$$" type="button">$$ Ayarlar</button>
+  <button class="btn btn-sm" data-q="$G" type="button">$G Kip</button>
+  <button class="btn btn-sm" data-q="$#" type="button">$# Ofsetler</button>
+  <button class="btn btn-sm" data-q="$X" type="button">$X Alarm Aç</button>
+  <button class="btn btn-sm" data-q="$H" type="button">$H Homing</button>
+  <span class="spacer"></span>
+  <button class="btn btn-sm" data-rt="status" type="button">? Durum Sor</button>
+  <button class="btn btn-sm ghost-danger" data-rt="softReset" type="button">Ctrl-X Sıfırla</button>
+</div>
+
+<div class="terminal" id="term"></div>
+
+<div class="cmd-row">
+  <input class="input" id="cmdInp" type="text" placeholder="G-Code veya GRBL komutu yazın (Örn: G90 G0 X0 Y0, $I)…" style="flex:1;">
+  <button class="btn btn-primary" id="btnSend" type="button">Gönder</button>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const bridge = window.chrome && window.chrome.webview;
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+let state = { connected: false, streaming: false, lines: [] };
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function classifyLine(line) {
+  const t = (line || '').trim();
+  if (t.startsWith('>')) return 'tx';
+  if (t === 'ok' || t.startsWith('<Idle') || t.startsWith('Grbl')) return 'ok';
+  if (/error:|alarm:|lost connection|fail/i.test(t)) return 'err';
+  return 'sys';
+}
+
+function renderAll() {
+  const chip = $('#connChip');
+  chip.classList.toggle('alarm', !state.connected);
+  $('#connTxt').textContent = state.connected
+    ? ((state.endpoint ? state.endpoint + ' · ' : '') + (state.stateLabel || 'Bağlı'))
+    : 'Bağlı Değil';
+
+  const term = $('#term');
+  const lines = state.lines || [];
+  term.innerHTML = lines.length
+    ? lines.map(l => `<div class="ln ${classifyLine(l)}">${esc(l)}</div>`).join('')
+    : '<div class="ln sys">// Konsol hazır. Makine yanıtları burada canlı görüntülenir.</div>';
+
+  if ($('#chkAutoScroll').checked) term.scrollTop = term.scrollHeight;
+  const dis = !state.connected || state.streaming;
+  $('#btnSend').disabled = dis;
+  $('#cmdInp').disabled = dis;
+}
+
+function appendSingle(line) {
+  const term = $('#term');
+  const div = document.createElement('div');
+  div.className = 'ln ' + classifyLine(line);
+  div.textContent = line;
+  term.appendChild(div);
+  while (term.childNodes.length > 400) term.removeChild(term.firstChild);
+  if ($('#chkAutoScroll').checked) term.scrollTop = term.scrollHeight;
+}
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type === 'state') {
+      state = msg;
+      renderAll();
+    } else if (msg.type === 'append') {
+      state.connected = msg.connected;
+      state.stateLabel = msg.stateLabel;
+      appendSingle(msg.line);
+    } else if (msg.type === 'error') {
+      appendSingle('! ' + (msg.reason || 'Hata'));
+    }
+  });
+}
+
+function sendInput() {
+  const v = ($('#cmdInp').value || '').trim();
+  if (!v) return;
+  $('#cmdInp').value = '';
+  post({ type: 'send', command: v });
+}
+
+$('#btnSend').addEventListener('click', sendInput);
+$('#cmdInp').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendInput(); });
+$('#btnClear').addEventListener('click', () => post({ type: 'clear' }));
+$('#btnOpenConn').addEventListener('click', () => post({ type: 'openConnect' }));
+$('#btnClose').addEventListener('click', () => post({ type: 'close' }));
+
+document.querySelectorAll('button[data-q]').forEach(b => {
+  b.addEventListener('click', () => post({ type: 'send', command: b.dataset.q }));
+});
+document.querySelectorAll('button[data-rt]').forEach(b => {
+  b.addEventListener('click', () => post({ type: 'realtime', name: b.dataset.rt }));
+});
+
+post({ type: 'load' });
+</script>
+</body>
+</html>

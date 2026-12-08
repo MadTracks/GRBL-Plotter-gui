@@ -41,6 +41,9 @@ namespace GrblPlotter.WebUI
         /// </summary>
         public int ActiveDevice { get; set; }
 
+        /// <summary>.txt dosyasi veya panodan gelen metni acilista kutuya yerlestirir.</summary>
+        public string InitialTextOverride { get; set; }
+
         private bool IsDevice { get { return ActiveDevice < 3; } }
 
         /* ---- sayfadan gelen mesajlar ---- */
@@ -98,7 +101,7 @@ namespace GrblPlotter.WebUI
 
             Dictionary<string, object> values = new Dictionary<string, object>
             {
-                { "text", s.createTextFontText },
+                { "text", !string.IsNullOrEmpty(InitialTextOverride) ? InitialTextOverride : s.createTextFontText },
                 { "useHershey", s.createTextHersheySelect },
                 { "fontName", s.createTextHersheyFontName },
                 { "fontSize", (double)s.createTextHersheyFontSize },

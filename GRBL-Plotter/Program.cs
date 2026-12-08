@@ -61,6 +61,7 @@ namespace GrblPlotter
             AppHost.ReportStreamingEvent = EventCollector.SetStreaming;
             AppHost.GuiVariable = key => GuiVariables.variable.ContainsKey(key) ? GuiVariables.variable[key] : (double?)null;
             AppHost.ToolsFolder        = () => Datapath.Tools;
+            AppHost.SchemasFolder      = () => Datapath.Schemas;
             AppHost.FontsFolder        = () => Datapath.Fonts;
             AppHost.CanReversePaths = () => !VisuGCode.ContainsG2G3Command() && !VisuGCode.ContainsG91Command() && !VisuGCode.ContainsTangential();
             AppHost.LoadedCodeHasArcs = () => VisuGCode.ContainsG2G3Command();
@@ -82,6 +83,14 @@ namespace GrblPlotter
             // Davranis eskisiyle birebir: baslik yoksa duz kutu, varsa ikonlu hali.
             ImportNotifier.Sink = (text, title) =>
             {
+                if (MainForm.TryShowModernWebNotice(
+                    string.IsNullOrEmpty(title) ? "İçe Aktarma Bilgisi" : title,
+                    text ?? "",
+                    string.IsNullOrEmpty(title) ? "info" : "error"))
+                {
+                    return;
+                }
+
                 if (string.IsNullOrEmpty(title))
                     MessageBox.Show(text);
                 else

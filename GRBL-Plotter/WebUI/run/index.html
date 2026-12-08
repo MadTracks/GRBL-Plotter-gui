@@ -3,465 +3,802 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Çalıştırma</title>
+<title>Hazırla & Çalıştır — GRBL-Plotter</title>
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js"></script>
 <style>
-  body { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { display: flex; flex-direction: column; background: var(--bg); }
 
-  header {
-    flex-shrink: 0; height: 56px; display: flex; align-items: center; gap: 14px;
-    padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--line);
-  }
-  header h1 { margin: 0; font-size: 14px; font-weight: 600; }
-  header .spacer { flex-grow: 1; }
-
-  /* TEK KAYDIRICI: main. Sütunlar kaydırmıyor.
-   *
-   * Bunu ÜÇ KEZ yamadım ve üçünde de yanlış yerden tuttum. Sütunlarda
-   * "overflow-y: auto" vardı; sütun sabit yükseklikte kalınca içeriği KENDİ
-   * kenarından kesiyor - ekranda "Akış" panelinin düğmeleri yarıdan
-   * kesilmiş göründü, panelin kutusu değil sütunun kenarı kesiyordu.
-   * Medya sorgusuyla düzeltmeye çalışmak, kuralın hangi genişlikte
-   * kazandığına bağlı bir davranış bırakıyordu.
-   *
-   * Şimdi tek bir kaydırma alanı var ve panel ne kadar dar olursa olsun
-   * hiçbir panel kesilmiyor. Geniş bağımsız pencerede iki sütun birlikte
-   * kayıyor - öngörülebilir ve yeterli.
-   *
-   * YATAY KAYDIRMA YOK: bir kontrol panelinde yatay kaydırma, düğmenin
-   * yarısını görünmez yapmak demek. Satırlar sarıyor. */
-  main {
-    flex-grow: 1; min-height: 0; display: grid; gap: var(--gap);
-    grid-template-columns: minmax(0, 1fr) 260px;
-    grid-template-rows: auto;
-    padding: var(--gap);
-    overflow-x: hidden;
-    overflow-y: auto;
+  .standalone-grid {
+    flex: 1 1 auto; min-height: 0; display: grid;
+    grid-template-columns: minmax(0, 1fr) 310px;
+    gap: 12px; padding: 12px; overflow-y: auto;
   }
   @media (max-width: 780px) {
-    main { grid-template-columns: minmax(0, 1fr); }
+    .standalone-grid { grid-template-columns: minmax(0, 1fr); }
   }
 
-  .col { display: flex; flex-direction: column; gap: var(--gap); align-content: start; }
-  .acts { flex-wrap: wrap; }
-  .panel { flex-shrink: 0; }
-  .panel-body { padding: var(--pad-panel); display: flex; flex-direction: column; gap: 10px; }
+  .dock-scroll {
+    flex: 1 1 auto; overflow-y: auto; padding: 10px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .sec-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 
-  /* Konum bu ekranın en önemli bilgisi: makinenin nerede olduğunu bir bakışta
-     okuyabilmek gerekiyor. Büyük, monospace, ve eksen harfleri soluk - okunan
-     şey sayı, harf değil. */
-  .dro { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px 14px; align-items: baseline; }
-  .dro .ax { color: var(--muted-2); font-size: 13px; }
-  .dro .hd { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  /* Konum göstergesi (DRO) */
+  .dro {
+    display: grid; grid-template-columns: 22px 1fr 1fr;
+    gap: 4px 12px; align-items: baseline;
+    padding: 8px 10px; border-radius: var(--radius);
+    background: var(--canvas-bg); border: 1px solid var(--line);
+    box-shadow: var(--sh-well);
+  }
+  .dro .ax { font-family: var(--font-mono); color: var(--accent); font-weight: 700; font-size: 13px; }
+  .dro .hd { font-family: var(--font-mono); color: var(--muted-2); font-size: 10px; text-transform: uppercase; text-align: right; }
   .dro .n {
-    font-family: var(--font-mono); font-size: 22px; font-variant-numeric: tabular-nums;
-    text-align: right;
+    font-family: var(--font-mono); font-size: 20px; font-weight: 600;
+    font-variant-numeric: tabular-nums; text-align: right;
   }
-  .dro .n.mach { font-size: 13px; color: var(--muted); }
+  .dro .n.mach { font-size: 12.5px; color: var(--muted); font-weight: 400; }
 
-  .state { display: flex; align-items: center; gap: 8px; }
-  .state .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
-  .state.running .dot { background: var(--accent); }
-  .state.alarm .dot { background: var(--alarm); }
-  .state.unknown .dot { background: var(--faint); }
-  .state.unknown .big { color: var(--muted); }
-  .state.alarm .big { color: var(--alarm); }
-  .state .big { font-size: 15px; font-weight: 600; }
-
-  .acts { display: flex; flex-wrap: wrap; gap: 6px; }
-
-  /* İlerleme: iş çalışırken en çok bakılan yer. Yüzde çubuğun İÇİNDE değil
-     yanında - çubuğun üstündeki metin dolgu ilerledikçe okunamaz hale
-     geliyor. */
-  .prog { display: flex; flex-direction: column; gap: 6px; }
-  .prog .top { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
-  .prog .top .pct { font-family: var(--font-mono); font-size: 15px; font-weight: 500; }
-  .prog .top .spacer { flex-grow: 1; }
-  .prog .top .sub { color: var(--muted); font-family: var(--font-mono); }
-  .bar { height: 6px; border-radius: 3px; background: var(--surface); overflow: hidden; }
-  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); }
-  .prog.idle .bar > i { background: var(--faint); }
-
-  /* Override: değer solda büyük, düğmeler sağda. Gösterilen değer MAKİNENİN
-     bildirdiği değer - bizim gönderdiğimiz değil. */
-  .ovr { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 10px; align-items: center; }
-  .ovr .lbl { color: var(--muted); font-size: 12px; }
-  .ovr .val { font-family: var(--font-mono); font-size: 14px; font-variant-numeric: tabular-nums; }
-  .ovr .val small { color: var(--muted-2); font-size: 11px; }
-  .ovr .btns { display: flex; gap: 4px; }
-  .ovr .btns .btn { padding: 3px 8px; font-size: 12px; min-width: 30px; }
-  /* Makro düğmeleri: kullanıcının kendi tanımladığı G-code kısayolları.
-     Renk AYARDAN geliyor ve kullanıcı onu kendi seçmiş - bizim damga
-     paletimizle ezmiyoruz. Metin rengi arka plana göre hesaplanıyor, yoksa
-     koyu bir düğmede siyah yazı okunmaz. */
-  .macros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .macro {
-    padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--radius);
-    background: var(--panel); font: inherit; font-size: 12px; color: var(--ink);
-    cursor: pointer; text-align: left; overflow: hidden; text-overflow: ellipsis;
-    white-space: nowrap;
+  /* Kopya sayacı başlığı */
+  .copy-hero {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 12px; border-radius: var(--radius);
+    background: var(--panel-alt); border: 1px solid var(--line);
   }
-  .macro:hover:not(:disabled) { border-color: var(--muted-2); }
-  .macro:disabled { opacity: .45; cursor: not-allowed; }
+  .copy-hero .big { font-family: var(--font-mono); font-size: 18px; font-weight: 700; }
 
-  .btn-move { border-color: #d9a441; background: #fdf3e3; color: #6b4c14; }
-  .btn-move:hover { background: #f9e9cd; }
-  .btn-stop { border-color: #c8553d; background: #fdeceb; color: #8c2f21; }
-  .btn-stop:hover { background: #f9dcd9; }
-
-  /* Akış hatası: makinenin reddettiği satır. Uyarı kutusundan AYRI ve kırmızı -
-     "bağlı değil" bir engel, bu ise olmuş bir olay ve kullanıcının okuması
-     gereken tek şey. */
-  .err {
-    display: none; flex-direction: column; gap: 4px;
-    padding: 9px 12px; border-radius: var(--radius);
-    background: #fdeceb; border: 1px solid #eec9c5; color: #8c2f21; font-size: 12px;
+  /* Analog Joystick + Dikey Z Kolu */
+  .joy-stage {
+    display: flex; align-items: center; justify-content: center; gap: 16px;
+    padding: 8px 4px;
   }
-  .err.on { display: flex; }
-  .err .msg { word-break: break-word; }
-  .err .where { font-family: var(--font-mono); font-size: 11px; opacity: .85; }
-
-  .warn {
-    display: none; gap: 8px; padding: 9px 12px; border-radius: var(--radius);
-    background: #fdf3e3; border: 1px solid #e8d5ae; color: #6b4c14; font-size: 12px;
+  .joy-dial-wrap {
+    position: relative; width: 178px; height: 178px;
+    touch-action: none; cursor: grab;
   }
-  .warn.on { display: flex; }
-  .hint { color: var(--muted-2); font-size: 12px; line-height: 1.45; margin: 0; }
+  .joy-dial-wrap:active { cursor: grabbing; }
+  .joy-dial-wrap svg { width: 100%; height: 100%; overflow: visible; }
+  .js-tick { transition: stroke 0.1s ease, stroke-width 0.1s ease; }
+  .js-tick.on { stroke: var(--js-on) !important; stroke-width: 3.2px !important; }
 
-  footer {
-    flex-shrink: 0; display: flex; align-items: center; gap: 12px;
-    padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line);
+  .z-lever-wrap {
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    height: 174px;
   }
-  /* Ana pencereye gömülüyken kendi başlığı gereksiz: üst bant zaten kipi ve
-     bağlantı durumunu söylüyor. Alt çubuk KALIYOR - hata metni orada. */
-  body.embed > header { display: none; }
+  .z-track {
+    position: relative; width: 34px; flex: 1;
+    border-radius: 17px; background: var(--js-well);
+    border: 1px solid var(--js-ring); box-shadow: var(--sh-well);
+    touch-action: none; cursor: ns-resize;
+  }
+  .z-thumb {
+    position: absolute; left: 3px; width: 26px; height: 26px;
+    border-radius: 50%; top: calc(50% - 13px);
+    background: linear-gradient(180deg, var(--js-k1), var(--js-k2));
+    box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+    pointer-events: none;
+  }
 
-  #status { color: var(--muted); font-size: 12px; }
-  #status.err { color: var(--alarm); }
+  .step-pad {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+  }
+
+  .ovr-row {
+    display: grid; grid-template-columns: 58px 1fr auto;
+    align-items: center; gap: 6px; font-size: 12px;
+  }
+
+  /* Dar yan sütun (küçük pencere / yüksek DPI) ölçeklemesi */
+  @media (max-width: 282px) {
+    .dro { gap: 3px 8px; padding: 6px 8px; }
+    .dro .n { font-size: 16px; }
+    .dro .n.mach { font-size: 11px; }
+    .copy-hero .big { font-size: 15px; }
+    .joy-stage { gap: 10px; }
+    .joy-dial-wrap { width: 148px; height: 148px; }
+    .z-lever-wrap { height: 146px; }
+  }
 </style>
 </head>
 <body>
 
-<header>
-  <h1>Çalıştırma</h1>
-  <span class="spacer"></span>
-  <span class="chip"><span class="dot"></span><span id="conn">—</span></span>
-</header>
+<div id="root" style="height:100%; display:flex; flex-direction:column;"></div>
 
-<main>
-  <div class="col" id="colWatch">
-    <div class="warn" id="offline">
-      <span>⚠</span><span>Makine bağlı değil — hiçbir komut gönderilmez.</span>
+<!-- Başlangıç Noktası Seçim Modalı -->
+<div class="modal-backdrop" id="originModal" hidden>
+  <div class="modal">
+    <div class="modal-head"><span>⌖ Burayı Başlangıç (0,0) Yap</span></div>
+    <div class="modal-body">
+      <p style="margin:0; font-size:12.5px;" class="muted">
+        Mevcut başlık konumu <strong>X=0, Y=0</strong> referansı olarak ayarlanacak. Bu referans hangi kopyalar için geçerli olsun?
+      </p>
+      <button class="btn btn-primary" id="btnOriginPermanent" type="button" style="justify-content:flex-start; padding:11px 14px;">
+        <span><strong>Tüm İş / Sonraki Kopyalarda da Geçerli</strong><br><small style="opacity:0.85; font-weight:400;">Standart iş sıfırlaması (kalıcı referans)</small></span>
+      </button>
+      <button class="btn" id="btnOriginSingleCopy" type="button" style="justify-content:flex-start; padding:11px 14px;">
+        <span><strong>Sadece Bu Kopya İçin Geçerli</strong><br><small class="muted" style="font-weight:400;">Bu kopya bittiğinde önceki başlangıç noktası otomatik geri yüklenir</small></span>
+      </button>
     </div>
-
-    <div class="panel">
-      <div class="panel-head">Durum</div>
-      <div class="panel-body">
-        <div class="state" id="stateBox"><span class="dot"></span><span class="big" id="mstate">—</span></div>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-head">Konum</div>
-      <div class="panel-body">
-        <div class="dro">
-          <span></span><span class="hd">iş</span><span class="hd">makine</span>
-          <span class="ax">X</span><span class="n" id="wx">—</span><span class="n mach" id="mx">—</span>
-          <span class="ax">Y</span><span class="n" id="wy">—</span><span class="n mach" id="my">—</span>
-          <span class="ax">Z</span><span class="n" id="wz">—</span><span class="n mach" id="mz">—</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-head">Akış</div>
-      <div class="panel-body">
-        <div class="prog idle" id="prog">
-          <div class="top">
-            <span class="pct" id="pct">—</span>
-            <span class="spacer"></span>
-            <span class="sub" id="lines">—</span>
-          </div>
-          <div class="bar"><i id="barFill"></i></div>
-          <div class="top">
-            <span class="sub" id="elapsed">—</span>
-            <span class="spacer"></span>
-            <span class="sub" id="remaining">—</span>
-          </div>
-        </div>
-
-        <div class="err" id="err">
-          <span class="msg" id="errMsg"></span>
-          <span class="where" id="errWhere"></span>
-        </div>
-
-        <div class="acts">
-          <button class="btn btn-primary" data-act="start">Başlat</button>
-          <button class="btn" data-act="pause">Duraklat</button>
-          <button class="btn btn-stop" data-act="stop">Durdur</button>
-          <button class="btn" data-act="check">Kodu denetle</button>
-        </div>
-        <p class="hint">“Kodu denetle” makineyi hareket ettirmeden kodu GRBL'e
-          doğrulatır — kesmeden önce sözdizimi hatalarını yakalar.</p>
-      </div>
+    <div class="modal-foot">
+      <button class="btn" id="btnCancelOrigin" type="button">Vazgeç</button>
     </div>
   </div>
-
-  <div class="col" id="colAct">
-    <div class="panel">
-      <div class="panel-head">Makine</div>
-      <div class="panel-body">
-        <div class="acts">
-          <button class="btn btn-stop" data-act="feedHold">Besleme tut</button>
-          <button class="btn" data-act="resume">Devam</button>
-          <button class="btn btn-stop" data-act="softReset">Sıfırla (Ctrl-X)</button>
-        </div>
-        <div class="acts">
-          <button class="btn btn-move" data-act="killAlarm">Alarmı temizle</button>
-          <button class="btn" data-act="safetyDoor">Kapak sinyali</button>
-        </div>
-        <p class="hint"><b>Besleme tut</b> makineyi anında yavaşlatıp durdurur;
-          Akış'taki <b>Duraklat</b> ise yalnızca gönderimi keser, makine
-          tampondakini bitirir. Panik anında bu paneldeki düğme.</p>
-      </div>
-    </div>
-
-    <div class="panel" id="macroPanel" hidden>
-      <div class="panel-head">Makrolar</div>
-      <div class="panel-body">
-        <div class="macros" id="macros"></div>
-        <p class="hint">Kendi tanımladığın G-code kısayolları. İş çalışırken
-          kapalı — akışın ortasına komut sokmak sırayı bozar.</p>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-head">Override</div>
-      <div class="panel-body">
-        <div class="ovr">
-          <span class="lbl">Besleme</span>
-          <span class="val"><span id="ovFeed">—</span>% <small id="curFeed"></small></span>
-          <span class="btns">
-            <button class="btn" data-act="feedDown" title="-10%">−</button>
-            <button class="btn" data-act="feedReset" title="%100">100</button>
-            <button class="btn" data-act="feedUp" title="+10%">+</button>
-          </span>
-
-          <span class="lbl">Mil</span>
-          <span class="val"><span id="ovSpindle">—</span>% <small id="curSpindle"></small></span>
-          <span class="btns">
-            <button class="btn" data-act="spindleDown" title="-10%">−</button>
-            <button class="btn" data-act="spindleReset" title="%100">100</button>
-            <button class="btn" data-act="spindleUp" title="+10%">+</button>
-          </span>
-        </div>
-        <p class="hint">Değerler makinenin durum raporundan okunuyor — gönderilen
-          değil, <b>uygulanan</b> override.</p>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-head">Konumlandırma</div>
-      <div class="panel-body">
-        <div class="acts">
-          <button class="btn" data-act="zeroXY">Sıfırla XY</button>
-          <button class="btn btn-move" data-act="home">Referansa git ($H)</button>
-        </div>
-        <p class="hint">Turuncu düğme makineyi <b>hareket ettirir</b>.</p>
-      </div>
-    </div>
-  </div>
-</main>
-
-<footer>
-  <span id="status">Yükleniyor…</span>
-</footer>
+</div>
 
 <script>
 const $ = (s) => document.querySelector(s);
+const params = new URLSearchParams(window.location.search);
+const panelMode = params.get('panel') || (params.get('embed') === '1' ? 'left' : 'both'); // left | right | both
 const bridge = window.chrome && window.chrome.webview;
-
-if (new URLSearchParams(location.search).get('embed'))
-  document.body.classList.add('embed');
-
 function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
 
-function status(text, isError) {
-  const el = $('#status');
-  el.textContent = text;
-  el.classList.toggle('err', !!isError);
+let state = null;
+let originScopeChoice = 'permanent';
+let structureSignature = '';
+
+/* Joystick & Klavye Jog çalışma zamanı durumu (DOM yeniden çiziminden korunur) */
+let joyActive = false;
+let joyVx = 0, joyVy = 0, joyVz = 0;
+let heartbeatTimer = null;
+
+const heldKeys = new Set();
+let keyJogActive = false;
+let keyJogBoost = false;
+let keyJogTimer = null;
+
+function isEditableElement(el) {
+  if (!el) return false;
+  const tag = (el.tagName || '').toUpperCase();
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
 }
 
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-act]');
+function computeKeyVector() {
+  const vx = (heldKeys.has('ArrowRight') ? 1 : 0) - (heldKeys.has('ArrowLeft') ? 1 : 0);
+  const vy = (heldKeys.has('ArrowUp') ? 1 : 0) - (heldKeys.has('ArrowDown') ? 1 : 0);
+  const vz = (heldKeys.has('PageUp') ? 1 : 0) - (heldKeys.has('PageDown') ? 1 : 0);
+  return { vx, vy, vz };
+}
+
+function updateKeyJogBadge() {
+  const b = document.getElementById('keyJogBadge');
   if (!b) return;
-  /* Sayfa G-code değil, eylem adı gönderiyor - komutu köprü kuruyor. */
-  post({ type: 'action', name: b.dataset.act });
-  status('Gönderiliyor…');
+  if (keyJogActive && keyJogBoost) {
+    b.textContent = '⚡ Klavye Jog: HIZLI (Shift)';
+    b.style.color = 'var(--accent)';
+    b.style.fontWeight = '700';
+  } else if (keyJogActive) {
+    b.textContent = '⌨ Klavye Jog: Normal (Shift = Hızlı)';
+    b.style.color = 'var(--ok)';
+    b.style.fontWeight = '600';
+  } else if (keyJogBoost) {
+    b.textContent = '⚡ Shift Basılı — Ok tuşlarıyla Hızlı Jog';
+    b.style.color = 'var(--accent)';
+    b.style.fontWeight = '600';
+  } else {
+    b.textContent = '⌨ Ok Tuşları: Sürekli Jog • Shift: Hızlı';
+    b.style.color = 'var(--muted)';
+    b.style.fontWeight = '400';
+  }
+}
+
+function sendKeyJogSlice() {
+  if (!keyJogActive || !state || !state.connected || state.streaming) return;
+  const { vx, vy, vz } = computeKeyVector();
+  if (vx === 0 && vy === 0 && vz === 0) {
+    stopKeyJog();
+    return;
+  }
+  updateJoystickVisual(vx * 36, -vy * 36);
+  updateZThumbVisual(-vz * 30);
+  post({ type: 'jogHeartbeat' });
+  post({ type: 'jogHold', vx, vy, vz, boost: keyJogBoost });
+}
+
+function stopKeyJog() {
+  const wasActive = keyJogActive || keyJogTimer !== null;
+  keyJogActive = false;
+  heldKeys.clear();
+  if (keyJogTimer) {
+    clearInterval(keyJogTimer);
+    keyJogTimer = null;
+  }
+  if (!joyActive) {
+    updateJoystickVisual(0, 0);
+    updateZThumbVisual(0);
+  }
+  updateKeyJogBadge();
+  if (wasActive) post({ type: 'jogCancel' });
+}
+
+function stopAllJog() {
+  const wasActive = joyActive || heartbeatTimer !== null || keyJogActive || keyJogTimer !== null;
+  joyActive = false;
+  keyJogActive = false;
+  heldKeys.clear();
+  joyVx = 0; joyVy = 0; joyVz = 0;
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+  if (keyJogTimer) {
+    clearInterval(keyJogTimer);
+    keyJogTimer = null;
+  }
+  updateJoystickVisual(0, 0);
+  updateZThumbVisual(0);
+  updateKeyJogBadge();
+  if (wasActive) post({ type: 'jogCancel' });
+}
+
+const JOG_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown']);
+
+window.addEventListener('keydown', (e) => {
+  if (isEditableElement(document.activeElement)) return;
+  if (e.key === 'Shift') {
+    if (!keyJogBoost) {
+      keyJogBoost = true;
+      updateKeyJogBadge();
+      if (keyJogActive) {
+        // Hiz kademesi degistiginde aninda yeni hizla devam et
+        post({ type: 'jogCancel' });
+        sendKeyJogSlice();
+      }
+    }
+    return;
+  }
+  if (!JOG_KEYS.has(e.key)) return;
+  if (!state || !state.connected || state.streaming) return;
+  e.preventDefault();
+  if (e.repeat && heldKeys.has(e.key)) return;
+
+  keyJogBoost = !!e.shiftKey;
+  heldKeys.add(e.key);
+  if (!keyJogActive) {
+    keyJogActive = true;
+    sendKeyJogSlice();
+    if (keyJogTimer) clearInterval(keyJogTimer);
+    keyJogTimer = setInterval(sendKeyJogSlice, 120);
+  } else {
+    sendKeyJogSlice();
+  }
+  updateKeyJogBadge();
+});
+
+window.addEventListener('keyup', (e) => {
+  if (e.key === 'Shift') {
+    if (keyJogBoost) {
+      keyJogBoost = false;
+      updateKeyJogBadge();
+      if (keyJogActive) {
+        post({ type: 'jogCancel' });
+        sendKeyJogSlice();
+      }
+    }
+    return;
+  }
+  if (!JOG_KEYS.has(e.key)) return;
+  heldKeys.delete(e.key);
+  const { vx, vy, vz } = computeKeyVector();
+  if (vx === 0 && vy === 0 && vz === 0) {
+    stopKeyJog();
+  } else if (keyJogActive) {
+    post({ type: 'jogCancel' });
+    sendKeyJogSlice();
+  }
+});
+
+window.addEventListener('blur', stopAllJog);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopAllJog();
+});
+
+function esc(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function fmtSec(sec) {
+  if (sec == null || sec < 0) return '—';
+  const s = Math.round(sec);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m + ':' + String(r).padStart(2, '0');
+}
+
+$('#btnOriginPermanent').addEventListener('click', () => {
+  $('#originModal').hidden = true;
+  post({ type: 'setOrigin', scope: 'permanent' });
+});
+$('#btnOriginSingleCopy').addEventListener('click', () => {
+  $('#originModal').hidden = true;
+  post({ type: 'setOrigin', scope: 'singleCopy' });
+});
+$('#btnCancelOrigin').addEventListener('click', () => {
+  $('#originModal').hidden = true;
 });
 
 if (bridge) {
   bridge.addEventListener('message', (e) => {
     let msg; try { msg = JSON.parse(e.data); } catch { return; }
-    if (msg.type === 'error') { status(msg.reason || 'hata', true); return; }
-    if (msg.type !== 'state') return;
-    render(msg);
+    if (msg.type === 'state') {
+      state = msg;
+      render();
+    }
   });
 }
 
-/* Konum saniyede beş kez geliyor ve köprü kendiliğinden gönderiyor - sayfa
-   sormuyor. Yazma maliyeti düşük tutuluyor: yalnızca değişen metin
-   güncelleniyor, DOM yeniden kurulmuyor. */
-/* Makrolar durum itmesinde geliyor ama saniyede beş kez yeniden çizmek
-   gereksiz: ayar değişmedikçe liste aynı. İmza karşılaştırması DOM'u
-   korumanın en ucuz yolu - aksi halde her raporda tıklamaya çalıştığın
-   düğme ayağının altından çekilirdi. */
-let macroSignature = null;
+function computeSignature(s) {
+  const b = s.batch || {};
+  const f = s.flow || {};
+  const tc = s.toolChange || {};
+  const errKey = s.error ? (s.error.message + ':' + s.error.line) : '';
+  const tcKey = tc.pending ? ('tc:' + tc.label + ':' + tc.colorHex) : '';
+  return [
+    panelMode, s.connected, s.stateTone, f.streaming, f.paused,
+    b.phase, b.currentCopy, b.totalCopies, b.produced, b.rejected,
+    b.stepMm, b.tempOrigin, b.motorsUnlocked, b.plotterMode, errKey, tcKey,
+    (s.buttons || []).length
+  ].join('|');
+}
 
-function renderMacros(list, streaming) {
-  const box = document.getElementById('macros');
-  const signature = JSON.stringify(list);
+function render() {
+  if (!state) return;
+  const sig = computeSignature(state);
+  if (sig !== structureSignature && !joyActive) {
+    structureSignature = sig;
+    buildDom();
+  }
+  updateLiveValues();
+}
 
-  if (signature !== macroSignature) {
-    macroSignature = signature;
-    box.innerHTML = '';
+function buildDom() {
+  const root = $('#root');
+  if (panelMode === 'left') {
+    root.innerHTML = `<div class="dock-scroll">${buildLeftHtml()}</div>`;
+  } else if (panelMode === 'right') {
+    root.innerHTML = `<div class="dock-scroll">${buildRightHtml()}</div>`;
+  } else {
+    root.innerHTML = `<div class="standalone-grid">
+      <div style="display:flex; flex-direction:column; gap:10px;">${buildLeftHtml()}</div>
+      <div style="display:flex; flex-direction:column; gap:10px;">${buildRightHtml()}</div>
+    </div>`;
+  }
+  bindHandlers();
+}
 
-    for (const item of list) {
-      const b = document.createElement('button');
-      b.className = 'macro';
-      b.textContent = item.label;
-      b.title = item.tip || item.label;
-      b.dataset.index = item.index;
-      if (item.color) {
-        b.style.background = item.color;
-        b.style.borderColor = item.color;
-        b.style.color = contrast(item.color);
-      }
-      box.appendChild(b);
-    }
+function buildLeftHtml() {
+  const b = state.batch || {};
+  const f = state.flow || {};
+  const phase = f.streaming ? 'running' : (b.phase || 'prepare');
+  const online = Boolean(state.connected);
+
+  let phaseCard = '';
+  if (phase === 'prepare') {
+    phaseCard = `
+      <section class="panel">
+        <div class="panel-head">
+          <span>Hazırla · Başlangıç Noktası</span>
+          ${b.tempOrigin ? '<span class="tag warn spacer">SADECE BU KOPYA</span>' : ''}
+        </div>
+        <div class="sec-body">
+          <div class="small muted">
+            Sağdaki analog kol ile başlığı kağıt başlangıç köşesine getirin ve <strong>Burayı Başlangıç Yap</strong> düğmesine basın.
+          </div>
+          <button class="btn" id="btnOpenOriginModal" type="button" ${!online ? 'disabled' : ''}>
+            ⌖ Burayı Başlangıç (0,0) Yap…
+          </button>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <button class="btn btn-sm" data-act="frameRect" type="button" ${!online ? 'disabled' : ''}>⬚ Sınırı Gezdir</button>
+            <button class="btn btn-sm" data-act="gotoZero" type="button" ${!online ? 'disabled' : ''}>⇥ 0,0'a Git</button>
+          </div>
+          <button class="btn btn-primary" data-batch="startCopy" type="button" style="padding:11px; font-size:14px;" ${!online ? 'disabled' : ''}>
+            ▶ Kopya ${b.currentCopy || 1} / ${b.totalCopies || 1} Başlat
+          </button>
+        </div>
+      </section>`;
+  } else if (phase === 'betweenCopies') {
+    const nextNr = Math.min((b.totalCopies || 1), (b.currentCopy || 1) + 1);
+    phaseCard = `
+      <section class="panel" style="border-color:var(--ok);">
+        <div class="panel-head">
+          <span>✓ Kopya ${b.currentCopy} / ${b.totalCopies} Bitti</span>
+          <span class="tag ok spacer">HAZIR</span>
+        </div>
+        <div class="sec-body">
+          <div class="notice ok">
+            Yeni malzemeyi yerleştirin. İsterseniz doğrudan sıradaki kopyayı başlatabilir veya bu kopya için referansı kaydırabilirsiniz.
+          </div>
+          <button class="btn btn-primary" data-batch="startNextCopy" type="button" style="padding:11px; font-size:14px;" ${!online ? 'disabled' : ''}>
+            ▶ Kopya ${nextNr} / ${b.totalCopies} Başlat
+          </button>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <button class="btn btn-sm" data-batch="prepareNextCopy" type="button">⌖ Başlangıcı Değiştir…</button>
+            <button class="btn btn-sm ghost-danger" data-batch="repeatFailedCopy" type="button">↺ Hatalı Kopya, Tekrarla</button>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <button class="btn btn-sm" data-batch="finishBatch" type="button">İşi Şimdi Bitir</button>
+            <button class="btn btn-sm" data-nav="schemas" type="button">← Başka İş Seç</button>
+          </div>
+        </div>
+      </section>`;
+  } else if (phase === 'completed') {
+    phaseCard = `
+      <section class="panel" style="border-color:var(--ok);">
+        <div class="panel-head"><span>✓ Üretim Tamamlandı</span></div>
+        <div class="sec-body">
+          <div class="notice ok">
+            Toplam <strong>${b.produced || 0}</strong> başarılı kopya üretildi${b.rejected ? ` (${b.rejected} tekrar basıldı)` : ''}. Şema istatistikleri güncellendi.
+          </div>
+          <button class="btn btn-primary" data-nav="schemas" type="button">← Şemalara Dön (Yeni İş Seç)</button>
+          <button class="btn" data-batch="restartBatch" type="button">↺ Aynı İşi Baştan Çalıştır</button>
+        </div>
+      </section>`;
+  } else {
+    phaseCard = `
+      <section class="panel">
+        <div class="panel-head">
+          <span>Çalışıyor · Kopya ${b.currentCopy || 1} / ${b.totalCopies || 1}</span>
+          <span class="tag warn spacer" id="livePctTag">0%</span>
+        </div>
+        <div class="sec-body">
+          <div class="prog"><i id="liveBarFill" style="width:0%"></i></div>
+          <div style="display:flex; justify-content:space-between;" class="mono small muted">
+            <span id="liveLines">0 / 0 satır</span>
+            <span id="liveTiming">0:00 · kalan —</span>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
+            <button class="btn" data-act="${f.paused ? 'start' : 'pause'}" type="button">${f.paused ? '▶ Devam' : '⏸ Duraklat'}</button>
+            <button class="btn btn-danger" data-act="feedHold" type="button">! Anında Tut</button>
+            <button class="btn ghost-danger" data-act="stop" type="button">■ İptal</button>
+          </div>
+        </div>
+      </section>`;
   }
 
-  document.getElementById('macroPanel').hidden = list.length === 0;
-  for (const b of box.children) b.disabled = streaming;
+  const tc = state.toolChange || {};
+  const toolChangeBanner = tc.pending ? `
+    <section class="panel" style="border:2px solid var(--accent); box-shadow:0 6px 20px rgba(0,0,0,0.16);">
+      <div class="panel-head" style="background:var(--accent-tint); color:var(--accent);">
+        <span>🔧 Başlık / Kalem Değişimi Gerekli</span>
+        <span class="tag warn spacer">M0 BEKLİYOR</span>
+      </div>
+      <div class="sec-body">
+        <div style="display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--radius-sm); background:var(--panel-alt); border:1px solid var(--line);">
+          ${tc.colorHex ? `<span style="width:20px; height:20px; border-radius:50%; background:${esc(tc.colorHex)}; border:1px solid var(--line); flex-shrink:0;"></span>` : ''}
+          <div>
+            <div style="font-weight:700; font-size:13px;">${esc(tc.label || 'Yeni başlık / kalem')}</div>
+            <div class="small muted">Makine duraklatıldı. İlgili başlığı/kalemi takıp onaylayın.</div>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:2fr 1fr; gap:6px;">
+          <button class="btn btn-primary" data-act="confirmToolChange" type="button" ${!online ? 'disabled' : ''}>✓ Başlığı Taktım, Devam Et</button>
+          <button class="btn ghost-danger" data-act="stop" type="button">■ İptal</button>
+        </div>
+      </div>
+    </section>` : '';
+
+  return `
+    ${!online ? `
+    <div class="notice" style="border-color:var(--alarm); background:var(--alarm-tint); display:flex; align-items:center; justify-content:space-between; gap:8px;">
+      <span><strong>⚠ Makine Bağlı Değil</strong> — hareket ve kesim kilitli.</span>
+      <button class="btn btn-sm btn-primary" data-nav="connect" type="button">Bağlan…</button>
+    </div>` : ''}
+
+    ${toolChangeBanner}
+
+    ${state.error ? `
+    <div class="notice" style="border-color:var(--alarm); background:var(--alarm-tint);">
+      <strong>Akış Уyarısı:</strong> ${esc(state.error.message)}
+      ${state.error.line ? `<div class="mono small muted">Satır #${state.error.line}</div>` : ''}
+    </div>` : ''}
+
+    <section class="panel">
+      <div class="panel-head">
+        <span>İş & Konum</span>
+        <span class="chip spacer ${state.stateTone === 'alarm' ? 'alarm' : (state.stateTone === 'running' ? 'running' : '')}">
+          <span class="dot"></span>
+          <span id="liveStateLbl">${esc(state.stateLabel)}</span>
+        </span>
+      </div>
+      <div class="sec-body">
+        <div class="copy-hero">
+          <div>
+            <div class="small muted">${esc(b.jobTitle || 'Aktif Üretim İşi')}</div>
+            <div class="big">Kopya ${b.currentCopy || 1} / ${b.totalCopies || 1}</div>
+          </div>
+          <div style="text-align:right;" class="mono small">
+            <div>Üretilen: <strong>${b.produced || 0}</strong></div>
+            ${b.rejected ? `<div style="color:var(--alarm);">Hatalı: ${b.rejected}</div>` : ''}
+          </div>
+        </div>
+
+        <div class="dro">
+          <span></span><span class="hd">İş Konumu</span><span class="hd">Makine</span>
+          <span class="ax">X</span><span class="n" id="valWx">0.00</span><span class="n mach" id="valMx">0.00</span>
+          <span class="ax">Y</span><span class="n" id="valWy">0.00</span><span class="n mach" id="valMy">0.00</span>
+          <span class="ax">Z</span><span class="n" id="valWz">0.00</span><span class="n mach" id="valMz">0.00</span>
+        </div>
+      </div>
+    </section>
+
+    ${phaseCard}
+
+    <section class="panel">
+      <div class="panel-head"><span>Canlı Hız Ayarı & Güvenlik</span></div>
+      <div class="sec-body">
+        <div class="ovr-row">
+          <span class="muted">İlerleme</span>
+          <strong class="mono" id="valOvFeed">100%</strong>
+          <div style="display:flex; gap:4px;">
+            <button class="btn btn-sm" data-act="feedDown" type="button" ${!online ? 'disabled' : ''}>−10%</button>
+            <button class="btn btn-sm" data-act="feedReset" type="button" ${!online ? 'disabled' : ''}>100%</button>
+            <button class="btn btn-sm" data-act="feedUp" type="button" ${!online ? 'disabled' : ''}>+10%</button>
+          </div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:5px; padding-top:4px; border-top:1px dashed var(--line-soft);">
+          <button class="btn btn-sm" data-act="resume" type="button" ${!online ? 'disabled' : ''}>~ Devam Et</button>
+          <button class="btn btn-sm" data-act="killAlarm" type="button" ${!online ? 'disabled' : ''}>$X Alarm Aç</button>
+          <button class="btn btn-sm" data-act="home" type="button" ${!online ? 'disabled' : ''}>$H Referans Bul</button>
+          <button class="btn btn-sm ghost-danger" data-act="softReset" type="button" ${!online ? 'disabled' : ''}>Sıfırla (Ctrl-X)</button>
+        </div>
+      </div>
+    </section>`;
 }
 
-/* Kullanıcının seçtiği arka plan üzerinde okunur metin rengi. Native taraf
-   Colors.ContrastColor ile aynı işi yapıyor; burada sayfa kendi başına
-   karar veriyor çünkü renk zaten sayfaya geldi. */
-function contrast(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return '';
-  const n = parseInt(m[1], 16);
-  const luma = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-  return luma > 150 ? '#1c1a17' : '#ffffff';
+function buildRightHtml() {
+  const b = state.batch || {};
+  const f = state.flow || {};
+  const disabled = !state.connected || f.streaming;
+  const step = Number(b.stepMm) || 10;
+  const steps = [0.1, 1, 10, 50];
+
+  // 8 yön LED çizgileri
+  const ticks = [0, 45, 90, 135, 180, 225, 270, 315].map((deg, idx) => {
+    const rad = (deg - 90) * Math.PI / 180;
+    const x1 = 90 + Math.cos(rad) * 74;
+    const y1 = 90 + Math.sin(rad) * 74;
+    const x2 = 90 + Math.cos(rad) * 84;
+    const y2 = 90 + Math.sin(rad) * 84;
+    return `<line class="js-tick" data-dir="${idx}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="var(--js-ring)" stroke-width="2" stroke-linecap="round"/>`;
+  }).join('');
+
+  return `
+    <section class="panel">
+      <div class="panel-head">
+        <span>Analog Başlık Kumandası</span>
+        <span class="tag spacer" id="joyReadout">HAZIR</span>
+      </div>
+      <div class="sec-body">
+        <div class="joy-stage" style="${disabled ? 'opacity:0.48; pointer-events:none;' : ''}">
+          <div class="joy-dial-wrap" id="joyDial" title="Basılı tutup sürükleyerek oransal hızla hareket ettirin">
+            <svg viewBox="0 0 180 180">
+              <defs>
+                <radialGradient id="knobGrad" cx="38%" cy="32%" r="65%">
+                  <stop offset="0%" stop-color="var(--js-k1)"/>
+                  <stop offset="100%" stop-color="var(--js-k2)"/>
+                </radialGradient>
+              </defs>
+              <circle cx="90" cy="90" r="86" fill="var(--js-base)" stroke="var(--js-ring)" stroke-width="1.5"/>
+              <circle cx="90" cy="90" r="68" fill="var(--js-well)" stroke="var(--line)" stroke-width="1"/>
+              <line x1="90" y1="26" x2="90" y2="154" stroke="var(--line)" stroke-dasharray="3 3"/>
+              <line x1="26" y1="90" x2="154" y2="90" stroke="var(--line)" stroke-dasharray="3 3"/>
+              ${ticks}
+              <g id="joyKnob" transform="translate(90,90)">
+                <circle cx="0" cy="3" r="27" fill="rgba(0,0,0,0.22)"/>
+                <circle cx="0" cy="0" r="26" fill="url(#knobGrad)" stroke="rgba(255,255,255,0.35)" stroke-width="1.5"/>
+                <circle cx="0" cy="0" r="7" fill="rgba(255,255,255,0.85)"/>
+              </g>
+            </svg>
+          </div>
+
+          <div class="z-lever-wrap" style="${disabled ? 'pointer-events:none;' : ''}">
+            <span class="mono small muted">+Z</span>
+            <div class="z-track" id="zTrack" title="Dikey Z ekseni kolu">
+              <div class="z-thumb" id="zThumb"></div>
+            </div>
+            <span class="mono small muted">−Z</span>
+          </div>
+        </div>
+
+        <div id="keyJogBadge" style="text-align:center; font-size:11px; color:var(--muted); margin-top:-4px;">
+          ⌨ Ok Tuşları: Sürekli Jog • Shift: Hızlı
+        </div>
+
+        <div>
+          <div class="label" style="margin-bottom:5px;">Adım Mesafesi (Tıkla Git)</div>
+          <div class="seg" style="width:100%; display:grid; grid-template-columns:repeat(4,1fr);">
+            ${steps.map(s => `<button type="button" class="${Math.abs(step - s) < 0.001 ? 'on' : ''}" data-step="${s}">${s} mm</button>`).join('')}
+          </div>
+        </div>
+
+        <div class="step-pad">
+          <button class="btn btn-sm" data-stepdir="-1,1" ${disabled ? 'disabled' : ''}>↖</button>
+          <button class="btn btn-sm" data-stepdir="0,1" ${disabled ? 'disabled' : ''}>▲ +Y</button>
+          <button class="btn btn-sm" data-stepdir="1,1" ${disabled ? 'disabled' : ''}>↗</button>
+          <button class="btn btn-sm" data-stepdir="-1,0" ${disabled ? 'disabled' : ''}>◀ −X</button>
+          <button class="btn btn-sm" data-act="gotoZero" ${disabled ? 'disabled' : ''}>0,0</button>
+          <button class="btn btn-sm" data-stepdir="1,0" ${disabled ? 'disabled' : ''}>+X ▶</button>
+          <button class="btn btn-sm" data-stepdir="-1,-1" ${disabled ? 'disabled' : ''}>↙</button>
+          <button class="btn btn-sm" data-stepdir="0,-1" ${disabled ? 'disabled' : ''}>▼ −Y</button>
+          <button class="btn btn-sm" data-stepdir="1,-1" ${disabled ? 'disabled' : ''}>↘</button>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; padding-top:4px; border-top:1px dashed var(--line-soft);">
+          <button class="btn btn-sm" data-act="penUp" type="button" ${disabled ? 'disabled' : ''}>▲ Başlık Kaldır</button>
+          <button class="btn btn-sm" data-act="penDown" type="button" ${disabled ? 'disabled' : ''}>▼ Başlık İndir</button>
+        </div>
+
+        <button class="btn btn-sm ${b.motorsUnlocked ? 'btn-primary' : ''}" data-act="toggleMotors" type="button" ${disabled ? 'disabled' : ''}>
+          ${b.motorsUnlocked ? '🔒 Motorları Yeniden Kilitle' : '🔓 Motorları Serbest Bırak (Elle Taşı)'}
+        </button>
+      </div>
+    </section>`;
 }
 
-document.getElementById('macros').addEventListener('click', (e) => {
-  const b = e.target.closest('.macro');
-  if (!b || b.disabled) return;
-  /* Sayfa G-code değil, İNDEKS gönderiyor - komutu köprü çözüyor. */
-  post({ type: 'custom', index: Number(b.dataset.index) });
-});
+function bindHandlers() {
+  const root = $('#root');
 
-function render(msg) {
-  $('#conn').textContent = msg.connected ? 'bağlı' : 'bağlı değil';
-  $('#offline').classList.toggle('on', !msg.connected);
+  root.querySelectorAll('[data-act]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'action', name: b.dataset.act }));
+  });
+  root.querySelectorAll('[data-batch]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'batch', cmd: b.dataset.batch }));
+  });
+  root.querySelectorAll('[data-nav]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'nav', to: b.dataset.nav }));
+  });
+  root.querySelectorAll('[data-step]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'setStep', step: Number(b.dataset.step) }));
+  });
+  root.querySelectorAll('[data-stepdir]').forEach(b => {
+    b.addEventListener('click', () => {
+      const [sx, sy] = b.dataset.stepdir.split(',').map(Number);
+      const st = (state && state.batch && state.batch.stepMm) ? Number(state.batch.stepMm) : 10;
+      post({ type: 'jogStep', dx: sx * st, dy: sy * st, dz: 0, feed: 2400 });
+    });
+  });
 
-  /* Etiket ve renk köprüden geliyor - hangi durumun tehlikeli olduğuna
-     karar veren taraf sayfa değil. Ham enum adı msg.machineState'te duruyor. */
-  $('#mstate').textContent = msg.stateLabel || msg.machineState || '—';
-  const box = $('#stateBox');
-  for (const tone of ['running', 'alarm', 'unknown'])
-    box.classList.toggle(tone, msg.stateTone === tone);
+  const btnOrigin = $('#btnOpenOriginModal');
+  if (btnOrigin) btnOrigin.addEventListener('click', () => { $('#originModal').hidden = false; });
 
-  coord('#wx', msg.work && msg.work.x);
-  coord('#wy', msg.work && msg.work.y);
-  coord('#wz', msg.work && msg.work.z);
-  renderMacros(msg.buttons || [], !!(msg.flow && msg.flow.streaming));
-
-  coord('#mx', msg.machine && msg.machine.x);
-  coord('#my', msg.machine && msg.machine.y);
-  coord('#mz', msg.machine && msg.machine.z);
-
-  renderError(msg.error);
-  renderFlow(msg.flow || {});
-  renderOverride(msg['override'] || {});
-
-  /* Akış eylemlerinde "gönderildi" YAZILMIYOR - köprü de göndermiyor. Sonucu
-     durum söylüyor: iş başladıysa yukarıda "Çalışıyor" ve dolan bir çubuk var,
-     başlamadıysa "beklemede". İkisini birden yazmak, iş başlamamışken
-     "Gönderildi: start" demek olurdu; kullanıcı bunu bildirdi. */
-  if (msg.sent) status('Gönderildi: ' + msg.sent);
-  else status(msg.flow && msg.flow.streaming ? 'Çalışıyor.' : 'Hazır.');
+  bindAnalogDial();
+  bindZTrack();
 }
 
-/* Hata kod düzenleyicide de işaretleniyor ama Çalıştırma kipinde düzenleyici
-   gizli - o yüzden satır numarası BURADA yazılı olmalı, yoksa kullanıcı neyin
-   nerede patladığını göremez. */
-function renderError(e) {
-  const box = document.getElementById('err');
-  box.classList.toggle('on', !!(e && e.message));
-  if (!e || !e.message) return;
+function bindAnalogDial() {
+  const dial = $('#joyDial');
+  if (!dial) return;
+  const maxR = 42;
 
-  document.getElementById('errMsg').textContent = e.message;
-  document.getElementById('errWhere').textContent =
-    e.line ? 'satır ' + e.line : '';
+  function updateFromEvent(e) {
+    const rect = dial.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = e.clientX - cx;
+    let dy = e.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyVx = +(dx / maxR).toFixed(3);
+    joyVy = +(-dy / maxR).toFixed(3); // ekran Y tersi -> CNC +Y yukarı
+    updateJoystickVisual(dx, dy);
+  }
+
+  dial.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { dial.setPointerCapture(e.pointerId); } catch (_) {}
+    joyActive = true;
+    updateFromEvent(e);
+    post({ type: 'jogHold', vx: joyVx, vy: joyVy, vz: 0 });
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    heartbeatTimer = setInterval(() => {
+      if (!joyActive) return;
+      post({ type: 'jogHeartbeat' });
+      post({ type: 'jogHold', vx: joyVx, vy: joyVy, vz: 0 });
+    }, 120);
+  });
+
+  dial.addEventListener('pointermove', (e) => {
+    if (!joyActive) return;
+    updateFromEvent(e);
+  });
+
+  dial.addEventListener('pointerup', stopAllJog);
+  dial.addEventListener('pointercancel', stopAllJog);
+  dial.addEventListener('lostpointercapture', stopAllJog);
 }
 
-function renderFlow(f) {
-  const running = !!f.streaming;
-  $('#prog').classList.toggle('idle', !running);
+function bindZTrack() {
+  const track = $('#zTrack');
+  if (!track) return;
 
-  const pct = Number(f.percent) || 0;
-  set('#pct', running ? pct + '%' : (f.paused ? 'duraklatıldı' : 'beklemede'));
-  $('#barFill').style.width = pct + '%';
+  function updateZ(e) {
+    const rect = track.getBoundingClientRect();
+    const cy = rect.top + rect.height / 2;
+    const maxDy = (rect.height / 2) - 15;
+    let dy = Math.max(-maxDy, Math.min(maxDy, e.clientY - cy));
+    joyVz = +(-dy / maxDy).toFixed(3);
+    updateZThumbVisual(dy);
+  }
 
-  /* Toplam sıfırsa henüz kod yok - "0 / 0" yazmak bilgi değil gürültü. */
-  set('#lines', f.total ? (f.line || 0) + ' / ' + f.total + ' satır' : '—');
-  set('#elapsed', running ? 'geçen ' + clock(f.elapsed) : '—');
+  track.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { track.setPointerCapture(e.pointerId); } catch (_) {}
+    joyActive = true;
+    updateZ(e);
+    post({ type: 'jogHold', vx: 0, vy: 0, vz: joyVz });
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    heartbeatTimer = setInterval(() => {
+      if (!joyActive) return;
+      post({ type: 'jogHeartbeat' });
+      post({ type: 'jogHold', vx: 0, vy: 0, vz: joyVz });
+    }, 120);
+  });
 
-  /* Kalan süre köprüde null olabilir: ilk yüzdede ölçülen hız anlamsız.
-     Uydurmak yerine tire gösteriyoruz. */
-  set('#remaining', f.remaining === null || f.remaining === undefined
-    ? '—' : 'kalan ~' + clock(f.remaining));
+  track.addEventListener('pointermove', (e) => {
+    if (!joyActive) return;
+    updateZ(e);
+  });
+
+  track.addEventListener('pointerup', stopAllJog);
+  track.addEventListener('pointercancel', stopAllJog);
+  track.addEventListener('lostpointercapture', stopAllJog);
 }
 
-function renderOverride(o) {
-  set('#ovFeed', o.feed ? String(o.feed) : '—');
-  set('#ovSpindle', o.spindle ? String(o.spindle) : '—');
+function updateJoystickVisual(dx, dy) {
+  const knob = $('#joyKnob');
+  if (knob) knob.setAttribute('transform', `translate(${(90 + dx).toFixed(1)},${(90 + dy).toFixed(1)})`);
 
-  /* Yürürlükteki besleme/devir - override yüzdesinin ne demeye geldiğini
-     somutlaştırıyor. Sıfırsa gösterilmiyor: duran mil "0" olarak okunur ve
-     bir arıza gibi görünür. */
-  set('#curFeed', o.currentFeed ? '(' + o.currentFeed + ' mm/dk)' : '');
-  set('#curSpindle', o.currentSpindle ? '(' + o.currentSpindle + ' dev/dk)' : '');
+  const mag = Math.min(100, Math.round(Math.hypot(dx, dy) / 42 * 100));
+  const rd = $('#joyReadout');
+  if (rd) rd.textContent = mag > 5 ? `%${mag} HIZ` : 'HAZIR';
+
+  const deg = (Math.atan2(dy, dx) * 180 / Math.PI + 450) % 360;
+  const activeSector = mag > 15 ? Math.round(deg / 45) % 8 : -1;
+  document.querySelectorAll('.js-tick').forEach(t => {
+    t.classList.toggle('on', Number(t.dataset.dir) === activeSector);
+  });
 }
 
-function clock(seconds) {
-  const s = Math.max(0, Math.floor(Number(seconds) || 0));
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-  const two = (n) => String(n).padStart(2, '0');
-  return h ? h + ':' + two(m) + ':' + two(s % 60) : two(m) + ':' + two(s % 60);
+function updateZThumbVisual(dy) {
+  const th = $('#zThumb');
+  if (th) th.style.top = `calc(50% - 13px + ${dy.toFixed(1)}px)`;
 }
 
-/* İKİ AYRI YAZICI. Konum göstergesi sayıyı üç haneye yuvarlıyor; ilerleme ve
-   override alanları ise hazır METİN yazıyor ("12 / 340 satır"). Tek işlevle
-   ikisini yapmaya kalkışmak "12 / 340 satır" ifadesini Number() ile NaN'a
-   çevirirdi. */
-function coord(id, value) {
-  write(id, (value === undefined || value === null) ? '—' : Number(value).toFixed(3));
+function setTxt(sel, txt) {
+  const el = $(sel);
+  if (el && el.textContent !== txt) el.textContent = txt;
 }
 
-function set(id, text) { write(id, String(text)); }
+function updateLiveValues() {
+  if (!state) return;
+  const w = state.work || { x: 0, y: 0, z: 0 };
+  const m = state.machine || { x: 0, y: 0, z: 0 };
+  const f = state.flow || {};
+  const ov = state.override || {};
 
-function write(id, text) {
-  const el = $(id);
-  if (el.textContent !== text) el.textContent = text;
+  setTxt('#liveStateLbl', state.stateLabel || '—');
+  setTxt('#valWx', Number(w.x || 0).toFixed(2));
+  setTxt('#valWy', Number(w.y || 0).toFixed(2));
+  setTxt('#valWz', Number(w.z || 0).toFixed(2));
+  setTxt('#valMx', Number(m.x || 0).toFixed(2));
+  setTxt('#valMy', Number(m.y || 0).toFixed(2));
+  setTxt('#valMz', Number(m.z || 0).toFixed(2));
+  setTxt('#valOvFeed', (ov.feed || 100) + '%');
+
+  const bar = $('#liveBarFill');
+  if (bar) bar.style.width = Math.max(0, Math.min(100, f.percent || 0)) + '%';
+  setTxt('#livePctTag', (f.percent || 0) + '%');
+  setTxt('#liveLines', `${f.line || 0} / ${f.total || 0} satır`);
+  setTxt('#liveTiming', `${fmtSec(f.elapsed)} · kalan ${fmtSec(f.remaining)}`);
 }
 
 post({ type: 'load' });
 </script>
-
 </body>
 </html>

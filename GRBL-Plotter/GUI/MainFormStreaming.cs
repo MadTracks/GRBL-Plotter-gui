@@ -153,12 +153,19 @@ namespace GrblPlotter
         }
         private void OnRaiseStreamEvent(object sender, StreamEventArgs e)
         {
+            if (IsDisposed || Disposing) return;
+            if (InvokeRequired)
+            {
+                try { BeginInvoke(new EventHandler<StreamEventArgs>(OnRaiseStreamEvent), sender, e); } catch { }
+                return;
+            }
             // only notify if estimated process-time > notifier intervall
             bool notifierEnable = ((double)Properties.Settings.Default.notifierMessageProgressInterval < VisuGCode.gcodeExecutionSeconds / 60);
             if (isStreaming)
             {
                 UpdateProgressBar(e.CodeProgress, e.BuffProgress);
                 FeedWebRunFlow(e);
+                _webrun_bridge?.PushState();
 
                 if ((e.CodeProgress % 5) == 0)
                 {
@@ -291,10 +298,12 @@ namespace GrblPlotter
 
                 case GrblStreaming.setting:
                     UpdateGrblSettings(e.CodeLineSent);
+                    _webgrbl_bridge?.PushState();
                     if (_serial_form.FlagGrblSettingClick == true)
                     {
                         _serial_form.FlagGrblSettingClick = false;
-                        FormOpenGrblSetup(sender, e);
+                        if (uiMode == UiMode.All) FormOpenGrblSetup(sender, e);
+                        else FormOpenWebGrblSettings();
                     }
                     break;
 
@@ -331,6 +340,7 @@ namespace GrblPlotter
                     {
                         isStreaming = false;
                         UpdateControlEnables();
+                        _webrun_bridge?.NotifyConnectionLost();
                     }
 
                     if (lastErrorLine != e.CodeLineConfirmed)
@@ -408,7 +418,10 @@ namespace GrblPlotter
                         SaveStreamingStatus(0, "", "");
                         showPicBoxBgImage = false;                     // don't show background image anymore
                         pictureBox1.BackgroundImage = null;
+                        bool wasCheckOnly = isStreamingCheck;
                         ResetStreaming();
+                        if (!wasCheckOnly)
+                            _webrun_bridge?.NotifyCopyFinishedCleanly();
 
                         if (notifierEnable && !notifierUpdateMarkerFinish)    // just notify once
                         {
@@ -421,6 +434,17 @@ namespace GrblPlotter
                         }
                         _process_form?.Feedback("G-Code Stream", elapsed.ToString(@"hh\:mm\:ss"), true);
                     }
+                    else
+                    {
+                        ResetStreaming();
+                        if (_webrun_bridge != null)
+                        {
+                            _webrun_bridge.Streaming = false;
+                            _webrun_bridge.Paused = false;
+                            if (_webrun_bridge.Phase == "running") _webrun_bridge.Phase = "prepare";
+                            _webrun_bridge.PushState();
+                        }
+                    }
                     break;
 
                 case GrblStreaming.stop:
@@ -431,6 +455,8 @@ namespace GrblPlotter
                         delayedSend = 2;
 
                     _process_form?.Feedback("G-Code Stream", "", false);
+                    FeedWebRunFlow();
+                    _webrun_bridge?.PushState();
 
                     break;
 
@@ -449,6 +475,37 @@ namespace GrblPlotter
         {
             if (logStreaming) Logger.Trace("showToolChangeMessage");
             Console.Beep();
+
+            if (uiMode != UiMode.All && _webrun_bridge != null)
+            {
+                string webTool = "Yeni başlık / kalem";
+                string webHex = "";
+                if (LineIsInRange(signalShowToolExchangeLine))
+                {
+                    webTool = fCTBCode.Lines[signalShowToolExchangeLine];
+                    int c1 = webTool.IndexOf('(');
+                    if ((c1 > 0) && (c1 < (webTool.Length - 1)))
+                    {
+                        webTool = webTool.Substring(c1 + 1);
+                        if (webTool.EndsWith(")")) webTool = webTool.Substring(0, webTool.Length - 1);
+                    }
+                    int r1 = webTool.IndexOf('[');
+                    int r2 = webTool.IndexOf(']');
+                    if ((r1 >= 0) && (r2 > r1))
+                    {
+                        string hex = webTool.Substring(r1 + 1, r2 - r1 - 1).Trim();
+                        webTool = (webTool.Substring(0, r1) + webTool.Substring(r2 + 1)).Trim();
+                        if (int.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
+                            webHex = "#" + hex;
+                        else if (hex.StartsWith("#"))
+                            webHex = hex;
+                    }
+                }
+                Logger.Info("ShowToolChangeMessage (WebUI): {0} {1}", webTool, webHex);
+                _webrun_bridge.NotifyToolChangeRequired(webTool, webHex);
+                return;
+            }
+
             using (MessageForm f = new MessageForm())
             {
                 string tool = "No tool information";
@@ -748,6 +805,7 @@ namespace GrblPlotter
         private void ResetStreaming(bool updateCtrls = true)
         {
             isStreaming = false;
+            isStreamingPause = false;
             isStreamingCheck = false;
             ucStreaming.ResetProgress();
             ucStreaming.EnableButtonsStreaming(true);
@@ -760,6 +818,8 @@ namespace GrblPlotter
                 UpdateControlEnables();
                 pictureBox1.Invalidate();
             }
+            FeedWebRunFlow();
+            _webrun_bridge?.PushState();
             ControlPowerSaving.EnableStandby();
         }
         #endregion

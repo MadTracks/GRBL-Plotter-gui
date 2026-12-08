@@ -36,6 +36,8 @@
     <Reference Include="System.Core" />
     <Reference Include="System.Data" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Numerics" />
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.ServiceModel" />
@@ -133,6 +135,10 @@
     <Compile Include="TextGenerator.cs" />
     <Compile Include="ToolChanger.cs" />
     <Compile Include="ToolList.cs" />
+    <Compile Include="ToolTypeCatalog.cs" />
+    <Compile Include="SchemaModel.cs" />
+    <Compile Include="SchemaQrCodec.cs" />
+    <Compile Include="SchemaStore.cs" />
     <Compile Include="CameraModeChooser.cs" />
     <Compile Include="ShapeDetector.cs" />
     <Compile Include="StoredNumber.cs" />

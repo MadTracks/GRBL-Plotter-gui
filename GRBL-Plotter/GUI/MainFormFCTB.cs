@@ -877,6 +877,12 @@ namespace GrblPlotter
 
         public void ShowMessageForm(string text)
         {
+            if (uiMode != UiMode.All)
+            {
+                string clean = System.Text.RegularExpressions.Regex.Replace(text ?? "", "<[^>]+>", " ").Trim();
+                ShowWebNotice("Bilgi", clean, "info");
+                return;
+            }
             if (_message_form == null)
             {
                 _message_form = new MessageForm();

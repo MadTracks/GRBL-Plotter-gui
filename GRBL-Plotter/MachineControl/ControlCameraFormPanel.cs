@@ -1,22 +1,13 @@
-/*  Kamera penceresindeki web paneli - yerlestirme ve baglama.
+/*  Kamera penceresindeki modern WebUI paneli - yerlestirme ve baglama.
  *
- *  NE YAPIYOR: canli videonun SAGINA dar bir WebView2 sutunu koyuyor ve
- *  CameraBridge ile formu birbirine bagliyor. Gunluk yol orada; kalibrasyon
- *  sekmeleri (otomatik kip, manuel kip, ofsetler) native kaliyor - kodu
- *  tasimak zor degil, engel DOGRULAMA: o akislar gercek kamera + gercek
- *  makine ister.
+ *  NE YAPIYOR: eski ust menu (menuStripCamera), alt durum cubugu (statusStrip1),
+ *  sekme seridi (tabControl1) ve sag-tik menusunu gizleyerek pencereyi yalnizca
+ *  640x480 canli video kutusu + sagda 300px WebView2 kontrol sutunu haline
+ *  getirir.
  *
- *  VIDEONUN KONUMU VE BOYUTU DEGISMIYOR - bilerek. pictureBoxVideo 0,123
- *  konumunda 640x480 duruyor ve PictureBoxVideo_Click ham e.X / e.Y degerlerini
- *  cameraZeroFixX/Y'ye yaziyor, yani KALIBRASYON piksel koordinatlarina bagli.
- *  Kutuyu buyutmek ya da Dock=Fill yapmak, ogretilmis olcegi sessizce
- *  gecersiz kilardi. Panel icin form GENISLETILIYOR, video oldugu yerde kaliyor.
- *
- *  YERLESTIRME SIRASI ONEMLI: WinForms'ta z-duzeninde ARKADA olan (yuksek
- *  indeks) once yerlesir. Panel Controls'e eklenince en arkaya gider ve menuden
- *  once yerlesip menunun yerini de alirdi; SetChildIndex(0) ile en one alinarak
- *  EN SON yerlesmesi saglaniyor - yani menu ustu, durum cubugu alti aliyor,
- *  panel kalan sag seridi.
+ *  VIDEONUN BOYUTU DEGISMIYOR (640x480 sabit): cameraScaling piksel/mm oraninda
+ *  640x480'e gore saklanir. Yalnizca Location (8, 8) tasiniyor; fare tiklamalari
+ *  kontrol-goreli (e.X / e.Y / PointToClient) oldugu icin kalibrasyon bozulmaz.
  */
 
 using GrblPlotter.WebUI;
@@ -28,10 +19,13 @@ namespace GrblPlotter
 {
     public partial class ControlCameraForm : Form
     {
-        private const int PanelWidth = 280;
+        private const int PanelWidth = 306;
+        private const int VideoMargin = 8;
 
         private WebPanel cameraPanel;
         private CameraBridge cameraBridge;
+        private int lastReportedFps;
+        private bool advancedVisible;
 
         private void InstallCameraPanel()
         {
@@ -48,138 +42,149 @@ namespace GrblPlotter
                 if (reply != null) cameraPanel.Post(reply);
             };
 
-            /* WebView2 Runtime yoksa panel bos kalir. Uygulamanin geri kalani
-             * calismaya devam etmeli - kamera penceresi native sekmeleriyle
-             * zaten kullanilabilir. */
+            /* WebView2 Runtime yoksa klasik kontrole geri don ki pencere islevsiz kalmasin. */
             cameraPanel.RuntimeMissing += (s, err) =>
             {
                 Logger.Warn(err, "Kamera paneli acilamadi - WebView2 Runtime yok");
                 cameraPanel.Visible = false;
-                Widen(-PanelWidth);          // panel yoksa bos serit de kalmasin
+                RestoreLegacyCameraChrome();
             };
 
             cameraBridge.StateChanged += (s, json) => cameraPanel.Post(json);
 
-            cameraBridge.ShapeDetectionRequested += (s, on) => cBShapeDetection.Checked = on;
-            cameraBridge.ShowFilterRequested += (s, on) => cBShapeShowFilter.Checked = on;
-            cameraBridge.SimulateRequested += (s, on) => simulateCameraToolStripMenuItem.Checked = on;
-            cameraBridge.PresetRequested += (s, i) => comboBox1.SelectedIndex = i;
+            cameraBridge.ShapeDetectionRequested += (s, on) => { cBShapeDetection.Checked = on; PushCameraPanelState(lastReportedFps); };
+            cameraBridge.ShowFilterRequested += (s, on) => { cBShapeShowFilter.Checked = on; PushCameraPanelState(lastReportedFps); };
+            cameraBridge.SimulateRequested += (s, on) => { simulateCameraToolStripMenuItem.Checked = on; PushCameraPanelState(lastReportedFps); };
+            cameraBridge.PresetRequested += (s, i) => { if (i >= 0 && i < comboBox1.Items.Count) comboBox1.SelectedIndex = i; PushCameraPanelState(lastReportedFps); };
             cameraBridge.DeviceRequested += OnPanelDeviceRequested;
             cameraBridge.GoToShapeRequested += (s, e) => BtnAutoCenter_Click(this, EventArgs.Empty);
-            cameraBridge.AdvancedRequested += (s, on) => ShowAdvanced(on, remember: true);
+            cameraBridge.AdvancedRequested += (s, on) =>
+            {
+                advancedVisible = on;
+                Properties.Settings.Default.cameraShowAdvanced = on;
+                try { Properties.Settings.Default.Save(); } catch { }
+                PushCameraPanelState(lastReportedFps);
+            };
+            cameraBridge.MountRequested += OnPanelMountRequested;
+            cameraBridge.RotationRequested += OnPanelRotationRequested;
+            cameraBridge.ScalingRequested += OnPanelScalingRequested;
+            cameraBridge.OverlayRequested += (s, on) =>
+            {
+                showOverlayGraphicsToolStripMenuItem.Checked = on;
+                pictureBoxVideo.Invalidate();
+                PushCameraPanelState(lastReportedFps);
+            };
+            cameraBridge.TeachCrosshairRequested += (s, e) =>
+            {
+                setup = SetupType.SetToolPos;
+                SetToolStrip(Color.Yellow, "Nişangah merkezini belirlemek için görüntü üzerinde takım ucuna tıklayın.");
+                PushCameraPanelState(lastReportedFps);
+            };
 
-            Widen(PanelWidth);
+            advancedVisible = Properties.Settings.Default.cameraShowAdvanced;
+
+            ApplyModernCameraChrome();
+
             Controls.Add(cameraPanel);
-            Controls.SetChildIndex(cameraPanel, 0);   // en son yerlessin (yukaridaki nota bak)
+            Controls.SetChildIndex(cameraPanel, 0);
 
-            /* Kalibrasyon seridi varsayilan olarak KAPALI - "sade ekran" bu
-             * demek. Kullanicinin secimi ayarda saklaniyor; her acilista
-             * yeniden kapatmak, o seridi surekli kullanan birine eziyet olurdu. */
-            advancedTop = pictureBoxVideo.Top;
-            ShowAdvanced(Properties.Settings.Default.cameraShowAdvanced, remember: false);
-
-            /* StartAsync bilerek beklenmiyor: yapicida await edilemez ve panel
-             * hazir olana kadar form calismaya devam etmeli. Hazir olmayan
-             * panele Post sessizce yutuluyor (WebPanel.Post). */
             _ = cameraPanel.StartAsync();
         }
 
-        private int advancedTop;          // seridin acik halindeki video ust kenari
-        private bool advancedVisible = true;
-
-        /// <summary>
-        /// Kalibrasyon seridini (tabControl1) gosterir ya da gizler.
-        ///
-        /// VIDEO TASINIYOR, BOYUTU DEGISMIYOR - ayrim onemli. Tiklama
-        /// koordinatlari (MouseEventArgs.X ve PointToClient) KONTROL-GORELI,
-        /// yani kutuyu tasimak kalibrasyonu etkilemez; onu bozacak olan
-        /// BOYUT degisikligiydi, cunku cameraScaling piksel/mm oraninda
-        /// saklaniyor. Ilk yazista ikisini birden "dokunma" diye isaretlemistim,
-        /// gereginden fazla temkinliydi.
-        /// </summary>
-        private void ShowAdvanced(bool visible, bool remember)
+        private void ApplyModernCameraChrome()
         {
-            if (visible == advancedVisible) return;
-            advancedVisible = visible;
+            bool isDark = MainForm.IsSavedWebThemeDark();
+            BackColor = isDark ? ColorTranslator.FromHtml("#171923") : ColorTranslator.FromHtml("#d3d0c8");
 
-            /* Serit gizlenince video menunun hemen altina cikiyor; acilinca
-             * eski yerine donuyor. Fark kadar da pencere kisaliyor - yoksa
-             * altta bos gri bir serit kalirdi. */
-            int openTop = advancedTop;
-            int closedTop = menuStripCamera.Bottom + 3;
-            int delta = openTop - closedTop;
+            menuStripCamera.Visible = false;
+            statusStrip1.Visible = false;
+            tabControl1.Visible = false;
+            pictureBoxVideo.ContextMenuStrip = null;
 
-            tabControl1.Visible = visible;
-            pictureBoxVideo.Top = visible ? openTop : closedTop;
-            Heighten(visible ? delta : -delta);
+            /* Boyutu DEGISTIRMEDEN yalnizca sol-ust cerceveye yerlestir. */
+            pictureBoxVideo.Location = new Point(VideoMargin, VideoMargin);
 
-            if (remember)
-            {
-                Properties.Settings.Default.cameraShowAdvanced = visible;
-                Properties.Settings.Default.Save();
-            }
+            MinimumSize = Size.Empty;
+            MaximumSize = Size.Empty;
+            ClientSize = new Size(
+                pictureBoxVideo.Width + (VideoMargin * 2) + PanelWidth,
+                pictureBoxVideo.Height + (VideoMargin * 2));
+            MinimumSize = Size;
+            MaximumSize = Size;
         }
 
-        /// <summary>Yuksekligi degistirir; Widen ile ayni civileme sorunu.</summary>
-        private void Heighten(int delta)
+        private void RestoreLegacyCameraChrome()
         {
-            Size min = MinimumSize, max = MaximumSize;
-            if (delta > 0)
-            {
-                if (max.Height > 0) MaximumSize = new Size(max.Width, max.Height + delta);
-                if (min.Height > 0) MinimumSize = new Size(min.Width, min.Height + delta);
-            }
-            else
-            {
-                if (min.Height > 0) MinimumSize = new Size(min.Width, min.Height + delta);
-                if (max.Height > 0) MaximumSize = new Size(max.Width, max.Height + delta);
-            }
-            Height += delta;
-        }
-
-        /// <summary>
-        /// Pencereyi genisletir. MinimumSize ve MaximumSize DE degismeli:
-        /// bu form ikisi de 656x666 verilerek sabit boyuta CIVILENMIS, yani
-        /// yalnizca Width atamak sessizce geri kirpiliyor.
-        ///
-        /// OLCULDU: ilk yazista yalnizca Width degistirilmisti; pencere 656'da
-        /// kaldi, panel 280 aldi ve 640 genisligindeki video kutusu kesildi.
-        /// Ekranda "kamera sigmamis" gibi gorunuyordu ve sebebi buydu.
-        /// </summary>
-        private void Widen(int delta)
-        {
-            Size min = MinimumSize, max = MaximumSize;
-
-            /* Once tavani ac, sonra tabani - ters sirada Min > Max olur ve
-             * WinForms Max'i Min'e cekerek duzeltir, yani delta kaybolur. */
-            if (delta > 0)
-            {
-                if (max.Width > 0) MaximumSize = new Size(max.Width + delta, max.Height);
-                if (min.Width > 0) MinimumSize = new Size(min.Width + delta, min.Height);
-            }
-            else
-            {
-                if (min.Width > 0) MinimumSize = new Size(min.Width + delta, min.Height);
-                if (max.Width > 0) MaximumSize = new Size(max.Width + delta, max.Height);
-            }
-
-            Width += delta;
+            MinimumSize = Size.Empty;
+            MaximumSize = Size.Empty;
+            menuStripCamera.Visible = true;
+            statusStrip1.Visible = true;
+            tabControl1.Visible = true;
+            pictureBoxVideo.ContextMenuStrip = cmsPictureBox;
+            pictureBoxVideo.Location = new Point(0, 123);
+            ClientSize = new Size(640, 627);
         }
 
         private void OnPanelDeviceRequested(object sender, int index)
         {
-            if (videosources == null || index >= videosources.Count) return;
+            if (videosources == null || index < 0 || index >= videosources.Count) return;
             cameraIndex = (byte)index;
             cameraIndexName = videosources[index].Name;
             SelectCameraSource(cameraIndex, cameraResolutionX);
+            SaveCameraDependence();
+            PushCameraPanelState(lastReportedFps);
+        }
+
+        private void OnPanelMountRequested(object sender, int index)
+        {
+            if (index < 0 || index > (int)CameraMounting.MoveXYZ) return;
+            if (cameraMountToolStripMenuItem.DropDownItems.Count > index)
+            {
+                ToolStripCameraMount_SelectedIndexChanged(cameraMountToolStripMenuItem.DropDownItems[index], EventArgs.Empty);
+            }
+            else
+            {
+                CameraMount = (CameraMounting)index;
+                Properties.Settings.Default.cameraMount = index;
+                SetCameraMountDependence();
+                SaveCameraDependence();
+            }
+            PushCameraPanelState(lastReportedFps);
+        }
+
+        private void OnPanelRotationRequested(object sender, double deg)
+        {
+            cameraRotation = deg;
+            toolStripTextBox1.Text = deg.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            SaveCameraDependence();
+            pictureBoxVideo.Invalidate();
+            PushCameraPanelState(lastReportedFps);
+        }
+
+        private void OnPanelScalingRequested(object sender, double pxPerMm)
+        {
+            if (pxPerMm <= 0.001) return;
+            if (CameraMount == CameraMounting.Fix)
+            {
+                cameraScalingFix = pxPerMm;
+                Properties.Settings.Default.cameraScalingFix = pxPerMm;
+            }
+            else
+            {
+                cameraScalingXy = pxPerMm;
+                Properties.Settings.Default.cameraScalingXy = pxPerMm;
+            }
+            try { Properties.Settings.Default.Save(); } catch { }
+            pictureBoxVideo.Invalidate();
+            PushCameraPanelState(lastReportedFps);
         }
 
         /// <summary>
-        /// Paneli tazeler. Saniyede bir, durum cubugu ile ayni vurusta -
-        /// kameranin kendi temposundan bagimsiz, cunku panel kare gostermiyor.
+        /// Paneli tazeler. Saniyede bir, akis denetim zamanlayicisiyla ayni vurusta.
         /// </summary>
         private void PushCameraPanelState(int fps)
         {
+            lastReportedFps = fps;
             if (cameraBridge == null) return;
 
             cameraBridge.DeviceName = cameraIndexName ?? "";
@@ -195,12 +200,15 @@ namespace GrblPlotter
             cameraBridge.ShapeFound = shapeFound;
             cameraBridge.ShapeDiameterPx = 2 * lastShapeRadiusPx;
 
-            /* mm karsiligi olcege bagli ve olcek OGRETILEREK bulunuyor. Olcek
-             * yoksa mm degeri anlamsiz olurdu; 0 birakmak "bilmiyorum" demek. */
             double scale = (CameraMount == CameraMounting.Fix) ? cameraScalingFix : cameraScalingXy;
+            cameraBridge.ScalingPxPerMm = scale > 0 ? Math.Round(scale, 3) : 1.0;
             cameraBridge.ShapeDiameterMm = (scale > 0) ? (2 * lastShapeRadiusPx / scale) : 0;
 
+            cameraBridge.MountIndex = (int)CameraMount;
             cameraBridge.MountText = Localization.GetString(mountingText[(int)CameraMount]);
+            cameraBridge.RotationDeg = Math.Round(cameraRotation, 2);
+            cameraBridge.OverlayGraphics = showOverlayGraphicsToolStripMenuItem.Checked;
+            cameraBridge.StatusHint = toolStripStatusLabel1 != null ? (toolStripStatusLabel1.Text ?? "") : "";
             cameraBridge.Advanced = advancedVisible;
             cameraBridge.PushState();
         }

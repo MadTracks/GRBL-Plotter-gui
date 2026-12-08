@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kanvas Menüsü</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body {
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    display: flex; flex-direction: column;
+    padding: 5px; gap: 3px;
+  }
+  .menu-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 7px 10px; border: 0; border-radius: var(--radius);
+    background: transparent; color: var(--ink);
+    font: inherit; font-size: 12.5px; font-weight: 500;
+    cursor: pointer; text-align: left; width: 100%;
+  }
+  .menu-item:hover:not(:disabled) {
+    background: var(--accent-tint); color: var(--accent);
+  }
+  .menu-item:disabled { opacity: 0.42; cursor: not-allowed; }
+  .menu-item.danger:hover:not(:disabled) {
+    background: var(--alarm-tint); color: var(--alarm);
+  }
+  .menu-item kbd {
+    font-family: var(--font-mono); font-size: 10px; color: var(--muted-2);
+  }
+  .sep { height: 1px; background: var(--line-soft); margin: 2px 4px; }
+</style>
+</head>
+<body>
+<div id="list"></div>
+<script>
+const bridge = window.chrome && window.chrome.webview;
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type === 'state') render(msg);
+  });
+}
+
+function render(s) {
+  const isEd = s.mode === 'editor';
+  const hasCode = Boolean(s.hasCode);
+  const hasSel = Boolean(s.hasSelection);
+  const online = Boolean(s.connected);
+  const list = document.getElementById('list');
+
+  let html = `
+    <button class="menu-item" data-act="fit"><span>⤢ Ekrana Sığdır</span><kbd>Çift Tık</kbd></button>`;
+
+  if (isEd) {
+    html += `
+      <button class="menu-item" data-act="undo" ${!hasCode ? 'disabled' : ''}><span>↶ Geri Al</span><kbd>Ctrl+Z</kbd></button>
+      <button class="menu-item" data-act="paste"><span>📋 Panodan Yapıştır</span><kbd>Ctrl+V</kbd></button>
+      <div class="sep"></div>
+      <button class="menu-item" data-act="dupSel" ${!hasSel ? 'disabled' : ''}><span>⎘ Seçili Yolu Çoğalt</span></button>
+      <button class="menu-item danger" data-act="delSel" ${!hasSel ? 'disabled' : ''}><span>🗑 Seçili Yolu Sil</span></button>
+      <button class="menu-item" data-act="originMarker" ${!hasCode ? 'disabled' : ''}><span>⌖ İşaretli Noktayı (0,0) Yap</span></button>
+      <div class="sep"></div>
+      <button class="menu-item danger" data-act="clear" ${!hasCode ? 'disabled' : ''}><span>🧹 Kanvası Temizle</span></button>`;
+  } else {
+    html += `
+      <div class="sep"></div>
+      <button class="menu-item" data-act="moveToMarker" ${!online ? 'disabled' : ''}><span>⇥ Başlığı İşaretli Noktaya Götür</span></button>
+      <button class="menu-item" data-act="zeroAtMarker" ${!online ? 'disabled' : ''}><span>⌖ İşaretli Noktada XY Sıfırla</span></button>`;
+  }
+
+  list.innerHTML = html;
+  list.querySelectorAll('button[data-act]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'cmd', act: b.dataset.act }));
+  });
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') post({ type: 'close' });
+});
+
+post({ type: 'load' });
+</script>
+</body>
+</html>

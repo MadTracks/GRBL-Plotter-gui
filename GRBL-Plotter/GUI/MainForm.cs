@@ -152,11 +152,10 @@ namespace GrblPlotter
             currentDomain.UnhandledException += new UnhandledExceptionEventHandler(Application_UnhandledException);
 
             this.Icon = Properties.Resources.Icon;  // set icon
+            this.Opacity = 1.0;
 
-            // Attention: no MessageBox during splashScreen: never visible and application waits for action!
-            Logger.Info(culture, "▼▼▼▼▼▼▼▼▼▼ MainForm SplashScreen start");
-            _splashscreen = new Splashscreen();		// shows splash screen
-            _splashscreen.Show();                   // will be closed if SplashScreenTimer >= 1500
+            /* Eski WinForms Splashscreen kaldirildi; dogrudan modern arayuz acilir. */
+            Logger.Info(culture, "▼▼▼▼▼▼▼▼▼▼ MainForm Direct Start (No Legacy Splash)");
 
             if (Properties.Settings.Default.ctrlUpgradeRequired)		// check if Update of settings are needed
             {
@@ -244,25 +243,30 @@ namespace GrblPlotter
             ImageGenerator.ProgressSource = _ => { };
             InstallModeSwitch();        // Faz 6: Hazirlik / Calistirma kipleri
 
-            if (Properties.Settings.Default.guiCheckUpdate)
+            /* Otomatik yeni surum kontrolu ("Check for new GRBL-Plotter...") ve alt cubuk
+             * bildirimi kaldirildi; yalnizca Klasik gorunumde aciksa calisir. */
+            if (uiMode == UiMode.All && Properties.Settings.Default.guiCheckUpdate)
             {
                 StatusStripSet(2, Localization.GetString("statusStripeCheckUpdate"), Color.LightGreen);
-                CheckUpdate.CheckVersion(false, Properties.Settings.Default.guiLastEndReason);     // check Update
+                CheckUpdate.CheckVersion(false, Properties.Settings.Default.guiLastEndReason);
             }
             UserControlsMainFormLoad();     // apply visible height
 
             mainTimerCount = 0;
+            SplashScreenTimer.Interval = 50;
             SplashScreenTimer.Enabled = true;
             SplashScreenTimer.Stop();
-            SplashScreenTimer.Start();  // 1st event after 1500
+            SplashScreenTimer.Start();
             CbAddGraphic_CheckedChanged(sender, e);
         }
 
+        private bool startupSerialInitialized = false;
         private void SplashScreenTimer_Tick(object sender, EventArgs e)
         {
-            if (_splashscreen != null)          // 2nd occurance, hide splashscreen windows
+            if (!startupSerialInitialized)
             {
-                this.Opacity = 100;
+                startupSerialInitialized = true;
+                this.Opacity = 1.0;
 
                 if (_serial_form == null)
                 {
@@ -279,11 +283,23 @@ namespace GrblPlotter
                         else _serial_form3.Show();
                     }
                     _serial_form = new ControlSerialForm("COM CNC", 1, _serial_form2, _serial_form3);
-                    if (showFormInFront) _serial_form.Show(this);
-                    else _serial_form.Show();
+                    if (uiMode == UiMode.All)
+                    {
+                        if (showFormInFront) _serial_form.Show(this);
+                        else _serial_form.Show();
+                    }
+                    else
+                    {
+                        _serial_form.InitializeHeadless();
+                    }
 
                     _serial_form.Connection.RaisePosEvent += OnRaisePosEvent;
                     _serial_form.Connection.RaiseStreamEvent += OnRaiseStreamEvent;
+
+                    if (uiMode != UiMode.All && !Grbl.isConnected && connectionBridge != null)
+                    {
+                        _ = connectionBridge.TrySilentAutoConnectAsync(2200);
+                    }
                 }
 
                 if (Properties.Settings.Default.ctrlUseSerialDIY)
@@ -303,7 +319,7 @@ namespace GrblPlotter
                     LoadFiles(args, 1);
 
                 SplashScreenTimer.Stop();
-                SplashScreenTimer.Interval = 2000;
+                SplashScreenTimer.Interval = 50;
                 SplashScreenTimer.Start();
                 ResetStreaming(false);
                 timerUpdateControls = true;
@@ -360,6 +376,10 @@ namespace GrblPlotter
             Properties.Settings.Default.guiLastEnd = DateTime.Now.Ticks;
             Logger.Trace("Save Split2:{0}", splitContainer2.SplitterDistance);
             SaveSettings();
+            if (_serial_form != null && _serial_form.HeadlessBackgroundMode)
+            {
+                _serial_form.ShutdownHeadless();
+            }
 
             WindowState = FormWindowState.Normal;
             ControlPowerSaving.EnableStandby();

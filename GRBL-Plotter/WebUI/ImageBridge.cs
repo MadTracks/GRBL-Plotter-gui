@@ -1,15 +1,14 @@
-/*  Web goruntu ekrani ile ImageGenerator arasindaki kopru.
+/*  Web goruntu ekrani ile ImageGenerator & Potrace vektorlestirme arasindaki kopru.
  *
- *  DIGERLERINDEN FARKI: bu kopru GORUNTU tasiyor. Sayfa dosya sistemine
- *  erisemez, o yuzden dosyayi uygulama aciyor; onizleme de geri yonde PNG olarak
- *  gidiyor (data URI). Olculdu: 800x800 bir onizlemeyi PNG'ye cevirmek 7 ms ve
- *  124 KB base64 - kaydirici basina yeniden gondermek karsilanabilir.
+ *  Hem disaridan dosya surukleme / Sema Duzenleyici dosya secimi / Pano yapistirma
+ *  ile onceden yuklenmis goruntuleri alir, hem de kendi icinden dosya acabilir.
  *
- *  IKI ADIM AYRI: "duzelt" (Preprocess) ve "uret" (GenerateHorizontal/Height).
- *  Kullanici kaydiricilari oynatirken yalnizca birincisi kosuyor; uretim pahali
- *  ve yalnizca dugmeye basinca calisiyor.
+ *  Uc uretim kipi destekler:
+ *    1. "vector"  — Potrace Vektor Kontur (Cutter-Plotter bicak kesimi ve kalem cizimi icin ideal)
+ *    2. "engrave" — Yatay tarama cizgisi / gravur (ImageGenerator.GenerateHorizontal)
+ *    3. "relief"  — Z derinlik / kabartma (ImageGenerator.GenerateHeight)
  *
- *  DIKKAT - KULTUR: sayfadan gelen sayilar nokta ondalikli, donusum
+ *  DIKKAT - KULTUR: sayfadan gelen sayilar nokta ondalikli, donusum her yerde
  *  InvariantCulture (CLAUDE.md, degismez #4).
  */
 
@@ -24,21 +23,71 @@ using System.Windows.Forms;
 
 namespace GrblPlotter.WebUI
 {
-    internal sealed class ImageBridge
+    internal sealed class ImageBridge : IDisposable
     {
         private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
 
-        /// <summary>Uretim bitti, G-code Graphic.GCode icinde hazir.</summary>
+        /// <summary>Uretim bitti, G-code LastGCode / Graphic.GCode icinde hazir.</summary>
         public event EventHandler Generated;
+        public event EventHandler CloseRequested;
 
         private Bitmap loadedImage;
+        private string loadedName = "";
+        private string loadedFilePath = "";
+        private string lastGeneratedCode = "";
 
-        /// <summary>
-        /// Onizlemenin en uzun kenari. Buyutmenin faydasi yok - ekranda zaten
-        /// kucultulerek gosteriliyor - ama maliyeti var: 1600 px'de kodlama
-        /// 26 ms ve 474 KB, 800'de 7 ms ve 124 KB.
-        /// </summary>
         private const int PreviewMaxSide = 800;
+
+        public string SourceFilePath => loadedFilePath;
+        public string SourceName => loadedName;
+        public string LastGCode => lastGeneratedCode ?? "";
+        public bool LastWasVector { get; private set; }
+
+        /// <summary>Ana pencereden suruklenen veya secilen goruntu dosyasini on-yukler.</summary>
+        public bool LoadExternalFile(string filePath)
+        {
+            if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+                return false;
+
+            try
+            {
+                Bitmap opened;
+                using (Image raw = Image.FromFile(filePath))
+                {
+                    opened = new Bitmap(raw);
+                }
+                loadedImage?.Dispose();
+                loadedImage = opened;
+                loadedFilePath = filePath;
+                loadedName = Path.GetFileName(filePath);
+                return true;
+            }
+            catch (Exception err)
+            {
+                Logger.Warn(err, "Harici goruntu yuklenemedi: {0}", filePath);
+                return false;
+            }
+        }
+
+        /// <summary>Panodan (Ctrl+V) veya URL'den gelen Bitmap nesnesini on-yukler.</summary>
+        public bool LoadExternalBitmap(Bitmap bitmap, string displayName = "Pano Görüntüsü")
+        {
+            if (bitmap == null) return false;
+            try
+            {
+                Bitmap copy = new Bitmap(bitmap);
+                loadedImage?.Dispose();
+                loadedImage = copy;
+                loadedFilePath = "";
+                loadedName = string.IsNullOrWhiteSpace(displayName) ? "Pano Görüntüsü" : displayName;
+                return true;
+            }
+            catch (Exception err)
+            {
+                Logger.Warn(err, "Bitmap on-yuklenemedi");
+                return false;
+            }
+        }
 
         public string Handle(string json)
         {
@@ -58,6 +107,9 @@ namespace GrblPlotter.WebUI
                     case "open": return js.Serialize(OpenImage());
                     case "adjust": return js.Serialize(Adjust(Payload(msg)));
                     case "generate": return js.Serialize(Generate(Payload(msg)));
+                    case "close":
+                        CloseRequested?.Invoke(this, EventArgs.Empty);
+                        return null;
                     default: return null;
                 }
             }
@@ -77,48 +129,56 @@ namespace GrblPlotter.WebUI
 
         private Dictionary<string, object> BuildState()
         {
-            return new Dictionary<string, object>
+            var dict = new Dictionary<string, object>
             {
                 { "type", "state" },
                 { "hasImage", loadedImage != null },
+                { "defaultMode", DeviceProfile.SelectedDevice == DeviceSelection.Plotter ? "vector" : "engrave" },
                 { "device", new Dictionary<string, object> {
                     { "name", DeviceProfile.GetSelectedDeviceName() },
                     { "toolDiameter", DeviceProfile.GetActualToolDiameter() } } }
             };
+
+            if (loadedImage != null)
+            {
+                double aspect = loadedImage.Width > 0 ? (double)loadedImage.Height / loadedImage.Width : 1.0;
+                dict["initialImage"] = new Dictionary<string, object>
+                {
+                    { "name", loadedName },
+                    { "width", loadedImage.Width },
+                    { "height", loadedImage.Height },
+                    { "suggestedHeightMm", Math.Round(100.0 * aspect, 1) },
+                    { "preview", DataUri(loadedImage) }
+                };
+            }
+            return dict;
         }
 
-        /// <summary>
-        /// Dosyayi UYGULAMA aciyor: sayfa dosya sistemine erisemez ve erismemeli.
-        /// Iptal edilirse hata degil, sessiz donus.
-        /// </summary>
         private Dictionary<string, object> OpenImage()
         {
             using (OpenFileDialog dialog = new OpenFileDialog())
             {
-                dialog.Filter = "Görüntü|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff|Tüm dosyalar|*.*";
+                dialog.Filter = "Görüntü (*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff|Tüm dosyalar|*.*";
                 if (dialog.ShowDialog() != DialogResult.OK)
                     return new Dictionary<string, object> { { "type", "opened" }, { "ok", false } };
 
-                Bitmap opened;
-                try { opened = new Bitmap(Image.FromFile(dialog.FileName)); }
-                catch (Exception err)
+                if (!LoadExternalFile(dialog.FileName))
+                    return Failed("görüntü açılamadı");
+
+                double aspect = loadedImage.Width > 0 ? (double)loadedImage.Height / loadedImage.Width : 1.0;
+                return new Dictionary<string, object>
                 {
-                    Logger.Warn(err, "Goruntu acilamadi: {0}", dialog.FileName);
-                    return Failed("görüntü açılamadı: " + err.Message);
-                }
-
-                loadedImage?.Dispose();
-                loadedImage = opened;
-
-                return new Dictionary<string, object> {
-                    { "type", "opened" }, { "ok", true },
-                    { "name", Path.GetFileName(dialog.FileName) },
-                    { "width", opened.Width }, { "height", opened.Height },
-                    { "preview", DataUri(opened) } };
+                    { "type", "opened" },
+                    { "ok", true },
+                    { "name", loadedName },
+                    { "width", loadedImage.Width },
+                    { "height", loadedImage.Height },
+                    { "suggestedHeightMm", Math.Round(100.0 * aspect, 1) },
+                    { "preview", DataUri(loadedImage) }
+                };
             }
         }
 
-        /// <summary>Renk duzeltmelerini uygular ve yeni onizlemeyi doner.</summary>
         private Dictionary<string, object> Adjust(Dictionary<string, object> p)
         {
             if (loadedImage == null) return Failed("önce bir görüntü açın");
@@ -136,16 +196,15 @@ namespace GrblPlotter.WebUI
             if (loadedImage == null) return Failed("önce bir görüntü açın");
             if (p == null) return Failed("istek boş");
 
+            string mode = Text(Get(p, "mode"), Flag(p, "relief", false) ? "relief" : "engrave");
+            if (mode == "vector")
+            {
+                return GenerateVectorContour(p);
+            }
+
+            LastWasVector = false;
             ImageGeneratorRequest request = BuildRequest(p);
 
-            /* UC ADIM, sirasi onemli:
-             *   1. duzeltmeler         -> adjustedImage / resultImage
-             *   2. arac haritasi       -> resultToolNrArray
-             *   3. uretim
-             *
-             * 2. adimi ilk yazista atlamistim ve uretim ilk pikselde null'a
-             * dustu. Eski formda da ayri bir cagri; ApplyColorCorrections onu
-             * DOLDURMUYOR. */
             ImageGenerator.Preprocess(request, "web");
 
             short[,] toolMap = null;
@@ -155,7 +214,7 @@ namespace GrblPlotter.WebUI
             request.AdjustedImage = ImageGenerator.AdjustedImage;
             request.ResultToolNrArray = toolMap ?? ImageGenerator.ResultToolNrArray;
 
-            if (Flag(p, "relief", false))
+            if (mode == "relief" || Flag(p, "relief", false))
                 ImageGenerator.GenerateHeight(request, request.PixelArt);
             else
                 ImageGenerator.GenerateHorizontal(request, false, request.PixelArt);
@@ -163,18 +222,80 @@ namespace GrblPlotter.WebUI
             string gcode = ImageGenerator.ImageGCode ?? "";
             if (gcode.Length == 0) return Failed("üretim boş sonuç verdi");
 
+            lastGeneratedCode = gcode;
             Generated?.Invoke(this, EventArgs.Empty);
+
+            if (Flag(p, "closeAfter", false))
+                CloseRequested?.Invoke(this, EventArgs.Empty);
 
             return new Dictionary<string, object> {
                 { "type", "generated" }, { "ok", true },
                 { "lines", gcode.Split('\n').Length } };
         }
 
-        /// <summary>Son uretilen G-code - MainForm bunu ekliyor.</summary>
-        public string LastGCode { get { return ImageGenerator.ImageGCode ?? ""; } }
+        private Dictionary<string, object> GenerateVectorContour(Dictionary<string, object> p)
+        {
+            LastWasVector = true;
+            ImageGeneratorRequest req = BuildRequest(p);
+            ImageGenerator.Preprocess(req, "web");
+            Bitmap sourceBmp = ImageGenerator.ResultImage ?? ImageGenerator.AdjustedImage ?? loadedImage;
+
+            var s = Properties.Settings.Default;
+            bool prevSetWidth = s.importVectorizeSetWidthOfImage;
+            decimal prevWidth = s.importPDNWidth;
+            bool prevPotrace = s.importVectorizeAlgorithmPoTrace;
+            bool prevAuto = s.importVectorizeAutomatic;
+            decimal prevThreshold = s.importVectorizeThreshold;
+
+            string tempPng = Path.Combine(Path.GetTempPath(), "grblplotter-webvec-" + Guid.NewGuid().ToString("N") + ".png");
+            try
+            {
+                s.importVectorizeSetWidthOfImage = true;
+                s.importPDNWidth = Math.Max(1m, Dec(p, "width", 100m));
+                s.importVectorizeAlgorithmPoTrace = true;
+                s.importVectorizeAutomatic = !Flag(p, "blackWhite", false);
+                int bw = (int)Num(p, "bwThreshold", 128);
+                s.importVectorizeThreshold = Math.Max(1m, Math.Min(99m, Math.Round(bw * 100m / 255m, 0)));
+
+                using (var clone = new Bitmap(sourceBmp))
+                {
+                    clone.Save(tempPng, ImageFormat.Png);
+                }
+
+                GCodeFromPDNJson.ConvertFromFile(tempPng, null, null);
+                string gcode = Graphic.GCode != null ? Graphic.GCode.ToString() : "";
+                if (string.IsNullOrWhiteSpace(gcode))
+                    return Failed("vektör kontur bulunamadı — parlaklık veya S/B eşiğini değiştirip tekrar deneyin");
+
+                lastGeneratedCode = gcode;
+                Generated?.Invoke(this, EventArgs.Empty);
+
+                if (Flag(p, "closeAfter", false))
+                    CloseRequested?.Invoke(this, EventArgs.Empty);
+
+                return new Dictionary<string, object>
+                {
+                    { "type", "generated" },
+                    { "ok", true },
+                    { "lines", gcode.Split('\n').Length }
+                };
+            }
+            finally
+            {
+                s.importVectorizeSetWidthOfImage = prevSetWidth;
+                s.importPDNWidth = prevWidth;
+                s.importVectorizeAlgorithmPoTrace = prevPotrace;
+                s.importVectorizeAutomatic = prevAuto;
+                s.importVectorizeThreshold = prevThreshold;
+                try { if (File.Exists(tempPng)) File.Delete(tempPng); } catch { }
+            }
+        }
 
         private ImageGeneratorRequest BuildRequest(Dictionary<string, object> p)
         {
+            string mode = Text(Get(p, "mode"), Flag(p, "relief", false) ? "relief" : "engrave");
+            bool isRelief = (mode == "relief") || Flag(p, "relief", false);
+
             ImageGeneratorRequest request = new ImageGeneratorRequest
             {
                 OriginalImage = loadedImage,
@@ -190,7 +311,7 @@ namespace GrblPlotter.WebUI
                 BWThreshold = (int)Num(p, "bwThreshold", 128),
 
                 Grayscale = Flag(p, "grayscale", true),
-                BlackWhiteEnable = Flag(p, "blackWhite", false),
+                BlackWhiteEnable = Flag(p, "blackWhite", mode == "vector"),
                 Posterize = Flag(p, "posterize", false),
                 FilterEdge = Flag(p, "filterEdge", false),
                 FilterHistogram = Flag(p, "filterHistogram", false),
@@ -213,9 +334,9 @@ namespace GrblPlotter.WebUI
                 STop = Dec(p, "sTop", 1000),
                 SBottom = Dec(p, "sBottom", 0),
 
-                StartGrayZ = Flag(p, "relief", false),
-                StartGrayS = !Flag(p, "relief", false),
-                LaserOnly = !Flag(p, "relief", false),
+                StartGrayZ = isRelief,
+                StartGrayS = !isRelief,
+                LaserOnly = !isRelief,
                 EngravingLine = true,
                 EngravingPattern1 = true,
                 Outline = Flag(p, "outline", true),
@@ -228,11 +349,6 @@ namespace GrblPlotter.WebUI
             return request;
         }
 
-        /// <summary>
-        /// Gri deger haritasi 0..255 arasi TAM dolu olmali - motor dogrudan
-        /// indeksliyor ve eksikse aralik disina dusuyor. Uygulamadaki renk analizi
-        /// de boyle kuruyor.
-        /// </summary>
         private static List<GrayProp> FullGrayMap()
         {
             List<GrayProp> map = new List<GrayProp>();
@@ -240,11 +356,6 @@ namespace GrblPlotter.WebUI
             return map;
         }
 
-        /// <summary>
-        /// Bitmap'i sayfanin dogrudan gosterebilecegi bir data URI'ye cevirir.
-        /// Uzun kenar PreviewMaxSide'a indiriliyor: buyugunu gondermek yalnizca
-        /// maliyet, ekranda zaten kucultulerek ciziliyor.
-        /// </summary>
         private static string DataUri(Bitmap source)
         {
             if (source == null) return "";
@@ -282,7 +393,7 @@ namespace GrblPlotter.WebUI
         private static object Get(Dictionary<string, object> p, string key)
         {
             object value;
-            return p.TryGetValue(key, out value) ? value : null;
+            return p != null && p.TryGetValue(key, out value) ? value : null;
         }
 
         private static string Text(object raw, string fallback = "")
@@ -305,7 +416,7 @@ namespace GrblPlotter.WebUI
             object raw = Get(p, key);
             if (raw == null) return fallback;
             double parsed;
-            return double.TryParse(Text(raw), NumberStyles.Float,
+            return double.TryParse(Text(raw).Replace(',', '.'), NumberStyles.Float,
                                    CultureInfo.InvariantCulture, out parsed) ? parsed : fallback;
         }
 
@@ -314,8 +425,14 @@ namespace GrblPlotter.WebUI
             object raw = Get(p, key);
             if (raw == null) return fallback;
             decimal parsed;
-            return decimal.TryParse(Text(raw), NumberStyles.Float,
+            return decimal.TryParse(Text(raw).Replace(',', '.'), NumberStyles.Float,
                                     CultureInfo.InvariantCulture, out parsed) ? parsed : fallback;
+        }
+
+        public void Dispose()
+        {
+            loadedImage?.Dispose();
+            loadedImage = null;
         }
     }
 }

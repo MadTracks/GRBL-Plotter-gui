@@ -6,78 +6,165 @@
 <title>GRBL-Plotter</title>
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js"></script>
 <style>
-  /* Bant ana pencerede 56 px yüksekliğe sabitlenmiş bir ada. Kendi içinde
-     kaydırma YOK: dar pencerede öncelik sırası dosya adı > durum > kip.
-     Kip anahtarı asla kısalmıyor - tıklanamayan bir anahtar bandın tek
-     işlevini yok ederdi. */
   html, body { height: 100%; overflow: hidden; }
   body {
-    display: flex; align-items: center; gap: 18px; padding: 0 16px;
-    background: var(--panel); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 14px; padding: 0 14px;
+    background: var(--band-bg); border-bottom: 1px solid var(--line);
     user-select: none; cursor: default;
   }
 
-  .brand { font-weight: 600; font-size: 14px; flex-shrink: 0; }
-
-  .modes { display: flex; padding: 3px; background: var(--surface); border-radius: 4px; gap: 3px; flex-shrink: 0; }
-  .modes button {
-    padding: 6px 16px; border: 0; border-radius: 3px; background: transparent;
-    font: inherit; font-weight: 500; color: var(--muted); cursor: pointer;
+  .brand {
+    display: flex; align-items: center; gap: 8px;
+    font-family: var(--font-mono); font-weight: 700; font-size: 12px;
+    letter-spacing: 0.08em; text-transform: uppercase; flex-shrink: 0;
   }
-  .modes button:hover { color: var(--ink); }
-  .modes button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+  .brand-led {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 6px var(--accent);
+  }
 
-  .spacer { flex-grow: 1; min-width: 8px; }
+  .steps {
+    display: flex; align-items: center; padding: 3px; gap: 4px;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius-group); box-shadow: var(--sh-well);
+    flex-shrink: 0;
+  }
+  .step {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 12px; border: 0; border-radius: calc(var(--radius) - 1px);
+    background: transparent; color: var(--muted);
+    font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+    letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer;
+  }
+  .step:hover:not(:disabled) { color: var(--ink); }
+  .step:disabled { opacity: 0.45; cursor: not-allowed; }
+  .step .n {
+    width: 17px; height: 17px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 10px; border: 1px solid var(--line-strong);
+    color: var(--muted); background: var(--panel);
+  }
+  .step[aria-pressed="true"] {
+    background: linear-gradient(180deg, #3b3935, #1f1e1c);
+    color: #fff; box-shadow: var(--sh-btn-dark);
+  }
+  :root[data-theme="dark"] .step[aria-pressed="true"] {
+    background: linear-gradient(145deg, var(--js-k1), var(--accent-hover));
+    box-shadow: var(--sh-btn-pri);
+  }
+  .step[aria-pressed="true"] .n {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+  .step.done .n {
+    background: var(--ok); border-color: var(--ok); color: #fff;
+  }
 
-  /* Cihaz seçimi kip anahtarından AYRI bir eksen: kip "ne yapıyorum",
-     cihaz "hangi makineyle". Aynı görünümde iki segment şeridi ikisini
-     karıştırırdı, o yüzden bu bir açılır liste ve sağda duruyor. */
-  .device { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
-  .device label { color: var(--muted); font-size: 12px; }
+  .mode-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: var(--radius);
+    background: var(--accent-tint); border: 1px solid var(--accent);
+    color: var(--accent); font-family: var(--font-mono);
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  .spacer { flex-grow: 1; min-width: 6px; }
+
+  .active-job {
+    display: flex; align-items: center; gap: 7px;
+    color: var(--ink); min-width: 0; flex-shrink: 1;
+    font-size: 12.5px; font-weight: 500;
+  }
+  .active-job .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .active-job.empty { color: var(--muted-2); font-style: italic; font-weight: 400; }
+
+  .device { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .device label { color: var(--muted); font-size: 11px; font-family: var(--font-mono); text-transform: uppercase; }
   .device select {
-    font: inherit; font-size: 12px; color: var(--ink); padding: 4px 6px;
+    font: inherit; font-size: 12px; color: var(--ink); padding: 4px 7px;
     border: 1px solid var(--line); border-radius: var(--radius);
-    background: var(--panel); cursor: pointer;
+    background: var(--canvas-bg); cursor: pointer;
   }
-  .device select:focus { outline: none; border-color: var(--accent); }
-  .device[hidden] { display: none; }
 
-  .file {
-    display: flex; align-items: center; gap: 7px; color: var(--muted);
-    min-width: 0; flex-shrink: 1;
+  .theme-btn {
+    padding: 5px 9px; font-family: var(--font-mono); font-size: 11px;
+    letter-spacing: 0.03em; flex-shrink: 0;
   }
-  .file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .file.empty { color: var(--muted-2); font-style: italic; }
 
-  .conn { flex-shrink: 0; }
+  .conn {
+    cursor: pointer; flex-shrink: 0; max-width: 240px;
+    transition: border-color 0.12s ease, filter 0.08s ease;
+  }
+  .conn #connText {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .conn:hover { border-color: var(--accent); filter: brightness(1.03); }
+
+  /* Küçük çözünürlük & yüksek DPI ölçekleme koruması (metin çakışmasını önler) */
+  @media (max-width: 1140px) {
+    body { gap: 8px; padding: 0 10px; }
+    .step { padding: 5px 9px; gap: 5px; font-size: 10.5px; }
+    .conn { max-width: 175px; }
+  }
+  @media (max-width: 940px) {
+    .brand span:last-child { display: none; }
+    .active-job svg { display: none; }
+    .mode-pill { padding: 3px 7px; font-size: 10px; }
+    .conn { max-width: 140px; }
+  }
+  @media (max-width: 760px) {
+    .active-job { display: none; }
+    .step span:last-child { font-size: 10px; }
+  }
 </style>
 </head>
 <body>
 
-<div class="brand">GRBL-Plotter</div>
-
-<div class="modes" id="modes">
-  <button data-mode="all" aria-pressed="false">Tümü</button>
-  <button data-mode="prepare" aria-pressed="false">Hazırlık</button>
-  <button data-mode="run" aria-pressed="false">Çalıştırma</button>
+<div class="brand">
+  <span class="brand-led"></span>
+  <span>GRBL-Plotter</span>
 </div>
 
+<button class="btn theme-btn" id="toolsBtn" type="button" title="Dosya, Üreticiler, Makine ve Gelişmiş Araçlar">☰ ARAÇLAR</button>
+
+<div class="steps" id="steps">
+  <button class="step" data-mode="schemas" aria-pressed="false">
+    <span class="n">1</span><span>Şemalar</span>
+  </button>
+  <button class="step" data-mode="preview" id="btnPreviewStep" aria-pressed="false">
+    <span class="n">2</span><span>Önizleme</span>
+  </button>
+  <button class="step" data-mode="run" id="btnRunStep" aria-pressed="false">
+    <span class="n">3</span><span>Çalıştır</span>
+  </button>
+</div>
+
+<span class="mode-pill" id="editorPill" hidden>✎ Şema Düzenleyici</span>
+<button class="btn btn-sm" id="legacyBackBtn" hidden title="Operatör Şema ekranına dön">← Şemalara Dön</button>
+
 <span class="spacer"></span>
+
+<div class="active-job empty" id="jobBox" title="">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+    <path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M13 3v6h6"/>
+  </svg>
+  <span class="name" id="jobName">şema seçilmedi</span>
+  <span class="tag warn" id="dirtyBadge" hidden>● değiştirildi</span>
+</div>
 
 <div class="device" id="device" hidden>
   <label for="deviceSelect">Cihaz</label>
   <select id="deviceSelect"></select>
 </div>
 
-<div class="file empty" id="file" title="">
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-    <path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M13 3v6h6"/>
-  </svg>
-  <span id="fileName">dosya yok</span>
-</div>
+<button class="btn theme-btn" id="themeBtn" title="Açık Donanım (Yön T) / Koyu (Yön D) tema değiştir">☀ T</button>
 
-<span class="chip conn" id="conn"><span class="dot"></span><span id="connText">—</span></span>
+<button class="chip conn" id="conn" type="button" title="Bağlantı ayarlarını açmak için tıklayın">
+  <span class="dot"></span>
+  <span id="connText">—</span>
+</button>
 
 <script>
 const $ = (s) => document.querySelector(s);
@@ -85,17 +172,39 @@ const bridge = window.chrome && window.chrome.webview;
 
 function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
 
+$('#steps').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-mode]');
+  if (!b || b.disabled) return;
+  post({ type: 'setMode', mode: b.dataset.mode });
+});
+
+$('#legacyBackBtn').addEventListener('click', () => {
+  post({ type: 'setMode', mode: 'schemas' });
+});
+
 $('#deviceSelect').addEventListener('change', (e) => {
   post({ type: 'setDevice', index: Number(e.target.value) });
 });
 
-$('#modes').addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-mode]');
-  if (!b) return;
-  /* İyimser boyama YOK: düğme, form kipi gerçekten uyguladıktan sonra
-     yanıyor. Aksi halde form reddederse bant yalan söylerdi. */
-  post({ type: 'setMode', mode: b.dataset.mode });
+$('#conn').addEventListener('click', () => {
+  post({ type: 'openConnect' });
 });
+
+$('#toolsBtn').addEventListener('click', () => {
+  post({ type: 'openTools' });
+});
+
+$('#themeBtn').addEventListener('click', () => {
+  const next = window.GrblTheme ? window.GrblTheme.toggle() : 'te';
+  updateThemeBtn(next);
+  post({ type: 'setTheme', theme: next });
+});
+
+function updateThemeBtn(theme) {
+  set('#themeBtn', theme === 'dark' ? '☾ KOYU' : '☀ DONANIM');
+}
+
+updateThemeBtn(window.GrblTheme ? window.GrblTheme.get() : 'te');
 
 if (bridge) {
   bridge.addEventListener('message', (e) => {
@@ -105,17 +214,15 @@ if (bridge) {
   });
 }
 
-/* Cihaz listesi saniyede beş kez geliyor ama değişmiyor. Listeyi her seferinde
-   yeniden kurmak, kullanıcı açılır listeyi açmışken onu kapatırdı - imza
-   karşılaştırması bunu önlüyor. */
 let deviceSignature = null;
 
 function renderDevices(msg) {
   const box = $('#device');
   const sel = $('#deviceSelect');
   const list = msg.devices || [];
+  const showDevice = (msg.mode === 'all' || msg.mode === 'prepare') && list.length > 0;
 
-  box.hidden = list.length === 0;
+  box.hidden = !showDevice;
   if (box.hidden) return;
 
   const signature = JSON.stringify(list);
@@ -129,42 +236,56 @@ function renderDevices(msg) {
       sel.appendChild(o);
     });
   }
-
-  /* Değeri yalnızca farklıysa yazıyoruz: aynı değeri atamak açık bir listeyi
-     kapatmaz ama gereksiz olay üretir. */
   const want = String(msg.deviceIndex);
   if (sel.value !== want) sel.value = want;
 }
 
 function render(msg) {
-  for (const b of document.querySelectorAll('#modes button'))
-    b.setAttribute('aria-pressed', String(b.dataset.mode === msg.mode));
+  if (msg.theme && window.GrblTheme && window.GrblTheme.get() !== msg.theme) {
+    window.GrblTheme.set(msg.theme);
+  }
+  updateThemeBtn(window.GrblTheme ? window.GrblTheme.get() : 'te');
+
+  const mode = msg.mode || 'schemas';
+  const stepOrder = { schemas: 1, preview: 2, run: 3 };
+  const curIdx = stepOrder[mode] || 0;
+
+  for (const b of document.querySelectorAll('#steps button[data-mode]')) {
+    const bMode = b.dataset.mode;
+    const bIdx = stepOrder[bMode] || 0;
+    b.setAttribute('aria-pressed', String(bMode === mode));
+    b.classList.toggle('done', curIdx > bIdx && bIdx > 0);
+  }
+
+  const hasJob = Boolean(msg.canPreview || msg.activeSchemaName || msg.fileName);
+  $('#btnPreviewStep').disabled = !hasJob && mode === 'schemas';
+  $('#btnRunStep').disabled = !hasJob && mode === 'schemas';
+
+  $('#editorPill').hidden = mode !== 'editor';
+  $('#legacyBackBtn').hidden = !(mode === 'all' || mode === 'prepare');
 
   renderDevices(msg);
 
-  const file = $('#file');
-  file.classList.toggle('empty', !msg.fileName);
-  file.title = msg.filePath || '';
-  set('#fileName', msg.fileName || 'dosya yok');
+  const displayTitle = msg.activeSchemaName || msg.fileName || '';
+  const jobBox = $('#jobBox');
+  jobBox.classList.toggle('empty', !displayTitle);
+  jobBox.title = msg.filePath || displayTitle;
+  set('#jobName', displayTitle || 'şema seçilmedi');
+  $('#dirtyBadge').hidden = !msg.isDirty;
 
-  /* Bağlıyken port ADI ve durum birlikte: "COM3 · Çalışıyor". Bağlı değilken
-     port adı bilgi değil gürültü - hangi porta bağlanılacağı ayrı bir soru. */
   set('#connText', msg.connected
     ? (msg.port ? msg.port + ' · ' + msg.stateLabel : msg.stateLabel)
-    : 'bağlı değil');
+    : 'Bağlı değil · Bağlan');
 
   const conn = $('#conn');
-  conn.classList.toggle('running', msg.stateTone === 'running');
+  conn.classList.toggle('running', msg.connected && msg.stateTone === 'running');
   conn.classList.toggle('alarm', msg.stateTone === 'alarm' || !msg.connected);
   conn.classList.toggle('unknown', msg.connected && msg.stateTone === 'unknown');
 }
 
-/* Bant saniyede beş kez tazeleniyor. Değişmeyen metni yeniden yazmak
-   gereksiz düzen hesabı demek - sayfa kaydırmasız ve küçük ama bu iş
-   sürekli tekrarlanıyor. */
 function set(id, text) {
   const el = $(id);
-  if (el.textContent !== text) el.textContent = text;
+  if (el && el.textContent !== text) el.textContent = text;
 }
 
 post({ type: 'load' });

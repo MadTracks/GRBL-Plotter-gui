@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Şema Düzenleyici — GRBL-Plotter</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { background: var(--bg); display: flex; flex-direction: column; }
+
+  /* 1. HEADER STRIP (?panel=header) */
+  .ed-header {
+    height: 100%; display: flex; align-items: center; gap: 8px;
+    padding: 0 12px; background: var(--band-bg);
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto; overflow-y: hidden;
+  }
+  .ed-name-input {
+    flex: 0 1 210px; min-width: 110px; width: auto !important;
+    font-family: var(--font); font-size: 13.5px; font-weight: 600;
+  }
+  .spacer { flex: 1 1 8px; }
+  @media (max-width: 1060px) {
+    .ed-header { gap: 6px; padding: 0 8px; }
+    .ed-name-input { flex-basis: 150px; font-size: 12.5px; }
+    .ed-header .seg button { padding: 4px 8px; font-size: 11px; }
+  }
+
+  /* 2. CANVAS TOOLBAR (?panel=toolbar) */
+  .ed-toolbar {
+    height: 100%; display: flex; align-items: center; gap: 6px;
+    padding: 0 10px; background: var(--panel-alt);
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+  }
+  .sep { width: 1px; height: 22px; background: var(--line); margin: 0 3px; flex-shrink: 0; }
+  .dim-input { width: 66px; text-align: right; padding: 4px 6px; }
+
+  /* 3. LEFT & RIGHT DOCKS (?panel=left | ?panel=right) */
+  .dock-scroll {
+    flex: 1 1 auto; overflow-y: auto; padding: 10px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .sec-body { padding: 11px 12px; display: flex; flex-direction: column; gap: 9px; }
+  .form-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .form-row > label { font-size: 12px; color: var(--muted); min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+  .form-row .num { width: 84px; flex-shrink: 0; text-align: right; }
+
+  /* Başlık / Araç kartları */
+  .tool-item {
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--panel-alt); overflow: hidden;
+  }
+  .tool-item.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .tool-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; cursor: pointer; min-width: 0;
+  }
+  .tool-head strong {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .color-dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 1px solid rgba(0,0,0,0.25); flex-shrink: 0;
+  }
+  .tool-editor {
+    padding: 10px; border-top: 1px solid var(--line-soft);
+    background: var(--panel); display: flex; flex-direction: column; gap: 8px;
+  }
+  .group-caption {
+    font-family: var(--font-mono); font-size: 10px; font-weight: 700;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--accent); padding-top: 4px; border-top: 1px dashed var(--line-soft);
+  }
+
+  /* 9-nokta orijin ızgarası */
+  .origin-grid {
+    display: grid; grid-template-columns: repeat(3, 28px);
+    grid-template-rows: repeat(3, 28px); gap: 5px;
+  }
+  .origin-grid button {
+    border: 1px solid var(--line-strong); border-radius: 5px;
+    background: var(--canvas-bg); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0;
+  }
+  .origin-grid button i {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--muted-2);
+  }
+  .origin-grid button.on {
+    background: var(--accent); border-color: var(--accent-border);
+  }
+  .origin-grid button.on i { background: #fff; }
+
+  /* Düğüm / Akış özeti görünümü */
+  .flow-pipeline {
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .flow-node {
+    padding: 10px 12px; border-radius: var(--radius);
+    border: 1px solid var(--line); background: var(--canvas-bg);
+    position: relative; cursor: pointer;
+  }
+  .flow-node:hover { border-color: var(--accent); }
+  .flow-node .fn-step {
+    font-family: var(--font-mono); font-size: 10px; color: var(--accent); font-weight: 700;
+  }
+  .flow-node .fn-title { font-weight: 600; font-size: 13px; margin: 2px 0; }
+  .flow-node .fn-desc { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+  .flow-arrow {
+    text-align: center; font-family: var(--font-mono); font-size: 11px; color: var(--muted-2);
+  }
+</style>
+</head>
+<body>
+
+<div id="root" style="height:100%; display:flex; flex-direction:column;"></div>
+
+<!-- Yeni Şema Olarak Kaydet / Vazgeç Modalları -->
+<div class="modal-backdrop" id="saveAsModal" hidden>
+  <div class="modal">
+    <div class="modal-head"><span>Yeni Şema Olarak Kaydet</span></div>
+    <div class="modal-body">
+      <label class="label" for="saveAsInput">Yeni Şema Adı</label>
+      <input class="input" id="saveAsInput" type="text" placeholder="Örn: Kutu Kesim B3 - Kalın">
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="btnCancelSaveAs" type="button">Vazgeç</button>
+      <button class="btn btn-primary" id="btnConfirmSaveAs" type="button">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="discardModal" hidden>
+  <div class="modal">
+    <div class="modal-head"><span>Kaydedilmemiş Değişiklikler</span></div>
+    <div class="modal-body">
+      <p style="margin:0;">Bu şemada kaydedilmemiş değişiklikler var. Kaydetmeden çıkarsanız yaptığınız değişiklikler geri alınacak.</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="btnStayEditor" type="button">Düzenlemeye Devam Et</button>
+      <button class="btn btn-danger" id="btnConfirmDiscard" type="button">Değişiklikleri At ve Çık</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const params = new URLSearchParams(window.location.search);
+const panelKind = params.get('panel') || 'left'; // header | toolbar | left | right
+const bridge = window.chrome && window.chrome.webview;
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+let state = null;
+let selectedToolNr = 1;
+let lockAspect = true;
+
+function esc(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type === 'state') {
+      state = msg;
+      if (state.tools && state.tools.length && !state.tools.some(t => t.toolNr === selectedToolNr)) {
+        selectedToolNr = state.tools[0].toolNr;
+      }
+      render();
+    }
+  });
+}
+
+$('#btnCancelSaveAs').addEventListener('click', () => { $('#saveAsModal').hidden = true; });
+$('#btnConfirmSaveAs').addEventListener('click', () => {
+  const nm = ($('#saveAsInput').value || '').trim();
+  $('#saveAsModal').hidden = true;
+  post({ type: 'saveAsNew', name: nm || ((state ? state.name : 'Şema') + ' (Kopya)') });
+});
+$('#btnStayEditor').addEventListener('click', () => { $('#discardModal').hidden = true; });
+$('#btnConfirmDiscard').addEventListener('click', () => {
+  $('#discardModal').hidden = true;
+  post({ type: 'cancel' });
+});
+
+function render() {
+  if (!state) return;
+  if (panelKind === 'header') renderHeader();
+  else if (panelKind === 'toolbar') renderToolbar();
+  else if (panelKind === 'right') renderRight();
+  else renderLeft();
+}
+
+/* ---------------- 1. HEADER ---------------- */
+function renderHeader() {
+  const root = $('#root');
+  root.innerHTML = `
+    <div class="ed-header">
+      <button class="btn btn-sm" id="btnBackSchemas" type="button">← Şemalar</button>
+      <input class="input ed-name-input" id="edName" type="text" value="${esc(state.name)}" placeholder="Şema adı…">
+      ${state.isDirty ? '<span class="tag warn">● değiştirildi</span>' : '<span class="tag ok">✓ kayıtlı</span>'}
+
+      <div class="seg" style="margin-left:8px;">
+        <button type="button" class="${state.viewTab !== 'flow' ? 'on' : ''}" data-vtab="form">Form Görünümü</button>
+        <button type="button" class="${state.viewTab === 'flow' ? 'on' : ''}" data-vtab="flow">Akış (Düğüm)</button>
+      </div>
+
+      <span class="spacer"></span>
+
+      <button class="btn btn-sm" id="btnCancelEd" type="button">Vazgeç</button>
+      ${!state.isNew ? '<button class="btn btn-sm" id="btnSaveAsNew" type="button">Farklı Şema Kaydet…</button>' : ''}
+      <button class="btn btn-primary" id="btnSaveSchema" type="button">Şemayı Kaydet</button>
+    </div>`;
+
+  const tryCancel = () => {
+    if (state.isDirty) post({ type: 'confirmDiscard' });
+    else post({ type: 'cancel' });
+  };
+  $('#btnBackSchemas').addEventListener('click', tryCancel);
+  $('#btnCancelEd').addEventListener('click', tryCancel);
+
+  $('#edName').addEventListener('change', (e) => {
+    post({ type: 'setMeta', name: e.target.value });
+  });
+
+  root.querySelectorAll('button[data-vtab]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'setMeta', viewTab: b.dataset.vtab }));
+  });
+
+  const btnSaveAs = $('#btnSaveAsNew');
+  if (btnSaveAs) {
+    btnSaveAs.addEventListener('click', () => {
+      post({ type: 'promptSaveAs' });
+    });
+  }
+  $('#btnSaveSchema').addEventListener('click', () => {
+    const nm = ($('#edName').value || '').trim();
+    if (nm && nm !== state.name) post({ type: 'setMeta', name: nm });
+    post({ type: 'save' });
+  });
+}
+
+/* ---------------- 2. TOOLBAR ---------------- */
+function renderToolbar() {
+  const root = $('#root');
+  const w = state.widthMm || 0;
+  const h = state.heightMm || 0;
+  root.innerHTML = `
+    <div class="ed-toolbar">
+      <button class="btn btn-sm" data-tf="undo" title="Son dönüşümü geri al">↶ Geri Al</button>
+      <span class="sep"></span>
+      <button class="btn btn-sm" data-tf="mirrorX" title="Yatay aynala (X)">⇄ Aynala X</button>
+      <button class="btn btn-sm" data-tf="mirrorY" title="Dikey aynala (Y)">⇅ Aynala Y</button>
+      <button class="btn btn-sm" data-tf="rotCCW" title="Sola 90° döndür">↺ -90°</button>
+      <button class="btn btn-sm" data-tf="rotCW" title="Sağa 90° döndür">↻ +90°</button>
+      <button class="btn btn-sm" data-tf="rot180" title="180° döndür">180°</button>
+      <span class="sep"></span>
+      <span class="mono small muted">G:</span>
+      <input class="input dim-input" id="scaleW" type="number" step="0.5" min="1" value="${w}">
+      <button class="btn btn-sm btn-icon" id="btnLockAspect" title="En/boy oranını kilitle">${lockAspect ? '🔒' : '🔓'}</button>
+      <span class="mono small muted">Y:</span>
+      <input class="input dim-input" id="scaleH" type="number" step="0.5" min="1" value="${h}">
+      <button class="btn btn-sm" id="btnApplyScale">Ölçekle</button>
+      <span class="sep"></span>
+      <button class="btn btn-sm" data-gen="text" title="Metin oluştur">T Metin</button>
+      <button class="btn btn-sm" data-gen="shape" title="Basit şekil oluştur">◯ Şekil</button>
+      <button class="btn btn-sm" data-gen="barcode" title="Barkod / QR oluştur">▮ Barkod</button>
+      <span class="spacer"></span>
+      <button class="btn btn-sm" data-vw="ruler" title="Cetveli aç/kapat">Cetvel</button>
+      <button class="btn btn-sm" data-vw="penup" title="Boşta geçiş (G0) çizgilerini aç/kapat">G0 Yollar</button>
+      <button class="btn btn-sm" data-vw="limits" title="Makine sınırlarını göster/gizle">Sınırlar</button>
+      <button class="btn btn-sm" data-vw="fit" title="Çizimi ekrana sığdır">⤢ Sığdır</button>
+    </div>`;
+
+  root.querySelectorAll('button[data-tf]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'transform', action: b.dataset.tf }));
+  });
+  root.querySelectorAll('button[data-gen]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'openGenerator', kind: b.dataset.gen }));
+  });
+  root.querySelectorAll('button[data-vw]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'toggleView', target: b.dataset.vw }));
+  });
+
+  $('#btnLockAspect').addEventListener('click', () => {
+    lockAspect = !lockAspect;
+    renderToolbar();
+  });
+
+  const inpW = $('#scaleW');
+  const inpH = $('#scaleH');
+  inpW.addEventListener('input', () => {
+    if (lockAspect && w > 0 && h > 0) {
+      const nw = parseFloat(inpW.value);
+      if (nw > 0) inpH.value = (nw * (h / w)).toFixed(2);
+    }
+  });
+  inpH.addEventListener('input', () => {
+    if (lockAspect && w > 0 && h > 0) {
+      const nh = parseFloat(inpH.value);
+      if (nh > 0) inpW.value = (nh * (w / h)).toFixed(2);
+    }
+  });
+  $('#btnApplyScale').addEventListener('click', () => {
+    const nw = parseFloat(inpW.value) || w;
+    const nh = parseFloat(inpH.value) || h;
+    if (nw > 0 && nh > 0) post({ type: 'transform', action: 'scaleMm', x: nw, y: nh });
+  });
+}
+
+/* ---------------- 3. LEFT DOCK (Kaynak + Başlıklar veya Akış Özeti) ---------------- */
+function renderLeft() {
+  const root = $('#root');
+  const p = state.plotter || {};
+
+  if (state.viewTab === 'flow') {
+    const toolCount = (state.tools || []).length;
+    root.innerHTML = `
+      <div class="dock-scroll">
+        <div class="panel">
+          <div class="panel-head"><span>İş Hattı Akışı (Düğüm Özeti)</span></div>
+          <div class="sec-body flow-pipeline">
+            <div class="flow-node" data-jump="form">
+              <div class="fn-step">01 · GİRDİ KAYNAĞI</div>
+              <div class="fn-title">${esc(state.sourceFileName || 'Dosya / Üretici Seçilmedi')}</div>
+              <div class="fn-desc">${state.widthMm} × ${state.heightMm} mm · ${esc(state.sourceType || 'Vektör')}</div>
+            </div>
+            <div class="flow-arrow">▼</div>
+            <div class="flow-node" data-jump="form">
+              <div class="fn-step">02 · BAŞLIK & KATMAN EŞLEME</div>
+              <div class="fn-title">${toolCount} Aktif Başlık</div>
+              <div class="fn-desc">${(state.tools || []).map(t => t.badge + ':' + t.name).join(' · ')}</div>
+            </div>
+            <div class="flow-arrow">▼</div>
+            <div class="flow-node" data-jump="form">
+              <div class="fn-step">03 · KESİM / ÇİZİM FİZİĞİ</div>
+              <div class="fn-title">${p.plotterMode === 'z' ? 'Z Ekseni Derinlik' : 'Servo PWM Kaldır/İndir'}</div>
+              <div class="fn-desc">XY: ${p.feedXY} mm/dk · ${p.dragKnifeEnable ? 'Bıçak Ofseti Açık' : 'Doğrudan Yol'}</div>
+            </div>
+            <div class="flow-arrow">▼</div>
+            <div class="flow-node" data-jump="form">
+              <div class="fn-step">04 · ÜRETİM ÇIKTISI</div>
+              <div class="fn-title">Varsayılan ×${state.defaultCopies} Kopya</div>
+              <div class="fn-desc">Orijin Köşe #${state.originCorner} · ~${Math.round(state.estimatedSeconds || 0)} sn/kopya</div>
+            </div>
+            <div class="notice off small">Bir düğüme tıklayarak ilgili düzenleme formuna dönebilirsiniz.</div>
+          </div>
+        </div>
+      </div>`;
+    root.querySelectorAll('[data-jump]').forEach(el => {
+      el.addEventListener('click', () => post({ type: 'setMeta', viewTab: 'form' }));
+    });
+    return;
+  }
+
+  const catalogOpts = (state.toolCatalog || []).map(c =>
+    `<option value="${esc(c.id)}">${esc(c.label)}</option>`
+  ).join('');
+
+  const toolsHtml = (state.tools || []).map(t => {
+    const isAct = t.toolNr === selectedToolNr;
+    const groups = t.groups || ['core', 'size', 'lift'];
+    const hasSize = groups.includes('size');
+    const hasDepth = groups.includes('depth');
+    const hasKnife = groups.includes('knifePath');
+    const hasTangential = groups.includes('tangential');
+    const hasFill = groups.includes('fill');
+    const hasSplit = groups.includes('split');
+
+    return `<div class="tool-item ${isAct ? 'active' : ''}">
+      <div class="tool-head" data-seltool="${t.toolNr}">
+        <span class="color-dot" style="background:${esc(t.colorHex)}"></span>
+        <strong style="flex:1; font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">#${t.toolNr} ${esc(t.name)}</strong>
+        <span class="tag">${esc(t.badge)}</span>
+      </div>
+      ${isAct ? `<div class="tool-editor">
+        <div class="form-row">
+          <label>Başlık Türü</label>
+          <select class="input" id="tType" style="width:165px;">
+            ${(state.toolCatalog || []).map(c => `<option value="${esc(c.id)}" ${c.id === t.toolType ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-row">
+          <label>Ad & Renk</label>
+          <div style="display:flex; gap:5px; width:165px;">
+            <input type="color" id="tColor" value="${esc(t.colorHex)}" style="width:32px; height:28px; padding:1px; border:1px solid var(--line); border-radius:4px; background:var(--canvas-bg); cursor:pointer;">
+            <input class="input" id="tName" type="text" value="${esc(t.name)}" style="flex:1;">
+          </div>
+        </div>
+        <div class="form-row">
+          <label>XY İlerleme (mm/dk)</label>
+          <input class="input num" id="tFeedXY" type="number" step="50" min="10" value="${t.feedXY}">
+        </div>
+
+        ${hasSize ? `
+        <div class="group-caption">Uç Boyutu</div>
+        <div class="form-row">
+          <label>Uç / Tekerlek Genişliği (mm)</label>
+          <input class="input num" id="tDiam" type="number" step="0.05" min="0.02" value="${t.diameter}">
+        </div>` : ''}
+
+        <div class="group-caption">Başlık İndir / Kaldır (Bu Araç)</div>
+        ${p.plotterMode === 'z' ? `
+        <div class="form-row">
+          <label>Z Yukarı / Z Kesim (mm)</label>
+          <div style="display:flex; gap:4px;">
+            <input class="input" id="tSaveZ" type="number" step="0.2" value="${t.saveZ}" style="width:62px; text-align:right;">
+            <input class="input" id="tFinalZ" type="number" step="0.2" value="${t.finalZ}" style="width:62px; text-align:right;">
+          </div>
+        </div>` : `
+        <div class="form-row">
+          <label>Servo Yukarı / Aşağı (S)</label>
+          <div style="display:flex; gap:4px;">
+            <input class="input" id="tSaveS" type="number" step="10" value="${t.saveS}" style="width:62px; text-align:right;">
+            <input class="input" id="tFinalS" type="number" step="10" value="${t.finalS}" style="width:62px; text-align:right;">
+          </div>
+        </div>`}
+
+        ${hasDepth ? `
+        <div class="group-caption">Derinlik & Tekrar</div>
+        <div class="form-row">
+          <label>Geçiş (Tur) Sayısı</label>
+          <input class="input num" id="tPasses" type="number" step="1" min="1" max="20" value="${t.passes}">
+        </div>` : ''}
+
+        ${hasKnife ? `
+        <div class="group-caption">Sürükleme Bıçağı Telafisi</div>
+        <div class="form-row">
+          <label>Köşe Ofset Telafisi</label>
+          <button type="button" class="toggle ${p.dragKnifeEnable ? 'on' : ''}" id="tDragEn"></button>
+        </div>
+        ${p.dragKnifeEnable ? `
+        <div class="form-row">
+          <label>Bıçak Uç Ofseti (mm)</label>
+          <input class="input num" id="tDragLen" type="number" step="0.05" min="0" value="${p.dragKnifeLength}">
+        </div>
+        <div class="form-row">
+          <label>Köşe Açı Eşiği (°)</label>
+          <input class="input num" id="tDragAng" type="number" step="5" min="1" value="${p.dragKnifeAngle}">
+        </div>` : ''}` : ''}
+
+        ${hasTangential ? `
+        <div class="group-caption">Teğetsel Motorlu Eksen</div>
+        <div class="form-row">
+          <label>4. Eksen Yönlendirme</label>
+          <button type="button" class="toggle ${p.tangentialEnable ? 'on' : ''}" id="tTangEn"></button>
+        </div>
+        ${p.tangentialEnable ? `
+        <div class="form-row">
+          <label>Döner Eksen Harfi</label>
+          <select class="input num" id="tTangAxis">
+            ${['A','B','C'].map(ax => `<option value="${ax}" ${p.tangentialAxis === ax ? 'selected' : ''}>${ax} Ekseni</option>`).join('')}
+          </select>
+        </div>` : ''}` : ''}
+
+        ${hasFill ? `
+        <div class="group-caption">Tarama Dolgusu (Hatch)</div>
+        <div class="form-row">
+          <label>İç Tarama Dolgusu</label>
+          <button type="button" class="toggle ${t.hatchEnable ? 'on' : ''}" id="tHatchEn"></button>
+        </div>
+        ${t.hatchEnable ? `
+        <div class="form-row">
+          <label>Çizgi Aralığı (mm)</label>
+          <input class="input num" id="tHatchDist" type="number" step="0.1" min="0.1" value="${t.hatchDistance}">
+        </div>
+        <div class="form-row">
+          <label>Tarama Açısı (°)</label>
+          <input class="input num" id="tHatchAng" type="number" step="5" value="${t.hatchAngle}">
+        </div>
+        <div class="form-row">
+          <label>Çapraz Çift Tarama</label>
+          <button type="button" class="toggle ${t.hatchCross ? 'on' : ''}" id="tHatchCross"></button>
+        </div>` : ''}` : ''}
+
+        ${hasSplit ? `
+        <div class="group-caption"> Periyodik Bölme (Fırça)</div>
+        <div class="form-row">
+          <label>Yolu Böl (Segment)</label>
+          <button type="button" class="toggle ${p.splitEnable ? 'on' : ''}" id="tSplitEn"></button>
+        </div>
+        ${p.splitEnable ? `
+        <div class="form-row">
+          <label>Bölme Uzunluğu (mm)</label>
+          <input class="input num" id="tSplitLen" type="number" step="5" min="1" value="${p.splitLength}">
+        </div>` : ''}` : ''}
+
+        <div class="form-row" style="padding-top:4px;">
+          <label class="small">Özel Komut</label>
+          <input class="input" id="tGcode" type="text" placeholder="Örn: M8" value="${esc(t.gcode)}" style="width:140px;">
+        </div>
+        ${state.tools.length > 1 ? `<button class="btn btn-sm ghost-danger" id="btnDelTool" type="button">Bu Başlığı Kaldır</button>` : ''}
+      </div>` : ''}
+    </div>`;
+  }).join('');
+
+  root.innerHTML = `
+    <div class="dock-scroll">
+      <section class="panel">
+        <div class="panel-head">
+          <span>Kaynak Çizim</span>
+          ${state.sourceType ? `<span class="tag spacer">${esc(state.sourceType)}</span>` : ''}
+        </div>
+        <div class="sec-body">
+          <div class="field" title="${esc(state.sourceFilePath)}">
+            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+              ${esc(state.sourceFileName || 'Henüz dosya seçilmedi')}
+            </span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-sm btn-primary" id="btnBrowseSource" type="button" style="flex:1;">Dosya Seç (SVG/DXF/HPGL)…</button>
+            <button class="btn btn-sm" id="btnReimport" type="button" title="Ayarlarla yeniden üret">↻</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <span>Başlıklar & Katmanlar</span>
+          <button type="button" class="toggle spacer ${p.useToolList ? 'on' : ''}" id="tglUseTools" title="Araç tablosunu uygula"></button>
+        </div>
+        <div class="sec-body">
+          ${toolsHtml}
+          <div style="display:flex; gap:6px; margin-top:2px;">
+            <select class="input" id="addToolTypeSelect" style="flex:1;">${catalogOpts}</select>
+            <button class="btn btn-sm" id="btnAddTool" type="button">+ Ekle</button>
+            <button class="btn btn-sm" id="btnToolDefaults" type="button" title="Alet varsayılanlarını düzenle">⚙</button>
+          </div>
+        </div>
+      </section>
+    </div>`;
+
+  $('#btnBrowseSource').addEventListener('click', () => post({ type: 'browseSource' }));
+  $('#btnReimport').addEventListener('click', () => post({ type: 'reimport' }));
+  $('#tglUseTools').addEventListener('click', () => post({ type: 'setPlotter', key: 'useToolList', value: !p.useToolList }));
+  $('#btnAddTool').addEventListener('click', () => {
+    post({ type: 'addTool', toolType: $('#addToolTypeSelect').value });
+  });
+  const btnDef = $('#btnToolDefaults');
+  if (btnDef) btnDef.addEventListener('click', () => post({ type: 'openToolDefaults' }));
+
+  root.querySelectorAll('[data-seltool]').forEach(el => {
+    el.addEventListener('click', () => {
+      selectedToolNr = Number(el.dataset.seltool);
+      renderLeft();
+    });
+  });
+
+  bindActiveToolInputs(selectedToolNr, p);
+}
+
+function bindActiveToolInputs(toolNr, p) {
+  const cur = (state.tools || []).find(t => t.toolNr === toolNr);
+  if (!cur) return;
+
+  const onTool = (sel, prop, transform) => {
+    const el = $(sel);
+    if (!el) return;
+    el.addEventListener('change', () => {
+      const payload = { type: 'updateTool', toolNr };
+      payload[prop] = transform ? transform(el) : el.value;
+      if (prop === 'toolType') payload.applyTypeDefaults = true;
+      post(payload);
+    });
+  };
+
+  onTool('#tType', 'toolType');
+  onTool('#tColor', 'colorHex');
+  onTool('#tName', 'name');
+  onTool('#tFeedXY', 'feedXY', el => Number(el.value));
+  onTool('#tDiam', 'diameter', el => Number(el.value));
+  onTool('#tSaveS', 'saveS', el => Number(el.value));
+  onTool('#tFinalS', 'finalS', el => Number(el.value));
+  onTool('#tSaveZ', 'saveZ', el => Number(el.value));
+  onTool('#tFinalZ', 'finalZ', el => Number(el.value));
+  onTool('#tPasses', 'passes', el => Number(el.value));
+  onTool('#tGcode', 'gcode');
+  onTool('#tHatchDist', 'hatchDistance', el => Number(el.value));
+  onTool('#tHatchAng', 'hatchAngle', el => Number(el.value));
+
+  const tHatchEn = $('#tHatchEn');
+  if (tHatchEn) tHatchEn.addEventListener('click', () => post({ type: 'updateTool', toolNr, hatchEnable: !cur.hatchEnable }));
+  const tHatchCross = $('#tHatchCross');
+  if (tHatchCross) tHatchCross.addEventListener('click', () => post({ type: 'updateTool', toolNr, hatchCross: !cur.hatchCross }));
+
+  const tDragEn = $('#tDragEn');
+  if (tDragEn) tDragEn.addEventListener('click', () => post({ type: 'setPlotter', key: 'dragKnifeEnable', value: !p.dragKnifeEnable }));
+  const tDragLen = $('#tDragLen');
+  if (tDragLen) tDragLen.addEventListener('change', () => post({ type: 'setPlotter', key: 'dragKnifeLength', value: Number(tDragLen.value) }));
+  const tDragAng = $('#tDragAng');
+  if (tDragAng) tDragAng.addEventListener('change', () => post({ type: 'setPlotter', key: 'dragKnifeAngle', value: Number(tDragAng.value) }));
+
+  const tTangEn = $('#tTangEn');
+  if (tTangEn) tTangEn.addEventListener('click', () => post({ type: 'setPlotter', key: 'tangentialEnable', value: !p.tangentialEnable }));
+  const tTangAxis = $('#tTangAxis');
+  if (tTangAxis) tTangAxis.addEventListener('change', () => post({ type: 'setPlotter', key: 'tangentialAxis', value: tTangAxis.value }));
+
+  const tSplitEn = $('#tSplitEn');
+  if (tSplitEn) tSplitEn.addEventListener('click', () => post({ type: 'setPlotter', key: 'splitEnable', value: !p.splitEnable }));
+  const tSplitLen = $('#tSplitLen');
+  if (tSplitLen) tSplitLen.addEventListener('change', () => post({ type: 'setPlotter', key: 'splitLength', value: Number(tSplitLen.value) }));
+
+  const btnDel = $('#btnDelTool');
+  if (btnDel) btnDel.addEventListener('click', () => post({ type: 'removeTool', toolNr }));
+}
+
+/* ---------------- 4. RIGHT DOCK (Plotter Ayarları + Üretim) ---------------- */
+function renderRight() {
+  const root = $('#root');
+  const p = state.plotter || {};
+  const isZ = p.plotterMode === 'z';
+
+  // 9 nokta sırası: üst satır 7,8,9 (veya GRBL-Plotter UCSetOffset 1..9 sırası:
+  // 1=sol-üst? Kontrol: UCMoveToGraphic'te 1=sol-üst, 7=sol-alt; UCSetOffset'te de görsel 3x3).
+  // Standart 3x3 görsel düğme dizilimi: [7,8,9, 4,5,6, 1,2,3] ile 1=Sol-Alt varsayılan.
+  const corners = [7, 8, 9, 4, 5, 6, 1, 2, 3];
+
+  root.innerHTML = `
+    <div class="dock-scroll">
+      <section class="panel">
+        <div class="panel-head">
+          <span>Plotter Ayarları</span>
+          <span class="tag spacer">${isZ ? 'Z-EKSEN' : 'SERVO'}</span>
+        </div>
+        <div class="sec-body">
+          <div class="seg" style="width:100%; display:grid; grid-template-columns:1fr 1fr;">
+            <button type="button" class="${isZ ? 'on' : ''}" data-pmode="z">Z Ekseni</button>
+            <button type="button" class="${!isZ ? 'on' : ''}" data-pmode="servo">Servo (PWM)</button>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:5px;">
+            <span class="label">Hızlı Malzeme Ön Ayarı</span>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px;">
+              <button class="btn btn-sm" type="button" data-mat="vinyl">Vinil / Folyo</button>
+              <button class="btn btn-sm" type="button" data-mat="paper">Kağıt</button>
+              <button class="btn btn-sm" type="button" data-mat="cardboard">Karton</button>
+              <button class="btn btn-sm" type="button" data-mat="leather">Deri / Kumaş</button>
+            </div>
+          </div>
+
+          ${!isZ ? `
+          <div class="form-row">
+            <label>Kalem Yukarı (S)</label>
+            <input class="input num" data-pkey="pwmUp" type="number" step="10" value="${p.pwmUp}">
+          </div>
+          <div class="form-row">
+            <label>Sıfır Konumu (S)</label>
+            <input class="input num" data-pkey="pwmZero" type="number" step="10" value="${p.pwmZero}">
+          </div>
+          <div class="form-row">
+            <label>Kalem Aşağı (S)</label>
+            <input class="input num" data-pkey="pwmDown" type="number" step="10" value="${p.pwmDown}">
+          </div>
+          <div class="form-row">
+            <label>İniş / Kalkış Bekleme (sn)</label>
+            <div style="display:flex; gap:4px;">
+              <input class="input" data-pkey="pwmDlyDown" type="number" step="0.05" min="0" value="${p.pwmDlyDown}" style="width:58px; text-align:right;">
+              <input class="input" data-pkey="pwmDlyUp" type="number" step="0.05" min="0" value="${p.pwmDlyUp}" style="width:58px; text-align:right;">
+            </div>
+          </div>` : `
+          <div class="form-row">
+            <label>Z Yukarı / Güvenli (mm)</label>
+            <input class="input num" data-pkey="zUp" type="number" step="0.2" value="${p.zUp}">
+          </div>
+          <div class="form-row">
+            <label>Z Baskı / Kesim Yüksekliği (mm)</label>
+            <input class="input num" data-pkey="zDown" type="number" step="0.05" value="${p.zDown}">
+          </div>
+          <div class="form-row">
+            <label>Z Dalış Hızı (mm/dk)</label>
+            <input class="input num" data-pkey="feedZ" type="number" step="50" min="10" value="${p.feedZ}">
+          </div>
+          <div class="small muted">Basınç kontrolü: <strong>Z yüksekliği</strong> (akım/sensör genişlemeye hazır)</div>`}
+
+          <div class="form-row">
+            <label>Genel XY Hızı (mm/dk)</label>
+            <input class="input num" data-pkey="feedXY" type="number" step="100" min="10" value="${p.feedXY}">
+          </div>
+          <div class="form-row">
+            <label>Varsayılan Uç Çapı (mm)</label>
+            <input class="input num" data-pkey="toolDiameter" type="number" step="0.05" min="0.02" value="${p.toolDiameter}">
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:5px; padding-top:4px;">
+            <button class="btn btn-sm" type="button" data-test="up" ${!state.connected ? 'disabled title="Test için makine bağlı olmalı"' : ''}>▲ Kaldır</button>
+            <button class="btn btn-sm" type="button" data-test="down" ${!state.connected ? 'disabled title="Test için makine bağlı olmalı"' : ''}>▼ İndir</button>
+            <button class="btn btn-sm" type="button" data-test="dot" ${!state.connected ? 'disabled title="Test için makine bağlı olmalı"' : ''}>• Dokun</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><span>Üretim & Yerleşim</span></div>
+        <div class="sec-body">
+          <div class="form-row">
+            <label>Varsayılan Kopya Adedi</label>
+            <div style="display:flex; align-items:center; gap:5px;">
+              <button class="btn btn-sm btn-icon" id="btnCpMinus" type="button">−</button>
+              <input class="input" id="inpCopies" type="number" min="1" max="9999" value="${state.defaultCopies}" style="width:58px; text-align:center;">
+              <button class="btn btn-sm btn-icon" id="btnCpPlus" type="button">+</button>
+            </div>
+          </div>
+
+          <div class="form-row" style="align-items:flex-start;">
+            <div>
+              <label style="display:block;">Başlangıç Köşesi</label>
+              <span class="small muted">0,0 referansı</span>
+            </div>
+            <div class="origin-grid">
+              ${corners.map(c => `<button type="button" class="${state.originCorner === c ? 'on' : ''}" data-corner="${c}" title="Köşe #${c}"><i></i></button>`).join('')}
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label>En kısa yola göre sırala</label>
+            <button type="button" class="toggle ${p.sortDistance ? 'on' : ''}" id="tglSortDist"></button>
+          </div>
+
+          <div class="form-row">
+            <label>Bitişte başlangıca park et</label>
+            <button type="button" class="toggle ${state.parkOnFinish ? 'on' : ''}" id="tglPark"></button>
+          </div>
+
+          <div>
+            <label class="label" style="display:block; margin-bottom:4px;">Operatör Notu</label>
+            <textarea class="input" id="inpNotes" rows="2" placeholder="Malzeme, bıçak no veya bantlama notu…">${esc(state.notes)}</textarea>
+          </div>
+        </div>
+      </section>
+    </div>`;
+
+  root.querySelectorAll('button[data-pmode]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'setPlotter', key: 'plotterMode', value: b.dataset.pmode }));
+  });
+  root.querySelectorAll('button[data-mat]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'applyMaterialPreset', material: b.dataset.mat }));
+  });
+  root.querySelectorAll('input[data-pkey]').forEach(inp => {
+    inp.addEventListener('change', () => post({ type: 'setPlotter', key: inp.dataset.pkey, value: Number(inp.value) }));
+  });
+  root.querySelectorAll('button[data-test]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'testHead', action: b.dataset.test }));
+  });
+
+  $('#btnCpMinus').addEventListener('click', () => {
+    post({ type: 'setMeta', defaultCopies: Math.max(1, (state.defaultCopies || 1) - 1) });
+  });
+  $('#btnCpPlus').addEventListener('click', () => {
+    post({ type: 'setMeta', defaultCopies: (state.defaultCopies || 1) + 1 });
+  });
+  $('#inpCopies').addEventListener('change', (e) => {
+    post({ type: 'setMeta', defaultCopies: Math.max(1, Number(e.target.value) || 1) });
+  });
+
+  root.querySelectorAll('button[data-corner]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'transform', action: 'origin', corner: Number(b.dataset.corner) }));
+  });
+
+  $('#tglSortDist').addEventListener('click', () => {
+    post({ type: 'setPlotter', key: 'sortDistance', value: !p.sortDistance });
+  });
+  $('#tglPark').addEventListener('click', () => {
+    post({ type: 'setMeta', parkOnFinish: !state.parkOnFinish });
+  });
+  $('#inpNotes').addEventListener('change', (e) => {
+    post({ type: 'setMeta', notes: e.target.value });
+  });
+}
+
+post({ type: 'load' });
+</script>
+</body>
+</html>

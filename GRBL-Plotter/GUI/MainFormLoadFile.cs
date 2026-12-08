@@ -196,7 +196,7 @@ namespace GrblPlotter
                 MyIni.ReadAll();    // ReadImport();
 
                 CloseMessageForm();                     // close open form to avoid problems
-                if (true)
+                if (uiMode == UiMode.All)
                 {
                     uint duration = 5;
                     _message_form = new MessageForm();
@@ -720,7 +720,10 @@ namespace GrblPlotter
             if (!File.Exists(fileName))
             {
                 Logger.Error("▄▄▄▄▄ File not found {0}", fileName);
-                MessageBox.Show(Localization.GetString("mainLoadError1") + fileName + "'", Localization.GetString("mainAttention"));
+                if (uiMode != UiMode.All)
+                    ShowWebNotice("Dosya Bulunamadı", Localization.GetString("mainLoadError1") + fileName + "'", "error");
+                else
+                    MessageBox.Show(Localization.GetString("mainLoadError1") + fileName + "'", Localization.GetString("mainAttention"));
                 return false;
             }
             var s = Properties.Settings.Default;
@@ -775,28 +778,36 @@ namespace GrblPlotter
             }
             else if (extensionPicture.Contains(ext))  //((ext == ".bmp") || (ext == ".gif") || (ext == ".png") || (ext == ".jpg"))
             {
-                if (_image_form == null)
+                if (uiMode != UiMode.All)
                 {
-                    _image_form = new GCodeFromImage(true);
-                    _image_form.FormClosed += FormClosed_ImageToGCode;
-                    _image_form.RaiseGuiControlEvent += OnRaiseGuiControlEvent;
-                    _image_form.btnGenerate.Click += GetGCodeFromImage;      // assign btn-click event
-                    _image_form.BtnReloadPattern.Click += LoadLastGraphic;
-                    _image_form.CBoxPatternFiles.SelectedIndexChanged += LoadSelectedGraphicImage;
-                    EventCollector.SetOpenForm("Fimg");
+                    FormOpenWebImageWithFile(fileName);
+                    fileLoaded = true;
                 }
                 else
                 {
-                    _image_form.Visible = false;
+                    if (_image_form == null)
+                    {
+                        _image_form = new GCodeFromImage(true);
+                        _image_form.FormClosed += FormClosed_ImageToGCode;
+                        _image_form.RaiseGuiControlEvent += OnRaiseGuiControlEvent;
+                        _image_form.btnGenerate.Click += GetGCodeFromImage;      // assign btn-click event
+                        _image_form.BtnReloadPattern.Click += LoadLastGraphic;
+                        _image_form.CBoxPatternFiles.SelectedIndexChanged += LoadSelectedGraphicImage;
+                        EventCollector.SetOpenForm("Fimg");
+                    }
+                    else
+                    {
+                        _image_form.Visible = false;
+                    }
+
+                    if (showFormInFront) _image_form.Show(this);
+                    else _image_form.Show(); // this);
+
+                    showFormsToolStripMenuItem.Visible = true;
+                    _image_form.WindowState = FormWindowState.Normal;
+                    _image_form.LoadExtern(fileName);
+                    fileLoaded = true;
                 }
-
-                if (showFormInFront) _image_form.Show(this);
-                else _image_form.Show(); // this);
-
-                showFormsToolStripMenuItem.Visible = true;
-                _image_form.WindowState = FormWindowState.Normal;
-                _image_form.LoadExtern(fileName);
-                fileLoaded = true;
             }
             else if (extensionHeightMap.Contains(ext))
             {
@@ -842,13 +853,20 @@ namespace GrblPlotter
                             {
                                 string tmp = sr.ReadToEnd();
 
-                                if (_text_form == null)
-                                { textWizzardToolStripMenuItem.PerformClick(); }
-
-                                if (_text_form != null)
+                                if (uiMode != UiMode.All)
                                 {
-                                    _text_form.SetText(tmp);//, opt, size);
-                                    SetLastLoadedFile("Data from URL", tBURL.Text);
+                                    FormOpenWebTextWithContent(tmp);
+                                }
+                                else
+                                {
+                                    if (_text_form == null)
+                                    { textWizzardToolStripMenuItem.PerformClick(); }
+
+                                    if (_text_form != null)
+                                    {
+                                        _text_form.SetText(tmp);//, opt, size);
+                                        SetLastLoadedFile("Data from URL", tBURL.Text);
+                                    }
                                 }
 
                                 //   LoadFromClipboard(tmp);     //File.ReadAllText(fileName));
@@ -1037,23 +1055,43 @@ namespace GrblPlotter
 
             else if (extensionPicture.Contains(ext)) //((ext.ToLower().IndexOf("bmp") >= 0) || (ext.ToLower().IndexOf("gif") >= 0) || (ext.ToLower().IndexOf("png") >= 0) || (ext.ToLower().IndexOf("jpg") >= 0))
             {
-                if (_image_form == null)
+                if (uiMode != UiMode.All)
                 {
-                    _image_form = new GCodeFromImage(true);
-                    _image_form.FormClosed += FormClosed_ImageToGCode;
-                    _image_form.RaiseGuiControlEvent += OnRaiseGuiControlEvent;
-                    _image_form.btnGenerate.Click += GetGCodeFromImage;      // assign btn-click event
-                    _image_form.BtnReloadPattern.Click += LoadLastGraphic;
-                    _image_form.CBoxPatternFiles.SelectedIndexChanged += LoadSelectedGraphicImage;
+                    try
+                    {
+                        using (var wc = new System.Net.WebClient())
+                        using (var ms = new MemoryStream(wc.DownloadData(tBURL.Text)))
+                        using (var raw = Image.FromStream(ms))
+                        {
+                            FormOpenWebImageWithBitmap(new Bitmap(raw), Path.GetFileName(tBURL.Text));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        ShowWebNotice("URL Görüntü Hatası", ex.Message, "error");
+                    }
+                    SetLastLoadedFile("Data from URL", tBURL.Text);
                 }
                 else
                 {
-                    _image_form.Visible = false;
+                    if (_image_form == null)
+                    {
+                        _image_form = new GCodeFromImage(true);
+                        _image_form.FormClosed += FormClosed_ImageToGCode;
+                        _image_form.RaiseGuiControlEvent += OnRaiseGuiControlEvent;
+                        _image_form.btnGenerate.Click += GetGCodeFromImage;      // assign btn-click event
+                        _image_form.BtnReloadPattern.Click += LoadLastGraphic;
+                        _image_form.CBoxPatternFiles.SelectedIndexChanged += LoadSelectedGraphicImage;
+                    }
+                    else
+                    {
+                        _image_form.Visible = false;
+                    }
+                    _image_form.Show(this);
+                    _image_form.WindowState = FormWindowState.Normal;
+                    _image_form.LoadUrl(tBURL.Text);
+                    SetLastLoadedFile("Data from URL", tBURL.Text);
                 }
-                _image_form.Show(this);
-                _image_form.WindowState = FormWindowState.Normal;
-                _image_form.LoadUrl(tBURL.Text);
-                SetLastLoadedFile("Data from URL", tBURL.Text);
             }
             else
             {
@@ -1288,13 +1326,21 @@ namespace GrblPlotter
                     /* Load text in text form */
                     else
                     {
-                        if (_text_form == null)
-                        { textWizzardToolStripMenuItem.PerformClick(); }
-
-                        if (_text_form != null)
+                        string clipText = (string)iData.GetData(DataFormats.Text);
+                        if (uiMode != UiMode.All)
                         {
-                            _text_form.SetText((String)iData.GetData(DataFormats.Text));//, opt, size);
-                            Logger.Trace("Text {0}", (String)iData.GetData(DataFormats.Text));
+                            FormOpenWebTextWithContent(clipText);
+                        }
+                        else
+                        {
+                            if (_text_form == null)
+                            { textWizzardToolStripMenuItem.PerformClick(); }
+
+                            if (_text_form != null)
+                            {
+                                _text_form.SetText(clipText);//, opt, size);
+                                Logger.Trace("Text {0}", clipText);
+                            }
                         }
                     }
                 }
@@ -1313,13 +1359,20 @@ namespace GrblPlotter
                     /* Load text in text form */
                     else
                     {
-                        if (_text_form == null)
-                        { textWizzardToolStripMenuItem.PerformClick(); }
-
-                        if (_text_form != null)
+                        if (uiMode != UiMode.All)
                         {
-                            _text_form.SetText(text);//, opt, size);
-                            Logger.Trace("Text {0}", text);
+                            FormOpenWebTextWithContent(text);
+                        }
+                        else
+                        {
+                            if (_text_form == null)
+                            { textWizzardToolStripMenuItem.PerformClick(); }
+
+                            if (_text_form != null)
+                            {
+                                _text_form.SetText(text);//, opt, size);
+                                Logger.Trace("Text {0}", text);
+                            }
                         }
                     }
                 }
@@ -1408,23 +1461,38 @@ namespace GrblPlotter
                 }
                 else
                 {
-                    if (_image_form == null)
+                    if (uiMode != UiMode.All)
                     {
-                        _image_form = new GCodeFromImage(true);
-                        _image_form.FormClosed += FormClosed_ImageToGCode;
-                        _image_form.RaiseGuiControlEvent += OnRaiseGuiControlEvent;
-                        _image_form.btnGenerate.Click += GetGCodeFromImage;      // assign btn-click event
-                        _image_form.BtnReloadPattern.Click += LoadLastGraphic;
-                        _image_form.CBoxPatternFiles.SelectedIndexChanged += LoadSelectedGraphicImage;
+                        if (Clipboard.ContainsImage())
+                        {
+                            using (Image clipImg = Clipboard.GetImage())
+                            {
+                                if (clipImg != null)
+                                    FormOpenWebImageWithBitmap(new Bitmap(clipImg), "Pano Görüntüsü");
+                            }
+                        }
+                        Properties.Settings.Default.counterImportImage += 1;
                     }
                     else
                     {
-                        _image_form.Visible = false;
+                        if (_image_form == null)
+                        {
+                            _image_form = new GCodeFromImage(true);
+                            _image_form.FormClosed += FormClosed_ImageToGCode;
+                            _image_form.RaiseGuiControlEvent += OnRaiseGuiControlEvent;
+                            _image_form.btnGenerate.Click += GetGCodeFromImage;      // assign btn-click event
+                            _image_form.BtnReloadPattern.Click += LoadLastGraphic;
+                            _image_form.CBoxPatternFiles.SelectedIndexChanged += LoadSelectedGraphicImage;
+                        }
+                        else
+                        {
+                            _image_form.Visible = false;
+                        }
+                        _image_form.Show(this);
+                        _image_form.WindowState = FormWindowState.Normal;
+                        _image_form.LoadClipboard();
+                        Properties.Settings.Default.counterImportImage += 1;
                     }
-                    _image_form.Show(this);
-                    _image_form.WindowState = FormWindowState.Normal;
-                    _image_form.LoadClipboard();
-                    Properties.Settings.Default.counterImportImage += 1;
                 }
                 SetLastLoadedFile("Data from Clipboard: Image", "");
             }
@@ -1573,7 +1641,7 @@ namespace GrblPlotter
         private void DisplayImportOptions(string headline)
         {             /* Show import options */
             CloseMessageForm();                     // close open form to avoid problems
-            if (shutDown)
+            if (shutDown || uiMode != UiMode.All)
                 return;
             if (MyControl.SelectedPlotterMode <= 2)
                 return;
@@ -1659,6 +1727,7 @@ namespace GrblPlotter
             /* Show import options */
             DisplayImportOptions(source);
 
+            if (uiMode != UiMode.All) showProgress = false;
             if (showProgress)
             {
                 using (ImportWorker f = new ImportWorker(type))   //MainFormImportWorker
@@ -1927,7 +1996,7 @@ namespace GrblPlotter
                     {
                         string status = "", message = "";
                         int lineNr = fCTBCodeClickedLineNow = LoadStreamingStatus(ref status, ref message);
-                        if (lineNr > 0)
+                        if ((lineNr > 0) && (uiMode == UiMode.All))
                         {
                             messageShown = true;
                             Console.Beep();
@@ -2526,6 +2595,7 @@ namespace GrblPlotter
 
         private void UseCaseDialog()
         {
+            if (uiMode != UiMode.All) return;
             if (Properties.Settings.Default.importShowUseCaseDialog && !MyControl.UseSpecificDevice())
             {
                 using (ControlSetupUseCase f = new ControlSetupUseCase())
@@ -2679,6 +2749,12 @@ namespace GrblPlotter
 
         private void ShowSimpleMessageForm(string headline, string text, int delay)
         {
+            if (uiMode != UiMode.All)
+            {
+                string clean = System.Text.RegularExpressions.Regex.Replace(text ?? "", "<[^>]+>", " ").Trim();
+                ShowWebNotice(headline, clean, "error");
+                return;
+            }
             string HtmlMessage = MessageText.HtmlHeader;
             HtmlMessage += "<body class='highlightWarn'>\r\n";
             HtmlMessage += "<h2 class='highlightWarn' align='center'>" + text + "</h2>\r\n";

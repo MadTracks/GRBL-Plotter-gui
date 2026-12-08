@@ -85,6 +85,7 @@ namespace GrblPlotter.Tests
             AppHost.ReportStreamingEvent = EventCollector.SetStreaming;
             AppHost.GuiVariable = key => GuiVariables.variable.ContainsKey(key) ? GuiVariables.variable[key] : (double?)null;
             AppHost.ToolsFolder = () => Datapath.Tools;
+            AppHost.SchemasFolder = () => Datapath.Schemas;
             AppHost.FontsFolder = () => Datapath.Fonts;
             AppHost.CanReversePaths = () => !VisuGCode.ContainsG2G3Command() && !VisuGCode.ContainsG91Command() && !VisuGCode.ContainsTangential();
             AppHost.LoadedCodeHasArcs = () => VisuGCode.ContainsG2G3Command();

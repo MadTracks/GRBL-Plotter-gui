@@ -54,9 +54,15 @@ namespace GrblPlotter.WebUI
         public double ShapeDiameterMm { get; set; }
 
         public string MountText { get; set; } = "";
+        public IList<string> Mounts { get; set; } = new List<string> { "Sabit Kamera", "XY Başlıkta", "XYZ Başlıkta" };
+        public int MountIndex { get; set; }
+        public double RotationDeg { get; set; }
+        public double ScalingPxPerMm { get; set; } = 1.0;
+        public bool OverlayGraphics { get; set; } = true;
+        public string StatusHint { get; set; } = "";
 
         /// <summary>
-        /// Kalibrasyon sekmeleri gorunur mu. Varsayilan KAPALI: ekranin sade
+        /// Kalibrasyon bolumu gorunur mu. Varsayilan KAPALI: ekranin sade
         /// olmasinin bedeli, nadir kullanilan seyin bir tik uzakta olmasi.
         /// </summary>
         public bool Advanced { get; set; }
@@ -71,6 +77,11 @@ namespace GrblPlotter.WebUI
         public event EventHandler<int> DeviceRequested;
         public event EventHandler<bool> AdvancedRequested;
         public event EventHandler GoToShapeRequested;
+        public event EventHandler<int> MountRequested;
+        public event EventHandler<double> RotationRequested;
+        public event EventHandler<double> ScalingRequested;
+        public event EventHandler<bool> OverlayRequested;
+        public event EventHandler TeachCrosshairRequested;
 
         public void PushState()
         {
@@ -142,13 +153,47 @@ namespace GrblPlotter.WebUI
                     if (!ShapeFound) return Serialize(Failed("sekil bulunamadi"));
                     GoToShapeRequested?.Invoke(this, EventArgs.Empty);
                     break;
+                case "selectMount":
+                    {
+                        int count = Mounts != null ? Mounts.Count : 0;
+                        int i = Index(msg, count);
+                        if (i < 0) return Serialize(Failed("gecersiz montaj tipi"));
+                        MountRequested?.Invoke(this, i);
+                        break;
+                    }
+                case "setRotation":
+                    {
+                        double deg;
+                        if (!TryDouble(msg, out deg) || deg < -360 || deg > 360)
+                            return Serialize(Failed("gecersiz aci"));
+                        RotationRequested?.Invoke(this, deg);
+                        break;
+                    }
+                case "setScaling":
+                    {
+                        double sc;
+                        if (!TryDouble(msg, out sc) || sc <= 0.001 || sc > 10000)
+                            return Serialize(Failed("gecersiz olcek"));
+                        ScalingRequested?.Invoke(this, sc);
+                        break;
+                    }
+                case "overlayGraphics":
+                    OverlayRequested?.Invoke(this, Flag(msg));
+                    break;
+                case "teachCrosshair":
+                    TeachCrosshairRequested?.Invoke(this, EventArgs.Empty);
+                    break;
             }
 
             return Serialize(BuildState());
         }
 
         private static readonly string[] KnownActions =
-        { "shapeDetection", "showFilter", "simulate", "advanced", "selectPreset", "selectDevice", "goToShape" };
+        {
+            "shapeDetection", "showFilter", "simulate", "advanced",
+            "selectPreset", "selectDevice", "goToShape",
+            "selectMount", "setRotation", "setScaling", "overlayGraphics", "teachCrosshair"
+        };
 
         private static bool Known(string name)
         {
@@ -176,7 +221,13 @@ namespace GrblPlotter.WebUI
                 { "shapeDiameterPx", ShapeDiameterPx },
                 { "shapeDiameterMm", ShapeDiameterMm },
                 { "advanced", Advanced },
-                { "mount", MountText ?? "" }
+                { "mount", MountText ?? "" },
+                { "mounts", Mounts ?? new List<string>() },
+                { "mountIndex", MountIndex },
+                { "rotationDeg", RotationDeg },
+                { "scalingPxPerMm", ScalingPxPerMm },
+                { "overlayGraphics", OverlayGraphics },
+                { "statusHint", StatusHint ?? "" }
             };
         }
 
@@ -210,6 +261,19 @@ namespace GrblPlotter.WebUI
                                    System.Globalization.CultureInfo.InvariantCulture, out i))
                 return -1;
             return (i >= 0 && i < count) ? i : -1;
+        }
+
+        private static bool TryDouble(Dictionary<string, object> msg, out double val)
+        {
+            val = 0;
+            object raw = Get(msg, "value");
+            if (raw == null) return false;
+            if (raw is double) { val = (double)raw; return !double.IsNaN(val) && !double.IsInfinity(val); }
+            if (raw is int) { val = (int)raw; return true; }
+            if (raw is decimal) { val = (double)(decimal)raw; return true; }
+            string s = Text(raw).Replace(',', '.');
+            return double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out val)
+                   && !double.IsNaN(val) && !double.IsInfinity(val);
         }
 
         private static object Get(Dictionary<string, object> p, string key)

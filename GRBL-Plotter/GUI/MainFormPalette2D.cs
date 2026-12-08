@@ -1,49 +1,95 @@
-﻿/*  2D gorunumun renkleri.
+﻿/*  2D gorunumun renkleri — WebUI/tokens.css ile birebir senkron.
  *
- *  SORUN: modernlestirilen pencerede cerceve yeni, ortadaki tuval eski. 2D
- *  gorunumun varsayilan renkleri doymus ana renkler (Fuchsia sinir, DeepPink
- *  imlec, Lime benzetim) ve yaninda WebView2 panelleriyle birlikte durunca iki
- *  ayri programdan parca gibi duruyor.
- *
- *  NEDEN AYARLARI YAZMIYORUZ: bu renklerin hepsi kullanicinin ayari
- *  (gui2DColor*) ve Setup'tan degistirilebiliyor. Uzerine yazmak, kullanicinin
- *  yillardir kullandigi bir tercihi sormadan silmek olurdu - ve geri almanin
- *  yolu "hangi renk neydi" diye hatirlamaktan geciyor.
- *
- *  BUNUN YERINE KIPE BAGLI: Hazirlik ve Calistirma kipleri Yon C paletini
- *  kullaniyor, "Tumu" kullanicinin ayarlarini. Bu, kiplerin geri kalaninda
- *  izlenen kuralla ayni - "Tumu" bugunku uygulama, kipler yeni gorunum. Hicbir
- *  ayar yazilmiyor, yani kip degistirmek geri donulemez bir sey yapmiyor.
- *
- *  Degerler WebUI/tokens.css ile ayni; ikisi ayrisirsa tuval ile paneller
- *  yeniden iki ayri programa benzer.
+ *  "Tumu" (UiMode.All) kipinde kullanicinin mevcut WinForms renk ayarlari korunur;
+ *  yeni operator kiplerinde (Semalar, Duzenleyici, Onizleme, Hazirlik, Calistirma)
+ *  aktif web temasina gore Yon T (taktil sicak acik gri + #ff5a1f turuncu) veya
+ *  Yon D (koyu noromorfik #12141d + #8b7cff mor) paleti kullanilir.
+ *  Kullanicinin gui2DColor* ayarlari asla uzerine yazilmaz.
  */
 
+using System;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 
 namespace GrblPlotter
 {
     public partial class MainForm : Form
     {
-        /// <summary>
-        /// Yururlukteki kipin 2D paleti. "Tumu" kipinde kullanicinin ayari,
-        /// digerlerinde Yon C.
-        /// </summary>
-        private Color Palette2D(Color userSetting, Color directionC)
+        private string activeWebTheme = "te";
+
+        internal string ActiveWebTheme
         {
-            return uiMode == UiMode.All ? userSetting : directionC;
+            get => activeWebTheme;
+            set => activeWebTheme = string.Equals(value, "dark", StringComparison.OrdinalIgnoreCase) ? "dark" : "te";
         }
 
-        /* tokens.css karsiliklari. Ad olarak degil DEGER olarak eslesiyorlar;
-         * biri degisirse digeri de degismeli. */
-        private static readonly Color TokenBg = ColorTranslator.FromHtml("#f4f2ef");
-        private static readonly Color TokenInk = ColorTranslator.FromHtml("#1c1a17");
-        private static readonly Color TokenLine = ColorTranslator.FromHtml("#ddd8d0");
-        private static readonly Color TokenFaint = ColorTranslator.FromHtml("#c9c2b8");
-        private static readonly Color TokenMuted2 = ColorTranslator.FromHtml("#9b948a");
-        private static readonly Color TokenAccent = ColorTranslator.FromHtml("#a2540b");
-        private static readonly Color TokenAlarm = ColorTranslator.FromHtml("#9a2f2f");
-        private static readonly Color TokenPenBlue = ColorTranslator.FromHtml("#2f6f9e");
+        internal static bool IsSavedWebThemeDark()
+        {
+            try
+            {
+                string path = Path.Combine(Datapath.AppDataFolder, "web_theme.txt");
+                return File.Exists(path) &&
+                       string.Equals(File.ReadAllText(path).Trim(), "dark", StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
+        }
+
+        internal void LoadPersistedWebTheme()
+        {
+            try
+            {
+                string path = Path.Combine(Datapath.AppDataFolder, "web_theme.txt");
+                if (File.Exists(path))
+                    ActiveWebTheme = File.ReadAllText(path).Trim();
+            }
+            catch { /* varsayilan 'te' */ }
+        }
+
+        internal void SavePersistedWebTheme(string theme)
+        {
+            ActiveWebTheme = theme;
+            try
+            {
+                string path = Path.Combine(Datapath.AppDataFolder, "web_theme.txt");
+                File.WriteAllText(path, ActiveWebTheme);
+            }
+            catch { /* sandbox / salt-okunur klasorde sessiz gec */ }
+        }
+
+        private bool IsDarkWebTheme => string.Equals(activeWebTheme, "dark", StringComparison.OrdinalIgnoreCase);
+
+        private Color Palette2D(Color userSetting, Color modernColor)
+        {
+            return uiMode == UiMode.All ? userSetting : modernColor;
+        }
+
+        /* Yon T (Acik Donanim) & Yon D (Koyu Noromorfik) 2D Kanvas Karsiliklari */
+        private static readonly Color TeBg = ColorTranslator.FromHtml("#f7f6f2");
+        private static readonly Color TeInk = ColorTranslator.FromHtml("#1f1e1c");
+        private static readonly Color TeLine = ColorTranslator.FromHtml("#b5b0a5");
+        private static readonly Color TeFaint = ColorTranslator.FromHtml("#a39e93");
+        private static readonly Color TeMuted2 = ColorTranslator.FromHtml("#7a756b");
+        private static readonly Color TeAccent = ColorTranslator.FromHtml("#ff5a1f");
+        private static readonly Color TeAlarm = ColorTranslator.FromHtml("#d63a2f");
+        private static readonly Color TePenBlue = ColorTranslator.FromHtml("#2f6f9e");
+
+        private static readonly Color DarkBg = ColorTranslator.FromHtml("#12141d");
+        private static readonly Color DarkInk = ColorTranslator.FromHtml("#eceef7");
+        private static readonly Color DarkLine = ColorTranslator.FromHtml("#2d3144");
+        private static readonly Color DarkFaint = ColorTranslator.FromHtml("#4a4f66");
+        private static readonly Color DarkMuted2 = ColorTranslator.FromHtml("#7b8099");
+        private static readonly Color DarkAccent = ColorTranslator.FromHtml("#8b7cff");
+        private static readonly Color DarkAlarm = ColorTranslator.FromHtml("#ff6b7b");
+        private static readonly Color DarkPenBlue = ColorTranslator.FromHtml("#5ca8ff");
+
+        private Color TokenBg => IsDarkWebTheme ? DarkBg : TeBg;
+        private Color TokenInk => IsDarkWebTheme ? DarkInk : TeInk;
+        private Color TokenLine => IsDarkWebTheme ? DarkLine : TeLine;
+        private Color TokenFaint => IsDarkWebTheme ? DarkFaint : TeFaint;
+        private Color TokenMuted2 => IsDarkWebTheme ? DarkMuted2 : TeMuted2;
+        private Color TokenAccent => IsDarkWebTheme ? DarkAccent : TeAccent;
+        private Color TokenAlarm => IsDarkWebTheme ? DarkAlarm : TeAlarm;
+        private Color TokenPenBlue => IsDarkWebTheme ? DarkPenBlue : TePenBlue;
     }
 }

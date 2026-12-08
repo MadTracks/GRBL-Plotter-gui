@@ -117,6 +117,7 @@ namespace GrblPlotter
          ********************************************************************/
         private void TextWizzardToolStripMenuItem_Click(object sender, EventArgs e)
         {
+            if (uiMode != UiMode.All) { FormOpenWebText(sender, e); return; }
             if (_text_form == null)
             {
                 _text_form = new GCodeFromText();
@@ -145,6 +146,7 @@ namespace GrblPlotter
          ********************************************************************/
         private void ImageToolStripMenuItem_Click(object sender, EventArgs e)
         {
+            if (uiMode != UiMode.All) { FormOpenWebImage(sender, e); return; }
             if (_image_form == null)
             {
                 _image_form = new GCodeFromImage();
@@ -174,6 +176,7 @@ namespace GrblPlotter
          ********************************************************************/
         private void CreateSimpleShapesToolStripMenuItem_Click(object sender, EventArgs e)
         {
+            if (uiMode != UiMode.All) { FormOpenWebShape(sender, e); return; }
             if (_shape_form == null)
             {
                 _shape_form = new GCodeFromShape();
@@ -287,6 +290,7 @@ namespace GrblPlotter
          ********************************************************************/
         private void CreateBarcodeToolStripMenuItem_Click(object sender, EventArgs e)
         {
+            if (uiMode != UiMode.All) { FormOpenWebBarcode(sender, e); return; }
             if (_barcode_form == null)
             {
                 _barcode_form = new GCodeForBarcode();
@@ -517,6 +521,7 @@ namespace GrblPlotter
          ********************************************************************/
         private void CoordSystemopen(object sender, EventArgs e)
         {
+            if (uiMode != UiMode.All) { FormOpenWebCoords(sender, e); return; }
             if (_coordSystem_form == null)
             {
                 _coordSystem_form = new ControlCoordSystem();
@@ -540,7 +545,8 @@ namespace GrblPlotter
 
         private void OnRaiseCoordSystemEvent(object sender, CmdEventArgs e)
         {
-            SendCommand(e.Command); _serial_form.BringToFront();
+            SendCommand(e.Command);
+            if (uiMode == UiMode.All && _serial_form != null) _serial_form.BringToFront();
         }
 
 
@@ -700,6 +706,7 @@ namespace GrblPlotter
          ********************************************************************/
         private void FormOpenSetupMain(object sender, EventArgs e)
         {
+            if (uiMode != UiMode.All) { FormOpenWebSettings(sender, e); return; }
             if (_setup_form == null)
             {
                 _setup_form = new ControlSetupForm();
@@ -810,6 +817,7 @@ namespace GrblPlotter
          ********************************************************************/
         private void FormOpenGrblSetup(object sender, EventArgs e)
         {
+            if (uiMode != UiMode.All) { FormOpenWebGrblSettings(); return; }
             if (_grbl_setup_form == null)
             {
                 _grbl_setup_form = new GrblSetupForm();
@@ -965,18 +973,24 @@ namespace GrblPlotter
         /// </summary>
         private void FormOpenWebText(object sender, EventArgs e)
         {
+            FormOpenWebTextWithContent(null);
+        }
+
+        internal void FormOpenWebTextWithContent(string initialText)
+        {
             if (_webtext_form == null)
             {
                 _webtext_bridge = new WebUI.TextBridge
                 {
-                    ActiveDevice = TC_RouterPlotterLaserLastSelected
+                    ActiveDevice = TC_RouterPlotterLaserLastSelected,
+                    InitialTextOverride = initialText
                 };
                 _webtext_bridge.Generated += GetGCodeFromText;
 
-                _webtext_form = new WebUI.WebPanelForm("Metin", "text/index.html");
+                _webtext_form = new WebUI.WebPanelForm("Metin Oluştur", "text/index.html", new System.Drawing.Size(960, 610), new System.Drawing.Size(580, 440));
                 _webtext_form.FormClosed += (s, a) =>
                 {
-                    Properties.Settings.Default.Save();
+                    try { Properties.Settings.Default.Save(); } catch { }
                     _webtext_bridge = null;
                     _webtext_form = null;
                 };
@@ -989,11 +1003,19 @@ namespace GrblPlotter
             }
             else
             {
-                // Cihaz sekmesi bu arada degismis olabilir - ekran her acilista tazelenir.
                 if (_webtext_bridge != null)
+                {
                     _webtext_bridge.ActiveDevice = TC_RouterPlotterLaserLastSelected;
+                    if (!string.IsNullOrEmpty(initialText))
+                    {
+                        _webtext_bridge.InitialTextOverride = initialText;
+                        string stateReply = _webtext_bridge.Handle("{\"type\":\"load\"}");
+                        if (stateReply != null) _webtext_form.Post(stateReply);
+                    }
+                }
                 _webtext_form.Visible = true;
                 _webtext_form.WindowState = FormWindowState.Normal;
+                _webtext_form.BringToFront();
             }
         }
 
@@ -1075,14 +1097,36 @@ namespace GrblPlotter
         /// </summary>
         private void FormOpenWebImage(object sender, EventArgs e)
         {
+            FormOpenWebImageCore(null, null, null);
+        }
+
+        internal void FormOpenWebImageWithFile(string filePath)
+        {
+            FormOpenWebImageCore(filePath, null, null);
+        }
+
+        internal void FormOpenWebImageWithBitmap(System.Drawing.Bitmap bmp, string displayName)
+        {
+            FormOpenWebImageCore(null, bmp, displayName);
+        }
+
+        private void FormOpenWebImageCore(string filePath, System.Drawing.Bitmap bmp, string displayName)
+        {
             if (_webimage_form == null)
             {
                 _webimage_bridge = new WebUI.ImageBridge();
                 _webimage_bridge.Generated += GetGCodeFromWebImage;
+                _webimage_bridge.CloseRequested += (s, a) => _webimage_form?.Close();
 
-                _webimage_form = new WebUI.WebPanelForm("Görüntü", "image/index.html");
+                if (!string.IsNullOrWhiteSpace(filePath))
+                    _webimage_bridge.LoadExternalFile(filePath);
+                else if (bmp != null)
+                    _webimage_bridge.LoadExternalBitmap(bmp, displayName);
+
+                _webimage_form = new WebUI.WebPanelForm("Görüntüden Çizim & Kesim Üret", "image/index.html", new System.Drawing.Size(980, 620), new System.Drawing.Size(600, 440));
                 _webimage_form.FormClosed += (s, a) =>
                 {
+                    _webimage_bridge?.Dispose();
                     _webimage_bridge = null;
                     _webimage_form = null;
                 };
@@ -1095,8 +1139,19 @@ namespace GrblPlotter
             }
             else
             {
+                if (_webimage_bridge != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(filePath))
+                        _webimage_bridge.LoadExternalFile(filePath);
+                    else if (bmp != null)
+                        _webimage_bridge.LoadExternalBitmap(bmp, displayName);
+
+                    string stateReply = _webimage_bridge.Handle("{\"type\":\"load\"}");
+                    if (stateReply != null) _webimage_form.Post(stateReply);
+                }
                 _webimage_form.Visible = true;
                 _webimage_form.WindowState = FormWindowState.Normal;
+                _webimage_form.BringToFront();
             }
         }
 
@@ -1213,8 +1268,7 @@ namespace GrblPlotter
              * bilmiyor ve bilmemeli. */
             _webrun_bridge.StateChanged += (s, payload) =>
             {
-                _webrun_form?.Post(payload);
-                runDock?.Post(payload);
+                PostToRunDocks(payload);
             };
         }
 

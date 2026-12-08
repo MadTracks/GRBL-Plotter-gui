@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bildirim</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js"></script>
+<style>
+  body {
+    margin: 0; padding: 14px;
+    background: var(--bg); color: var(--ink);
+    display: flex; flex-direction: column; height: 100vh; box-sizing: border-box;
+    overflow: hidden;
+  }
+  .card {
+    flex: 1; display: flex; flex-direction: column; justify-content: space-between;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow-card);
+    min-height: 0;
+  }
+  .head {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 14px; font-weight: 700; margin-bottom: 10px;
+  }
+  .badge {
+    width: 28px; height: 28px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 14px; flex-shrink: 0;
+    background: var(--accent-tint); color: var(--accent); border: 1px solid var(--accent);
+  }
+  .badge.error {
+    background: var(--alarm-tint); color: var(--alarm); border-color: var(--alarm);
+  }
+  .badge.ok {
+    background: rgba(34,197,94,0.14); color: var(--ok); border-color: var(--ok);
+  }
+  .msg {
+    flex: 1; overflow-y: auto; font-size: 12.5px; line-height: 1.5;
+    color: var(--ink); white-space: pre-wrap; word-break: break-word;
+    padding: 8px 10px; border-radius: var(--radius-sm);
+    background: var(--panel-alt); border: 1px solid var(--line-soft);
+  }
+  .actions {
+    display: flex; justify-content: flex-end; gap: 8px; padding-top: 12px;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div>
+      <div class="head">
+        <span class="badge" id="iconBadge">i</span>
+        <span id="titleText">Bilgi</span>
+      </div>
+    </div>
+    <div class="msg" id="msgText"></div>
+    <div class="actions">
+      <button class="btn btn-primary" id="okBtn" type="button" style="min-width:110px;">Tamam</button>
+    </div>
+  </div>
+<script>
+const post = (m) => window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify(m));
+
+function applyPayload(d) {
+  if (!d) return;
+  document.getElementById('titleText').textContent = d.title || 'Bilgi';
+  document.getElementById('msgText').textContent = d.message || '';
+  const b = document.getElementById('iconBadge');
+  b.className = 'badge ' + (d.tone || 'info');
+  b.textContent = d.tone === 'error' ? '!' : (d.tone === 'ok' ? '✓' : 'i');
+}
+
+document.getElementById('okBtn').addEventListener('click', () => post({ type: 'close' }));
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === 'Escape') post({ type: 'close' });
+});
+
+if (window.chrome && window.chrome.webview) {
+  window.chrome.webview.addEventListener('message', (e) => {
+    try {
+      const m = JSON.parse(e.data);
+      if (m.type === 'notice') applyPayload(m);
+    } catch (_) {}
+  });
+}
+post({ type: 'load' });
+</script>
+</body>
+</html>

@@ -110,6 +110,27 @@ namespace GrblPlotter
 
 
         private bool useEthernet = false;
+        internal bool HeadlessBackgroundMode { get; set; } = false;
+        internal event Action<string> LogLineAppended;
+
+        internal string[] GetRecentLogLines(int maxCount = 300)
+        {
+            try
+            {
+                string[] all = rtbLog.Lines;
+                if (all == null || all.Length == 0) return new string[0];
+                if (all.Length <= maxCount) return all;
+                string[] tail = new string[maxCount];
+                Array.Copy(all, all.Length - maxCount, tail, 0, maxCount);
+                return tail;
+            }
+            catch { return new string[0]; }
+        }
+
+        internal void ClearSerialLog()
+        {
+            try { rtbLog.Clear(); } catch { }
+        }
 
         // Note: receive-event waits for line-end char, if missing -> timeout exception
         private const string lineEndRX = "\n";      // read - grbl accepts '\n' or '\r' and sends "\r\n", but Marlin sends '\n'
@@ -135,6 +156,7 @@ namespace GrblPlotter
             connection = new GrblConnection(AddToLog);
             connection.RequestAttention = () =>
             {
+                if (HeadlessBackgroundMode) return;
                 this.WindowState = FormWindowState.Minimized;
                 this.Show();
                 this.WindowState = FormWindowState.Normal;
@@ -230,6 +252,43 @@ namespace GrblPlotter
             connection.StartPolling();
         }
 
+        internal void InitializeHeadless()
+        {
+            HeadlessBackgroundMode = true;
+            if (!IsHandleCreated)
+            {
+                IntPtr _ = Handle;
+            }
+            connection.Machine.Clear();
+            UpdateControls();
+            LoadSettings();
+            RefreshPorts();
+            useEthernet = CbEthernetUse.Checked;
+            connection.IsLasermode = Properties.Settings.Default.ctrlLaserMode;
+            connection.ResetVariables(true);
+            connection.PollingEnabled = true;
+            connection.StartPolling();
+        }
+
+        internal void ShutdownHeadless()
+        {
+            try
+            {
+                connection.StopPolling();
+                connection.CountShutdown = 5;
+                connection.StopStreaming(true);
+                serialPort.DataReceived -= this.SerialPort1_DataReceived;
+                DisconnectFromGrbl(null, null);
+                reader?.Dispose();
+                flag_closeForm = true;
+                connection.isDataProcessing = false;
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn(ex, "ShutdownHeadless sirasinda uyari");
+            }
+        }
+
         private void SerialForm_FormClosing(object sender, FormClosingEventArgs e)
         {
             Logger.Trace("====== Try closing SerialForm {0} {1}", connection.PortNumber, e.CloseReason);
@@ -261,6 +320,12 @@ namespace GrblPlotter
             }
             else 
             {
+                if (HeadlessBackgroundMode)
+                {
+                    this.Hide();
+                    e.Cancel = true;
+                    return;
+                }
                 if (connection.CountShutdown == 0)
                 {
                     MessageBox.Show(Localization.GetString("serialCloseError"), Localization.GetString("mainAttention"));    //"Serial Connection is needed.\r\nClose main window instead","Attention");
@@ -402,9 +467,12 @@ namespace GrblPlotter
                 this.BeginInvoke(new EventHandler(DisconnectFromGrbl));
                 lblSrState.BackColor = Grbl.GrblStateColor(connection.State);
                 lblSrState.Text = Grbl.StatusToText(connection.State);  // status;
-                this.WindowState = FormWindowState.Minimized;
-                this.Show();
-                this.WindowState = FormWindowState.Normal;
+                if (!HeadlessBackgroundMode)
+                {
+                    this.WindowState = FormWindowState.Minimized;
+                    this.Show();
+                    this.WindowState = FormWindowState.Normal;
+                }
             }
             SerialPortOpenLast = SerialPortOpen;
 
@@ -640,6 +708,7 @@ namespace GrblPlotter
                 {
                     rtbLog.AppendText(text + "\r\n");
                     rtbLog.ScrollToCaret();
+                    LogLineAppended?.Invoke(text);
 
                     var lines = rtbLog.Lines;
                     if (lines.Length > 11000)
@@ -970,65 +1039,93 @@ namespace GrblPlotter
             }
         }
 
-        /* will be called frequently by timer */
-        private void EthernetDataReceive()//object sender, EventArgs e)
+        private int ethernetReceiveBusy = 0;
+        private readonly System.Text.StringBuilder ethernetLineCarry = new System.Text.StringBuilder();
+        private readonly byte[] ethernetRxChunk = new byte[4096];
+
+        /* will be called frequently by timer — non-blocking & re-entrancy safe */
+        private void EthernetDataReceive()
         {
             if (!Connected || (connection.RxErrorCount > 2))
                 return;
-            string line = "";
-            int maxTry = 0;
-            do
+            if (System.Threading.Interlocked.CompareExchange(ref ethernetReceiveBusy, 1, 0) != 0)
+                return;
+
+            try
             {
-                try
+                if (ethernetStream == null || !ethernetStream.CanRead)
+                    return;
+
+                int guardChunks = 0;
+                while (Connected && ethernetStream != null && ethernetStream.DataAvailable && guardChunks++ < 32)
                 {
-                    if ((ethernetStream != null) && (ethernetStream.CanRead) && (reader != null))
-                        line = reader.ReadLine();
+                    int read = ethernetStream.Read(ethernetRxChunk, 0, ethernetRxChunk.Length);
+                    if (read <= 0) break;
+                    string text = System.Text.Encoding.ASCII.GetString(ethernetRxChunk, 0, read);
+                    ethernetLineCarry.Append(text);
                 }
-                catch (System.ArgumentException)    // avoid shutdown beacause of 'System.ArgumentException: The output character buffer is too small for the encoded characters. Encoding of "Unicode (UTF-8)" in fallback position "System.Text.DecoderReplacementFallback".'
-                { Logger.Warn("⚠ Ethernet ArgumentException - but fixed: Encoding of 'Unicode(UTF - 8)' in fallback position 'System.Text.DecoderReplacementFallback'... '{0}'", line); }
-                catch (System.IO.IOException err)
+
+                string buffered = ethernetLineCarry.ToString();
+                int nlIdx;
+                int processed = 0;
+                while ((nlIdx = buffered.IndexOf('\n')) >= 0 && processed++ < 128)
                 {
-                    if (Connected)
-                    {
-                        Logger.Error(err, "EthernetDataReceive Ethernet IO.IOException... ");
-                        this.BeginInvoke(new EventHandler(DisconnectFromGrbl));
-                        if (this.WindowState == FormWindowState.Minimized)
-                        {
-                            this.WindowState = FormWindowState.Normal;
-                        }
-                        break;
-                    }
-                }
-                catch (Exception err)
-                {
-                    connection.RxErrorCount++;
-                    AddToLog("Error ethernet receive - disconnect: " + err.Message);
-                    Logger.Error(err, "EthernetDataReceive - disconnect:{0} ", connection.RxErrorCount);
-                    EventCollector.SetCommunication(string.Format("CRE-{0}", err.Message));
-                    connection.State = GrblState.notConnected;
-                    connection.OnRaisePosEvent(new PosEventArgs(connection.posWork, connection.posMachine, GrblState.notConnected, connection.Machine, connection.mParserState, Grbl.lastMessage));
-                    //   DisconnectFromGrbl(null, null);
-                    this.BeginInvoke(new EventHandler(DisconnectFromGrbl));
-                    if (this.WindowState == FormWindowState.Minimized)
-                    {
-                        this.WindowState = FormWindowState.Normal;
-                    }
-                    break;
-                }
-                if (!String.IsNullOrEmpty(line))
-                {
+                    string line = buffered.Substring(0, nlIdx).TrimEnd('\r');
+                    buffered = buffered.Substring(nlIdx + 1);
+                    if (string.IsNullOrEmpty(line)) continue;
+
                     connection.RxString = line;
-                    //	Logger.Info("EthernetDataReceive {0}",line);
                     connection.isDataProcessing = true;
-                    this.BeginInvoke(new EventHandler(connection.ProcessMessages));
-                    while (IsConnectedToGrbl() && connection.isDataProcessing)// && !blockSend)   //wait previous data line processed done
+                    if (IsHandleCreated && !IsDisposed)
                     {
-                        //              Application.DoEvents();
+                        this.Invoke((MethodInvoker)delegate
+                        {
+                            try { connection.ProcessMessages(this, EventArgs.Empty); }
+                            finally { connection.isDataProcessing = false; }
+                        });
                     }
-                    Application.DoEvents();
+                    else
+                    {
+                        try { connection.ProcessMessages(this, EventArgs.Empty); }
+                        finally { connection.isDataProcessing = false; }
+                    }
                     connection.RxErrorCount = 0;
                 }
-            } while ((!String.IsNullOrEmpty(line) && (maxTry++ < 5)));
+
+                ethernetLineCarry.Clear();
+                if (buffered.Length > 0)
+                    ethernetLineCarry.Append(buffered);
+            }
+            catch (System.IO.IOException err)
+            {
+                if (Connected)
+                {
+                    Logger.Error(err, "EthernetDataReceive Ethernet IO.IOException... ");
+                    ethernetLineCarry.Clear();
+                    if (IsHandleCreated && !IsDisposed)
+                        this.BeginInvoke(new EventHandler(DisconnectFromGrbl));
+                }
+            }
+            catch (ObjectDisposedException)
+            {
+                ethernetLineCarry.Clear();
+            }
+            catch (Exception err)
+            {
+                connection.RxErrorCount++;
+                AddToLog("Error ethernet receive - disconnect: " + err.Message);
+                Logger.Error(err, "EthernetDataReceive - disconnect:{0} ", connection.RxErrorCount);
+                EventCollector.SetCommunication(string.Format("CRE-{0}", err.Message));
+                connection.State = GrblState.notConnected;
+                connection.OnRaisePosEvent(new PosEventArgs(connection.posWork, connection.posMachine, GrblState.notConnected, connection.Machine, connection.mParserState, Grbl.lastMessage));
+                ethernetLineCarry.Clear();
+                if (IsHandleCreated && !IsDisposed)
+                    this.BeginInvoke(new EventHandler(DisconnectFromGrbl));
+            }
+            finally
+            {
+                System.Threading.Interlocked.Exchange(ref ethernetReceiveBusy, 0);
+            }
         }
 
         private void SerialPortDataSend(byte[] tmp, int a, int b)

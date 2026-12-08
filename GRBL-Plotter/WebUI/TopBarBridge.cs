@@ -1,23 +1,10 @@
-/*  Ana pencerenin ust bandi - onaylanan Yon C mockup'inin (design/Main.dc.html)
- *  ilk parcasi.
+/*  Ana pencerenin ust bandi — operator adim cubugu, aktif sema/dosya bilgisi,
+ *  tema anahtari ve tiklanabilir makine baglanti gostergesi.
  *
- *  NE TASIYOR: uygulama adi, kip anahtari, yuklu dosya, baglanti durumu. Yani
- *  "neredeyim, ne uzerinde calisiyorum, makine ne halde" - kullanicinin her an
- *  bilmesi gereken dort sey ve baska hicbir sey.
- *
- *  NEDEN WEBVIEW, NEDEN NATIVE DEGIL: mockup'taki segment anahtari, yuvarlak
- *  kose ve durum noktasi WinForms'ta elle cizim isteyecekti. Ustelik bant
- *  tokens.css'i paylasinca panellerle AYNI govdeye oturuyor; iki ayri stil
- *  kaynagi tutmak yerine tek kaynak. Kip tiklamasinin koprude gecirdigi sure
- *  olculdu: ortanca 0,10 ms (CLAUDE.md).
- *
- *  UC KIP VAR, MOCKUP'TA IKI. "Tumu" bilerek fazladan: bugunku ana pencere o
- *  ve paneller native kontrolleri tam olarak degistirene kadar geri donus yolu
- *  olmadan iki kipe indirmek kullaniciyi kilitler. Paneller isi devraldiginda
- *  KALDIRILACAK - mockup'a borcumuz o zaman odenir.
- *
- *  DURUMU KOPRU YAZIYOR, SAYFA SORMUYOR - RunBridge ile ayni yon. Makine
- *  saniyede bes rapor gonderiyor.
+ *  Mevcut "all" | "prepare" | "run" kiplerinin yaninda yeni sema tabanli operator
+ *  kiplerini ("schemas" | "editor" | "preview") destekler. Kipi veya cihazi kopru
+ *  KENDI BASINA degistirmez — yalnizca MainForm'a olay bildirir; form uygulayip
+ *  RefreshTopBar ile geri yazar.
  */
 
 using System;
@@ -32,46 +19,51 @@ namespace GrblPlotter.WebUI
     {
         private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
 
-        /// <summary>Kullanici kip degistirdi: "all" | "prepare" | "run".</summary>
+        private static readonly HashSet<string> ValidModes = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "all",
+            "prepare",
+            "run",
+            "schemas",
+            "editor",
+            "preview"
+        };
+
+        /// <summary>Kullanici kip degistirdi.</summary>
         public event EventHandler<string> ModeChanged;
 
-        /// <summary>
-        /// Kullanici cihaz secti (Lazer / Cizici / Freze / Serbest).
-        ///
-        /// KOPRU HICBIR SEY UYGULAMIYOR, yalnizca haber veriyor. Cihaz secimi
-        /// ana penceredeki sekme kontrolunde bir suru sey tetikliyor - arac
-        /// listesi gorunumu, ikinci sekme kontrolunun senkronu, panel
-        /// genislikleri. O mantigin ikinci bir kopyasi olmamali; MainForm
-        /// SelectedIndex'i degistiriyor ve mevcut isleyici isini yapiyor.
-        /// </summary>
+        /// <summary>Kullanici cihaz secti.</summary>
         public event EventHandler<int> DeviceChanged;
 
-        /// <summary>Sayfaya gonderilecek durum. MainForm WebPanel.Post'a bagliyor.</summary>
+        /// <summary>Kullanici ust banttan baglanti penceresini acmak istedi.</summary>
+        public event EventHandler OpenConnectionRequested;
+
+        /// <summary>Kullanici ust banttan modern Araclar & Islemler penceresini acmak istedi.</summary>
+        public event EventHandler OpenToolsRequested;
+
+        /// <summary>Kullanici tema degistirdi ("te" | "dark").</summary>
+        public event EventHandler<string> ThemeChanged;
+
+        /// <summary>Sayfaya gonderilecek durum.</summary>
         public event EventHandler<string> StateChanged;
 
         private readonly JavaScriptSerializer js = new JavaScriptSerializer();
 
-        /// <summary>
-        /// Yuklu dosyanin yolu. MainForm veriyor - kopru hangi dosyanin yuklu
-        /// oldugunu bilmiyor, o bilgi formun (lastLoadFile).
-        /// </summary>
         public string FilePath { get; set; }
-
-        /// <summary>Yururlukteki kip; MainForm ApplyMode icinde tazeliyor.</summary>
         public string Mode { get; set; } = "all";
+        public string ActiveSchemaId { get; set; } = "";
+        public string ActiveSchemaName { get; set; } = "";
+        public bool IsDirty { get; set; }
+        public bool CanPreview { get; set; }
+        public string Theme { get; set; } = "te";
+        public string ConnectionEndpoint { get; set; } = "";
 
-        /// <summary>
-        /// Cihaz sekmelerinin etiketleri ve secili olan. MainForm veriyor -
-        /// etiketler resx'ten geliyor, yani dil ayariyla degisiyor ve koprude
-        /// SABIT OLARAK yazilmamalari gerekiyor.
-        /// </summary>
         public IList<string> Devices { get; set; } = new List<string>();
         public int DeviceIndex { get; set; } = -1;
 
         public void PushState()
         {
-            if (StateChanged == null) return;
-            StateChanged(this, js.Serialize(BuildState()));
+            StateChanged?.Invoke(this, js.Serialize(BuildState()));
         }
 
         public string Handle(string json)
@@ -94,6 +86,21 @@ namespace GrblPlotter.WebUI
                 case "setDevice":
                     return js.Serialize(SetDevice((int)Num(msg, "index", -1)));
 
+                case "openConnect":
+                    OpenConnectionRequested?.Invoke(this, EventArgs.Empty);
+                    return js.Serialize(BuildState());
+
+                case "openTools":
+                    OpenToolsRequested?.Invoke(this, EventArgs.Empty);
+                    return js.Serialize(BuildState());
+
+                case "setTheme":
+                    {
+                        string t = string.Equals(Text(Get(msg, "theme")), "dark", StringComparison.OrdinalIgnoreCase) ? "dark" : "te";
+                        ThemeChanged?.Invoke(this, t);
+                        return js.Serialize(BuildState());
+                    }
+
                 default:
                     return null;
             }
@@ -101,16 +108,12 @@ namespace GrblPlotter.WebUI
 
         private Dictionary<string, object> SetMode(string mode)
         {
-            if (mode != "all" && mode != "prepare" && mode != "run")
+            if (string.IsNullOrEmpty(mode) || !ValidModes.Contains(mode))
             {
                 Logger.Warn("Bilinmeyen kip: {0}", mode);
                 return Failed("bilinmeyen kip: " + mode);
             }
 
-            /* Mode'u BURADA degil, ModeChanged'i dinleyen MainForm'un ApplyMode'u
-             * yaziyor. Sebep: kipin tek dogru kaynagi ApplyMode - ayarlara yazan,
-             * panelleri gosterip gizleyen o. Kopru kendi kopyasini gunceller ve
-             * form kabul etmezse ikisi ayrisir. */
             ModeChanged?.Invoke(this, mode);
             return BuildState();
         }
@@ -123,54 +126,50 @@ namespace GrblPlotter.WebUI
                 return Failed("geçersiz cihaz: " + index);
             }
 
-            /* DeviceIndex'i BURADA yazmiyoruz - kip ile ayni gerekce. Tek dogru
-             * kaynak sekme kontrolu; MainForm onu degistirip RefreshTopBar ile
-             * geri bildiriyor. Kopru kendi kopyasini gunceller ve form kabul
-             * etmezse ikisi ayrisir. */
             DeviceChanged?.Invoke(this, index);
             return BuildState();
         }
 
-        /// <summary>
-        /// Sayisal alan - HER ZAMAN InvariantCulture (CLAUDE.md, degismez #4).
-        /// </summary>
         private static double Num(Dictionary<string, object> p, string key, double fallback)
         {
             object raw = Get(p, key);
             if (raw == null) return fallback;
-            double parsed;
             return double.TryParse(Text(raw), NumberStyles.Float,
-                                   CultureInfo.InvariantCulture, out parsed) ? parsed : fallback;
+                                   CultureInfo.InvariantCulture, out double parsed) ? parsed : fallback;
         }
 
         private Dictionary<string, object> BuildState()
         {
+            string portLabel = !string.IsNullOrWhiteSpace(ConnectionEndpoint)
+                ? ConnectionEndpoint
+                : (Properties.Settings.Default.serialPort1 ?? "");
+
             return new Dictionary<string, object>
             {
                 { "type", "state" },
                 { "mode", Mode },
                 { "fileName", ShortName(FilePath) },
                 { "filePath", FilePath ?? "" },
+                { "activeSchemaId", ActiveSchemaId ?? "" },
+                { "activeSchemaName", ActiveSchemaName ?? "" },
+                { "isDirty", IsDirty },
+                { "canPreview", CanPreview },
+                { "theme", string.Equals(Theme, "dark", StringComparison.OrdinalIgnoreCase) ? "dark" : "te" },
                 { "devices", Devices },
                 { "deviceIndex", DeviceIndex },
                 { "connected", Grbl.isConnected },
-                { "port", Properties.Settings.Default.serialPort1 ?? "" },
+                { "port", portLabel },
                 { "machineState", Grbl.Status.ToString() },
                 { "stateLabel", StateNames.Label(Grbl.Status) },
                 { "stateTone", StateNames.Tone(Grbl.Status) }
             };
         }
 
-        /// <summary>
-        /// Bantta yalnizca dosya ADI duruyor, tam yol degil: yol bandin genisligini
-        /// yiyor ve kullanici zaten hangi dosyayi actigini biliyor. Tam yol ipucu
-        /// olarak sayfaya gidiyor.
-        /// </summary>
         private static string ShortName(string path)
         {
             if (string.IsNullOrEmpty(path)) return "";
             try { return Path.GetFileName(path); }
-            catch (ArgumentException) { return path; }   // gecersiz karakter - ham hali
+            catch (ArgumentException) { return path; }
         }
 
         private static Dictionary<string, object> Failed(string reason)
@@ -181,8 +180,7 @@ namespace GrblPlotter.WebUI
 
         private static object Get(Dictionary<string, object> p, string key)
         {
-            object value;
-            return p.TryGetValue(key, out value) ? value : null;
+            return p.TryGetValue(key, out object value) ? value : null;
         }
 
         private static string Text(object raw, string fallback = "")

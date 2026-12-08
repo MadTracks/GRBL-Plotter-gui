@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Önizleme — GRBL-Plotter</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { background: var(--bg); display: flex; flex-direction: column; }
+
+  .dock-scroll {
+    flex: 1 1 auto; overflow-y: auto; padding: 10px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .sec-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+  .copies-box {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 12px; border-radius: var(--radius);
+    background: var(--panel-alt); border: 1px solid var(--line);
+  }
+  .copies-stepper {
+    display: flex; align-items: center; gap: 6px;
+  }
+  .copies-stepper .btn { width: 34px; height: 34px; font-size: 17px; font-weight: 700; padding: 0; }
+  .copies-stepper input {
+    width: 64px; height: 34px; text-align: center; font-size: 16px; font-weight: 700;
+  }
+
+  .kv-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    font-size: 12.5px; padding: 4px 0; border-bottom: 1px dashed var(--line-soft);
+  }
+  .kv-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .kv-row > strong, .kv-row > span:last-child { flex-shrink: 0; }
+  .kv-row:last-child { border-bottom: 0; }
+
+  .check-list { display: flex; flex-direction: column; gap: 7px; }
+  .check-item {
+    display: flex; align-items: center; gap: 9px;
+    padding: 8px 10px; border-radius: var(--radius);
+    background: var(--panel-alt); border: 1px solid var(--line-soft);
+    font-size: 12px; min-width: 0;
+  }
+  .check-item > div { min-width: 0; overflow-wrap: anywhere; }
+  .check-badge {
+    width: 18px; height: 18px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    flex-shrink: 0;
+  }
+  .check-badge.ok { background: var(--ok); color: #fff; }
+  .check-badge.warn { background: var(--accent); color: #fff; }
+  .check-badge.bad { background: var(--alarm); color: #fff; }
+
+  .corner-jumps {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  }
+
+  .foot-bar {
+    height: 100%; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 14px; background: var(--band-bg);
+    border-top: 1px solid var(--line); gap: 10px; overflow-x: auto;
+  }
+  .foot-bar .chip {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  }
+  @media (max-width: 680px) {
+    .foot-bar .chip { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="root" style="height:100%; display:flex; flex-direction:column;"></div>
+
+<div class="modal-backdrop" id="saveNewModal" hidden>
+  <div class="modal">
+    <div class="modal-head"><span>Yeni Şema Olarak Kaydet</span></div>
+    <div class="modal-body">
+      <label class="label" for="newSchemaNameInp">Yeni Şema Adı</label>
+      <input class="input" id="newSchemaNameInp" type="text">
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="btnCancelSaveNew" type="button">Vazgeç</button>
+      <button class="btn btn-primary" id="btnConfirmSaveNew" type="button">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const panelKind = new URLSearchParams(window.location.search).get('panel') || 'left'; // left | right | footer
+const bridge = window.chrome && window.chrome.webview;
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+let state = null;
+
+function esc(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function fmtDur(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  if (s < 60) return s + ' sn';
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return m + ' dk' + (rem > 0 ? ' ' + rem + ' sn' : '');
+}
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type === 'state') {
+      state = msg;
+      render();
+    }
+  });
+}
+
+$('#btnCancelSaveNew').addEventListener('click', () => { $('#saveNewModal').hidden = true; });
+$('#btnConfirmSaveNew').addEventListener('click', () => {
+  const nm = ($('#newSchemaNameInp').value || '').trim();
+  $('#saveNewModal').hidden = true;
+  post({ type: 'saveAsNewSchema', name: nm });
+});
+
+function render() {
+  if (!state) return;
+  if (panelKind === 'footer') renderFooter();
+  else if (panelKind === 'right') renderRight();
+  else renderLeft();
+}
+
+function renderLeft() {
+  const root = $('#root');
+  const toolsHtml = (state.tools || []).map(t => `
+    <div style="display:flex; align-items:center; justify-content:space-between; padding:5px 8px; border-radius:var(--radius); background:var(--panel-alt); border:1px solid var(--line-soft); font-size:12px;">
+      <span style="display:flex; align-items:center; gap:7px;">
+        <i style="width:9px; height:9px; border-radius:50%; background:${esc(t.colorHex)}; display:inline-block;"></i>
+        <strong>${esc(t.name)}</strong>
+      </span>
+      <span class="tag">${esc(t.badge)}</span>
+    </div>`).join('');
+
+  root.innerHTML = `
+    <div class="dock-scroll">
+      <section class="panel">
+        <div class="panel-head">
+          <span>Üretim İşi</span>
+          <button class="btn btn-sm spacer" id="btnOpenEditor" type="button">✎ Düzenle</button>
+        </div>
+        <div class="sec-body">
+          <div>
+            <div style="font-size:16px; font-weight:700;">${esc(state.name)}</div>
+            ${state.notes ? `<div class="small muted" style="margin-top:3px;">${esc(state.notes)}</div>` : ''}
+          </div>
+
+          <div class="copies-box">
+            <div>
+              <div class="label">Kopya Sayısı</div>
+              <div class="small muted">Bu iş için adet</div>
+            </div>
+            <div class="copies-stepper">
+              <button class="btn" id="cpMinus" type="button">−</button>
+              <input class="input" id="cpInput" type="number" min="1" max="9999" value="${state.copies}">
+              <button class="btn" id="cpPlus" type="button">+</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="kv-row"><span class="muted">Tek Kopya Boyutu</span><strong class="mono">${state.widthMm} × ${state.heightMm} mm</strong></div>
+            <div class="kv-row"><span class="muted">Tek Kopya Süresi</span><strong class="mono">~${fmtDur(state.singleSeconds)}</strong></div>
+            <div class="kv-row"><span class="muted">Toplam Tahmini Süre</span><strong class="mono" style="color:var(--accent);">~${fmtDur(state.totalSeconds)}</strong></div>
+            <div class="kv-row"><span class="muted">G-Code Satırı</span><span class="mono">${state.lineCount} satır</span></div>
+          </div>
+
+          <div>
+            <div class="label" style="margin-bottom:5px;">Başlıklar</div>
+            <div style="display:flex; flex-direction:column; gap:5px;">${toolsHtml}</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><span>Hızlı Tek Seferlik Yönlendirme</span></div>
+        <div class="sec-body">
+          <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:5px;">
+            <button class="btn btn-sm" data-qt="mirrorX" title="Bu iş için yatay aynala">⇄ X</button>
+            <button class="btn btn-sm" data-qt="mirrorY" title="Bu iş için dikey aynala">⇅ Y</button>
+            <button class="btn btn-sm" data-qt="rotCCW" title="Bu iş için -90° döndür">↺ -90°</button>
+            <button class="btn btn-sm" data-qt="rotCW" title="Bu iş için +90° döndür">↻ +90°</button>
+          </div>
+
+          ${state.hasTemporaryChanges ? `
+          <div class="notice">
+            <div style="font-weight:700; margin-bottom:4px;">● Bu iş için değiştirildi</div>
+            <div class="small" style="margin-bottom:8px;">Orijinal şemanız bozulmadı. İsterseniz bu değişikliği şemaya kalıcı yazabilir veya yeni şema yapabilirsiniz.</div>
+            <div style="display:flex; flex-wrap:wrap; gap:5px;">
+              ${state.hasSchema ? '<button class="btn btn-sm btn-primary" id="btnOverwriteSchema" type="button">Şemaya Kaydet</button>' : ''}
+              <button class="btn btn-sm" id="btnSaveAsSchema" type="button">Yeni Şema Olarak…</button>
+              ${state.hasSchema ? '<button class="btn btn-sm" id="btnRevertSchema" type="button">Değişikliği Geri Al</button>' : ''}
+            </div>
+          </div>` : ''}
+        </div>
+      </section>
+    </div>`;
+
+  $('#btnOpenEditor').addEventListener('click', () => post({ type: 'openEditor' }));
+  $('#cpMinus').addEventListener('click', () => post({ type: 'setCopies', copies: Math.max(1, (state.copies || 1) - 1) }));
+  $('#cpPlus').addEventListener('click', () => post({ type: 'setCopies', copies: (state.copies || 1) + 1 }));
+  $('#cpInput').addEventListener('change', (e) => post({ type: 'setCopies', copies: Math.max(1, Number(e.target.value) || 1) }));
+
+  root.querySelectorAll('button[data-qt]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'quickTransform', action: b.dataset.qt }));
+  });
+
+  const btnOv = $('#btnOverwriteSchema');
+  if (btnOv) btnOv.addEventListener('click', () => post({ type: 'saveToSchema' }));
+
+  const btnSaveNew = $('#btnSaveAsSchema');
+  if (btnSaveNew) {
+    btnSaveNew.addEventListener('click', () => {
+      $('#newSchemaNameInp').value = (state.name || 'Şema') + ' - Yeni';
+      $('#saveNewModal').hidden = false;
+    });
+  }
+
+  const btnRev = $('#btnRevertSchema');
+  if (btnRev) btnRev.addEventListener('click', () => post({ type: 'revertChanges' }));
+}
+
+function renderRight() {
+  const root = $('#root');
+  const ch = state.checks || {};
+
+  root.innerHTML = `
+    <div class="dock-scroll">
+      <section class="panel">
+        <div class="panel-head"><span>Kağıdı / Malzemeyi Yerleştir</span></div>
+        <div class="sec-body">
+          <p class="small muted" style="margin:0; line-height:1.45;">
+            Kalem/bıçak havadayken çizimin kaplayacağı dış dikdörtgeni malzeme üzerinde gezdirerek yerleşimi gözle doğrulayın.
+          </p>
+          <button class="btn btn-primary" id="btnFrameRect" type="button" style="width:100%;">
+            ⬚ Çizim Sınırını Gezdir
+          </button>
+          <div class="corner-jumps">
+            <button class="btn btn-sm" data-fr="tl" type="button">↖ Sol-Üst</button>
+            <button class="btn btn-sm" data-fr="tr" type="button">↗ Sağ-Üst</button>
+            <button class="btn btn-sm" data-fr="bl" type="button">↙ Sol-Alt</button>
+            <button class="btn btn-sm" data-fr="br" type="button">↘ Sağ-Alt</button>
+          </div>
+          <button class="btn btn-sm" data-fr="center" type="button">⌖ Merkeze Git</button>
+          <button class="btn btn-sm" id="btnOpenCameraAlign" type="button">📷 Kamera ile Hizala (Kayıt İşareti / Kenar)…</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><span>Hazırlık Kontrolü</span></div>
+        <div class="sec-body check-list">
+          <div class="check-item">
+            <span class="check-badge ${ch.codeReady ? 'ok' : 'bad'}">${ch.codeReady ? '✓' : '!'}</span>
+            <div>
+              <strong>G-Code Hazır</strong>
+              <div class="small muted">${state.lineCount} komut satırı yüklendi</div>
+            </div>
+          </div>
+
+          <div class="check-item">
+            <span class="check-badge ${ch.fitsLimits ? 'ok' : 'warn'}">${ch.fitsLimits ? '✓' : '!'}</span>
+            <div>
+              <strong>Çalışma Alanı Uyumu</strong>
+              <div class="small muted">${ch.fitsLimits ? 'Makine sınırları içinde' : `Boyut (${state.widthMm}×${state.heightMm}) sınırı aşıyor olabilir`}</div>
+            </div>
+          </div>
+
+          <div class="check-item">
+            <span class="check-badge ${ch.toolsReady ? 'ok' : 'warn'}">${ch.toolsReady ? '✓' : '!'}</span>
+            <div>
+              <strong>Başlık Tanımı</strong>
+              <div class="small muted">${(state.tools || []).length} başlık (${state.plotterMode === 'z' ? 'Z Ekseni' : 'Servo PWM'})</div>
+            </div>
+          </div>
+
+          <div class="check-item">
+            <span class="check-badge ${ch.connected ? 'ok' : 'warn'}">${ch.connected ? '✓' : '•'}</span>
+            <div style="flex:1;">
+              <strong>Makine Bağlantısı</strong>
+              <div class="small muted">${ch.connected ? ('Bağlı · ' + esc(state.machineState)) : 'Henüz bağlı değil (geçişte sorulur)'}</div>
+            </div>
+            ${!ch.connected ? '<button class="btn btn-sm" id="btnCheckConnect" type="button">Bağlan…</button>' : ''}
+          </div>
+        </div>
+      </section>
+    </div>`;
+
+  $('#btnFrameRect').addEventListener('click', () => post({ type: 'frame', target: 'rect' }));
+  root.querySelectorAll('button[data-fr]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'frame', target: b.dataset.fr }));
+  });
+  const btnCam = $('#btnOpenCameraAlign');
+  if (btnCam) btnCam.addEventListener('click', () => post({ type: 'openCamera' }));
+  const btnConn = $('#btnCheckConnect');
+  if (btnConn) btnConn.addEventListener('click', () => post({ type: 'openConnect' }));
+}
+
+function renderFooter() {
+  const root = $('#root');
+  root.innerHTML = `
+    <div class="foot-bar">
+      <button class="btn" id="btnBackLib" type="button">← Şemalara Dön</button>
+      <div class="chip">
+        <span>×${state.copies} KOPYA</span>
+        <span>·</span>
+        <span>${state.widthMm}×${state.heightMm} MM</span>
+        <span>·</span>
+        <span>TOPLAM ~${fmtDur(state.totalSeconds)}</span>
+      </div>
+      <button class="btn btn-primary" id="btnGoRun" type="button">
+        ${state.connected ? 'Çalıştırmaya Geç →' : 'Bağlan ve Çalıştırmaya Geç →'}
+      </button>
+    </div>`;
+
+  $('#btnBackLib').addEventListener('click', () => post({ type: 'backToSchemas' }));
+  $('#btnGoRun').addEventListener('click', () => post({ type: 'proceedToRun' }));
+}
+
+post({ type: 'load' });
+</script>
+</body>
+</html>

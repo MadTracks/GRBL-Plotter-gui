@@ -180,6 +180,7 @@ namespace GrblPlotter
             }
             else
             {
+                ethernetLineCarry.Clear();
                 if (ethernetStream != null)
                 {
                     ethernetStream.Flush();
@@ -231,6 +232,134 @@ namespace GrblPlotter
             GrblReset(false);           // reset controller, don't savePos, wait for reset response
 
             connection.OnRaisePosEvent(new PosEventArgs(connection.posWork, connection.posMachine, GrblState.unknown, connection.Machine, connection.mParserState, ""));// lastCmd));					
+        }
+
+        internal string CurrentEndpointSummary =>
+            useEthernet
+                ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}:{1}", TbEthernetIP.Text, TbEthernetPort.Text)
+                : cbPort.Text;
+
+        internal bool IsUsingEthernet => CbEthernetUse.Checked;
+
+        internal string ConfiguredEthernetIp => TbEthernetIP.Text ?? "";
+        internal int ConfiguredEthernetPort => int.TryParse(TbEthernetPort.Text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int p) ? p : 23;
+        internal string ConfiguredSerialPort => cbPort.Text ?? "";
+        internal int ConfiguredBaudRate => int.TryParse(cbBaud.Text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int b) ? b : 115200;
+
+        internal string[] ListAvailablePorts()
+        {
+            RefreshPorts();
+            var ports = System.IO.Ports.SerialPort.GetPortNames();
+            Array.Sort(ports, StringComparer.OrdinalIgnoreCase);
+            return ports;
+        }
+
+        internal bool ConnectSerialDirect(string portName, int baudRate, out string error)
+        {
+            error = null;
+            if (string.IsNullOrWhiteSpace(portName))
+            {
+                error = "Lütfen geçerli bir USB / COM portu seçin.";
+                return false;
+            }
+
+            try
+            {
+                if (IsConnectedToGrbl())
+                    DisconnectFromGrbl(null, null);
+
+                CbEthernetUse.Checked = false;
+                useEthernet = false;
+                cbPort.Text = portName.Trim();
+                cbBaud.Text = baudRate.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+                ConnectToGrbl(null, null);
+                if (IsConnectedToGrbl())
+                    return true;
+
+                error = string.Format(System.Globalization.CultureInfo.CurrentCulture,
+                    "{0} portu açılamadı (başka bir uygulama kullanıyor veya kablo takılı değil).", portName);
+                return false;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        internal async System.Threading.Tasks.Task<Tuple<bool, string>> ConnectEthernetAsync(
+            string host,
+            int port,
+            int timeoutMs,
+            System.Threading.CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(host))
+                return Tuple.Create(false, "IP adresi veya sunucu adı boş olamaz.");
+            if (port <= 0 || port > 65535)
+                return Tuple.Create(false, "Port numarası 1 ile 65535 arasında olmalıdır.");
+
+            if (IsConnectedToGrbl())
+                DisconnectFromGrbl(null, null);
+
+            string cleanHost = host.Trim();
+            int effectiveTimeout = Math.Max(500, timeoutMs);
+            TcpClient client = new TcpClient();
+            tryDoSerialConnection = true;
+
+            try
+            {
+                var connectTask = client.ConnectAsync(cleanHost, port);
+                var delayTask = System.Threading.Tasks.Task.Delay(effectiveTimeout, cancellationToken);
+                var completed = await System.Threading.Tasks.Task.WhenAny(connectTask, delayTask).ConfigureAwait(true);
+
+                if (completed != connectTask)
+                {
+                    try { client.Close(); } catch { }
+                    tryDoSerialConnection = false;
+                    if (cancellationToken.IsCancellationRequested)
+                        return Tuple.Create(false, "Bağlantı isteği iptal edildi.");
+                    return Tuple.Create(false, string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "{0}:{1} adresine {2:0.0} sn içinde ulaşılamadı.", cleanHost, port, effectiveTimeout / 1000.0));
+                }
+
+                await connectTask.ConfigureAwait(true); // varsa SocketException firlatir
+
+                CbEthernetUse.Checked = true;
+                useEthernet = true;
+                TbEthernetIP.Text = cleanHost;
+                TbEthernetPort.Text = port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+                ClientEthernet = client;
+                Connected = true;
+                ethernetStream = ClientEthernet.GetStream();
+                tryDoSerialConnection = false;
+
+                SaveSettings();
+                reader = new StreamReader(ethernetStream, System.Text.Encoding.ASCII);
+                AddToLog("Connect via Ethernet - Telnet " + cleanHost + ":" + port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                ConnectionSucceed("Connect to Ethernet " + cleanHost + ":" + port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                connection.PollInterval = 200;
+                CbEthernetUse.Enabled = false;
+                BtnOpenPortEthernet.Text = Localization.GetString("serialClose");
+                BtnOpenPortEthernet.Enabled = true;
+                UpdateControls();
+                return Tuple.Create(true, (string)null);
+            }
+            catch (OperationCanceledException)
+            {
+                try { client.Close(); } catch { }
+                tryDoSerialConnection = false;
+                return Tuple.Create(false, "Bağlantı isteği iptal edildi.");
+            }
+            catch (Exception ex)
+            {
+                try { client.Close(); } catch { }
+                tryDoSerialConnection = false;
+                Connected = false;
+                UpdateControls();
+                return Tuple.Create(false, "Ağ bağlantı hatası: " + ex.Message);
+            }
         }
     }
 }

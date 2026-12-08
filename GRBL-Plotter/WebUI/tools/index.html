@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Araçlar & İşlemler — GRBL-Plotter</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body {
+    background: var(--bg); display: flex; flex-direction: column;
+    padding: 14px; gap: 12px;
+  }
+  .top-tabs {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    flex-shrink: 0;
+  }
+  .scroll-area {
+    flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+    padding-right: 2px;
+  }
+  .act-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    padding: 12px;
+  }
+  @media (max-width: 540px) {
+    .act-grid { grid-template-columns: 1fr; }
+    .top-tabs { flex-wrap: wrap; }
+  }
+  .act-btn {
+    justify-content: flex-start; text-align: left; padding: 9px 12px;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  }
+  .act-btn strong { font-size: 12.5px; }
+  .act-btn small { font-size: 11px; color: var(--muted); font-weight: 400; white-space: normal; }
+  .code-table {
+    width: 100%; border-collapse: collapse; font-size: 12px;
+  }
+  .code-table td {
+    padding: 7px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: top;
+  }
+  .code-table td:first-child {
+    font-family: var(--font-mono); font-weight: 700; white-space: nowrap; color: var(--accent); width: 92px;
+  }
+</style>
+</head>
+<body>
+
+<div class="top-tabs">
+  <div class="seg" id="tabSeg">
+    <button type="button" data-tab="actions" class="on">Araçlar & Menü</button>
+    <button type="button" data-tab="codes">Hata / Alarm Kodları</button>
+    <button type="button" data-tab="keys">Kısayollar</button>
+  </div>
+  <button class="btn btn-sm" id="btnClose" type="button">Kapat</button>
+</div>
+
+<div class="scroll-area" id="content"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const bridge = window.chrome && window.chrome.webview;
+function post(msg) { if (bridge) bridge.postMessage(JSON.stringify(msg)); }
+
+let activeTab = 'actions';
+let codesData = { alarms: [], errors: [] };
+
+$('#tabSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-tab]');
+  if (!b) return;
+  activeTab = b.dataset.tab;
+  for (const el of document.querySelectorAll('#tabSeg button'))
+    el.classList.toggle('on', el.dataset.tab === activeTab);
+  render();
+});
+
+$('#btnClose').addEventListener('click', () => post({ type: 'close' }));
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type === 'state') {
+      codesData = msg;
+      render();
+    }
+  });
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function render() {
+  const box = $('#content');
+  if (activeTab === 'codes') {
+    const alarms = (codesData.alarms || []).map(a => `<tr><td>${esc(a.code)}</td><td>${esc(a.desc)}</td></tr>`).join('');
+    const errors = (codesData.errors || []).map(a => `<tr><td>${esc(a.code)}</td><td>${esc(a.desc)}</td></tr>`).join('');
+    box.innerHTML = `
+      <section class="panel">
+        <div class="panel-head"><span>GRBL Alarm Kodları</span></div>
+        <table class="code-table"><tbody>${alarms || '<tr><td>—</td><td>Kayıt yok</td></tr>'}</tbody></table>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><span>GRBL Hata Kodları</span></div>
+        <table class="code-table"><tbody>${errors || '<tr><td>—</td><td>Kayıt yok</td></tr>'}</tbody></table>
+      </section>`;
+    return;
+  }
+
+  if (activeTab === 'keys') {
+    box.innerHTML = `
+      <section class="panel">
+        <div class="panel-head"><span>Klavye ve Kanvas Kısayolları</span></div>
+        <table class="code-table">
+          <tbody>
+            <tr><td>Ctrl + O</td><td>Tek seferlik çizim veya G-Code dosyası aç</td></tr>
+            <tr><td>Ctrl + S</td><td>Aktif G-Code çıktısını dosyaya kaydet</td></tr>
+            <tr><td>Ctrl + Z</td><td>Son çizim dönüşümünü (aynala/döndür/ölçekle) geri al</td></tr>
+            <tr><td>Ok Tuşları (←↑→↓)</td><td>Basılı tutunca sürekli XY jog, bırakınca anında dur</td></tr>
+            <tr><td>Shift + Ok Tuşları</td><td>Basılı tutarken hızlı jog kademesine geçer, bırakınca normale döner</td></tr>
+            <tr><td>PageUp / PageDown</td><td>Basılı tutunca sürekli Z ekseni jog, bırakınca anında dur</td></tr>
+            <tr><td>Tekerlek</td><td>2D kanvas üzerinde yakınlaştır / uzaklaştır</td></tr>
+            <tr><td>Sağ Sürükle</td><td>2D kanvas görünümünü kaydır</td></tr>
+          </tbody>
+        </table>
+      </section>`;
+    return;
+  }
+
+  box.innerHTML = `
+    <section class="panel">
+      <div class="panel-head"><span>Çizim Üreticileri (Dosyasız Tasarım)</span></div>
+      <div class="act-grid">
+        <button class="btn act-btn" data-cmd="genText" type="button">
+          <strong>T Metin Oluştur…</strong>
+          <small>Tek çizgi (Hershey) veya sistem yazı tipiyle etiket</small>
+        </button>
+        <button class="btn act-btn" data-cmd="genBarcode" type="button">
+          <strong>▮ Barkod / QR Oluştur…</strong>
+          <small>QR kod, Code128, EAN serisi vektörel üretim</small>
+        </button>
+        <button class="btn act-btn" data-cmd="genShape" type="button">
+          <strong>◯ Basit Şekil Oluştur…</strong>
+          <small>Dikdörtgen, daire, yuvarlatılmış çerçeve kesimi</small>
+        </button>
+        <button class="btn act-btn" data-cmd="genImage" type="button">
+          <strong>🖼 Görselden Çizim / Vektör…</strong>
+          <small>PNG/JPG logoları vektör çizgisine dönüştür</small>
+        </button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><span>Dosya & Şema Yedekleme</span></div>
+      <div class="act-grid">
+        <button class="btn act-btn" data-cmd="newSchema" type="button">
+          <strong>+ Yeni Şema Oluştur</strong>
+          <small>Fabrika varsayılanlarıyla temiz şema düzenleyici</small>
+        </button>
+        <button class="btn act-btn" data-cmd="saveGcode" type="button">
+          <strong>💾 G-Code (.nc) Dışa Aktar…</strong>
+          <small>Mevcut işin ham G-Code dosyasını kaydet</small>
+        </button>
+        <button class="btn act-btn" data-cmd="openQrSchema" type="button">
+          <strong>📷 QR Kod ile Şema Oku / Üret…</strong>
+          <small>USB okuyucu, kamera veya PNG ile hibrit şema aktarımı</small>
+        </button>
+        <button class="btn act-btn" data-cmd="importZip" type="button">
+          <strong>📥 Şema Paketi İçe Aktar (.zip)…</strong>
+          <small>Başka bilgisayardan yedeklenmiş şemaları yükle</small>
+        </button>
+        <button class="btn act-btn" data-cmd="exportAllZip" type="button">
+          <strong>📤 Tüm Şemaları Yedekle (.zip)…</strong>
+          <small>Tüm şema kütüphanenizi tek pakette dışa aktar</small>
+        </button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><span>Makine, Kamera & Gelişmiş Bakım</span></div>
+      <div class="act-grid">
+        <button class="btn act-btn" data-cmd="openConnect" type="button">
+          <strong>🔌 Bağlantı Ayarları (USB / IP)…</strong>
+          <small>Seri port, ağ IP adresi ve otomatik bağlanma</small>
+        </button>
+        <button class="btn act-btn" data-cmd="openCamera" type="button">
+          <strong>📷 Kamera ile Hizalama…</strong>
+          <small>Baskılı kağıt / referans işareti kamera kalibrasyonu</small>
+        </button>
+        <button class="btn act-btn" data-cmd="openCoords" type="button">
+          <strong>⌖ Koordinat Sistemleri (G54–G59)…</strong>
+          <small>Çalışma ofsetlerini görüntüle ve düzenle</small>
+        </button>
+        <button class="btn act-btn" data-cmd="openToolDefaults" type="button">
+          <strong>🧰 Alet Varsayılan Ayarları…</strong>
+          <small>Kalem, bıçak ve kırım başlıklarının varsayılan hız/derinlik değerleri</small>
+        </button>
+        <button class="btn act-btn" data-cmd="openWebSettings" type="button">
+          <strong>⚙ Tüm Uygulama Ayarları…</strong>
+          <small>İçe aktarma, filtre ve makine sınır ayarları</small>
+        </button>
+        <button class="btn act-btn" data-cmd="openGrblSetup" type="button">
+          <strong>🔧 GRBL Donanım Ayarları ($$)…</strong>
+          <small>Step/mm, ivme, hız parametreleri ve .txt yedekleme</small>
+        </button>
+        <button class="btn act-btn" data-cmd="openSerialConsole" type="button">
+          <strong>⌨ Seri Komut Konsolu &amp; Tanılama…</strong>
+          <small>Canlı RX/TX günlük akışı ve tanı sorguları ($I, $$, $G)</small>
+        </button>
+        <button class="btn act-btn" data-cmd="openLogs" type="button">
+          <strong>📁 Günlük (Log) Klasörünü Aç</strong>
+          <small>Sistem kayıt dosyalarını Dosya Gezgini'nde göster</small>
+        </button>
+      </div>
+    </section>`;
+
+  box.querySelectorAll('button[data-cmd]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'run', cmd: b.dataset.cmd }));
+  });
+}
+
+post({ type: 'load' });
+</script>
+</body>
+</html>

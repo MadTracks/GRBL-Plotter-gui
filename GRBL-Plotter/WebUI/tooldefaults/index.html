@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alet Varsayılan Ayarları — GRBL-Plotter</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body {
+    background: var(--bg); color: var(--ink);
+    display: flex; flex-direction: column; padding: 14px; gap: 12px;
+  }
+  .head-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    flex-wrap: wrap; flex-shrink: 0;
+  }
+  .head-bar h1 { margin: 0; font-size: 16px; }
+  .head-bar p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .head-actions { display: flex; gap: 8px; align-items: center; }
+  .toast {
+    padding: 8px 12px; border-radius: 7px; font-size: 12px; font-weight: 600;
+    background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok);
+    display: none; flex-shrink: 0;
+  }
+  .toast.err { background: var(--err-soft); color: var(--err); border-color: var(--err); }
+  .toast.show { display: block; }
+  .grid {
+    flex: 1 1 auto; overflow-y: auto;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 12px; align-content: start; padding-right: 4px;
+  }
+  .tool-card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius-panel); padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .tool-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .tool-title { font-weight: 700; font-size: 13.5px; }
+  .tool-desc { font-size: 11.5px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+  .fields {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+  }
+  @media (max-width: 520px) {
+    .grid { grid-template-columns: 1fr; }
+    .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .f-col { display: flex; flex-direction: column; gap: 3px; }
+  .f-col label { font-size: 10.5px; color: var(--muted); font-weight: 600; }
+  .f-col input { width: 100%; padding: 5px 7px; font-size: 12px; }
+  .card-foot {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding-top: 6px; border-top: 1px solid var(--line-soft);
+  }
+</style>
+</head>
+<body>
+
+<div class="head-bar">
+  <div>
+    <h1>Alet Varsayılan Ayarları</h1>
+    <p>Bir şemaya yeni alet eklediğinizde aşağıdaki değerlerle gelir. Şema içinde yaptığınız değişiklikler yalnızca o şemayı etkiler.</p>
+  </div>
+  <div class="head-actions">
+    <button class="btn btn-sm" id="btnResetAll" type="button">Tümünü Fabrika Ayarına Döndür</button>
+    <button class="btn btn-sm" id="btnClose" type="button">Kapat</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="grid" id="grid"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const bridge = window.chrome && window.chrome.webview;
+function post(m) { if (bridge) bridge.postMessage(JSON.stringify(m)); }
+
+let items = [];
+let toastTimer = null;
+
+function showToast(text, isErr) {
+  const el = $('#toast');
+  if (!text) { el.className = 'toast'; return; }
+  el.textContent = text;
+  el.className = 'toast show' + (isErr ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3500);
+}
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function render() {
+  const grid = $('#grid');
+  grid.innerHTML = items.map(t => `
+    <article class="tool-card" data-id="${esc(t.id)}">
+      <div class="tool-top">
+        <div>
+          <div class="tool-title">${esc(t.label)}</div>
+          <div class="tool-desc">${esc(t.description)}</div>
+        </div>
+        <span class="chip">${esc(t.badge)}</span>
+      </div>
+      <div class="fields">
+        <div class="f-col"><label>Çap (mm)</label><input class="input" type="number" step="0.05" min="0.01" data-k="diameter" value="${t.diameter}"></div>
+        <div class="f-col"><label>XY Hız (mm/dk)</label><input class="input" type="number" step="50" min="10" data-k="feedXY" value="${t.feedXY}"></div>
+        <div class="f-col"><label>Z Hız (mm/dk)</label><input class="input" type="number" step="50" min="10" data-k="feedZ" value="${t.feedZ}"></div>
+        <div class="f-col"><label>Paso</label><input class="input" type="number" step="1" min="1" max="50" data-k="passes" value="${t.passes}"></div>
+        <div class="f-col"><label>Z Yukarı (mm)</label><input class="input" type="number" step="0.5" data-k="saveZ" value="${t.saveZ}"></div>
+        <div class="f-col"><label>Z Aşağı (mm)</label><input class="input" type="number" step="0.05" data-k="finalZ" value="${t.finalZ}"></div>
+        <div class="f-col"><label>PWM Yukarı</label><input class="input" type="number" step="10" min="0" data-k="saveS" value="${t.saveS}"></div>
+        <div class="f-col"><label>PWM Aşağı</label><input class="input" type="number" step="10" min="0" data-k="finalS" value="${t.finalS}"></div>
+      </div>
+      <div class="card-foot">
+        <button class="btn btn-sm" type="button" data-act="reset">Fabrika Ayarı</button>
+        <button class="btn btn-sm btn-primary" type="button" data-act="save">Varsayılanı Kaydet</button>
+      </div>
+    </article>
+  `).join('');
+}
+
+$('#grid').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const card = btn.closest('.tool-card');
+  if (!card) return;
+  const id = card.dataset.id;
+  if (btn.dataset.act === 'reset') {
+    post({ type: 'resetTool', id });
+    return;
+  }
+  if (btn.dataset.act === 'save') {
+    const payload = { type: 'saveTool', id };
+    for (const inp of card.querySelectorAll('input[data-k]')) {
+      payload[inp.dataset.k] = parseFloat(inp.value);
+    }
+    post(payload);
+  }
+});
+
+$('#btnResetAll').addEventListener('click', () => post({ type: 'resetAll' }));
+$('#btnClose').addEventListener('click', () => post({ type: 'close' }));
+
+if (bridge) {
+  bridge.addEventListener('message', (e) => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.type === 'state') {
+      items = m.items || [];
+      render();
+      if (m.toast) showToast(m.toast, false);
+    } else if (m.type === 'error') {
+      showToast(m.reason || 'İşlem başarısız.', true);
+    }
+  });
+}
+
+post({ type: 'load' });
+</script>
+</body>
+</html>

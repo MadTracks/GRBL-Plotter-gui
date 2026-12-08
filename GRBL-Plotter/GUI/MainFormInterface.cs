@@ -60,6 +60,12 @@ namespace GrblPlotter
          ************************************************************/
         private void OnRaisePosEvent(object sender, PosEventArgs e)
         {
+            if (IsDisposed || Disposing) return;
+            if (InvokeRequired)
+            {
+                try { BeginInvoke(new EventHandler<PosEventArgs>(OnRaisePosEvent), sender, e); } catch { }
+                return;
+            }
             //  if (logPosEvent)  Logger.Trace("OnRaisePosEvent  {0}  connect {1}  status {2}", e.Status.ToString(), _serial_form.serialPortOpen, e.Status.ToString());
             Grbl.Status = machineStatus = e.Status;
             Grbl.StatMsg = e.StatMsg;
@@ -104,6 +110,7 @@ namespace GrblPlotter
             /***** Calistirma paneli acikken konumu sayfaya it *****/
             /* Sayfa sormuyor, kopru yaziyor - bu yon onceki web panellerinin
              * tersi. Panel kapaliysa _webrun_bridge null, yani maliyet sifir. */
+            NotifyConnectionStateTick();
             _webrun_bridge?.PushState();
             RefreshTopBar();
 
