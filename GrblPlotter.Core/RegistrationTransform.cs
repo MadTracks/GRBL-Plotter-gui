@@ -408,11 +408,49 @@ namespace GrblPlotter
                     float diamPx = (float)Math.Max(6.0, cfg.MarkDiameterMm * scale);
                     float radPx = diamPx / 2f;
 
+                    // Tasarimin sanal tabladaki cercevesini acik gri kesikli cizgiyle goster (algilamayi etkilemez: lum > 175)
+                    if (designMarks.Count >= 2)
+                    {
+                        double bMinX = double.MaxValue, bMinY = double.MaxValue;
+                        double bMaxX = double.MinValue, bMaxY = double.MinValue;
+                        for (int i = 0; i < designMarks.Count; i++)
+                        {
+                            if (designMarks[i].X < bMinX) bMinX = designMarks[i].X;
+                            if (designMarks[i].Y < bMinY) bMinY = designMarks[i].Y;
+                            if (designMarks[i].X > bMaxX) bMaxX = designMarks[i].X;
+                            if (designMarks[i].Y > bMaxY) bMaxY = designMarks[i].Y;
+                        }
+                        var boxCorners = new[]
+                        {
+                            new RegistrationPoint2D(bMinX, bMinY),
+                            new RegistrationPoint2D(bMaxX, bMinY),
+                            new RegistrationPoint2D(bMaxX, bMaxY),
+                            new RegistrationPoint2D(bMinX, bMaxY)
+                        };
+                        var boxPoly = new PointF[4];
+                        for (int i = 0; i < 4; i++)
+                        {
+                            RegistrationPoint2D sp = MapDesignToVirtualSheet(boxCorners[i], pivot, cfg);
+                            double mx = sp.X - cfg.CameraToToolOffsetX;
+                            double my = sp.Y - cfg.CameraToToolOffsetY;
+                            boxPoly[i] = new PointF(
+                                (float)(w / 2.0 + (mx - camWorldX) * scale),
+                                (float)(h / 2.0 - (my - camWorldY) * scale));
+                        }
+                        using (var boxPen = new Pen(Color.FromArgb(175, 185, 200), 1.5f) { DashStyle = DashStyle.Dash })
+                        {
+                            g.DrawPolygon(boxPen, boxPoly);
+                        }
+                    }
+
                     using (var markBrush = new SolidBrush(Color.FromArgb(14, 14, 16)))
                     using (var paperBrush = new SolidBrush(paperColor))
+                    using (var lblBrush = new SolidBrush(Color.FromArgb(165, 172, 185)))
+                    using (var lblFont = new Font("Segoe UI", 9f, FontStyle.Bold))
                     {
-                        foreach (RegistrationPoint2D dm in designMarks)
+                        for (int idx = 0; idx < designMarks.Count; idx++)
                         {
+                            RegistrationPoint2D dm = designMarks[idx];
                             // Sanal tabladaki gercek bicak koordinati
                             RegistrationPoint2D sheetPt = MapDesignToVirtualSheet(dm, pivot, cfg);
                             // Kameranin bu noktayi gormesi icin kamera-bicak ofsetini dus
@@ -445,8 +483,19 @@ namespace GrblPlotter
                                 {
                                     g.FillEllipse(markBrush, sx - radPx, sy - radPx, diamPx, diamPx);
                                 }
+                                g.DrawString("P" + (idx + 1), lblFont, lblBrush, sx + radPx + 4f, sy - radPx);
                             }
                         }
+                    }
+
+                    // Sol ustte acik gri koordinat bilgisi (koyu algilamayi etkilemez: lum > 170)
+                    using (var hudBrush = new SolidBrush(Color.FromArgb(165, 172, 185)))
+                    using (var hudFont = new Font("Consolas", 9f, FontStyle.Regular))
+                    {
+                        string hud = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "SANAL TABLA · Kamera: X={0:0.0} Y={1:0.0} mm · {2} işaret",
+                            camWorldX, camWorldY, designMarks.Count);
+                        g.DrawString(hud, hudFont, hudBrush, 10f, 8f);
                     }
                 }
             }

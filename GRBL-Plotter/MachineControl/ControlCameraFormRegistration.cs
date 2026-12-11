@@ -293,6 +293,10 @@ namespace GrblPlotter
 
             if (virtualSheetConfig.Enabled)
             {
+                // Sanal tabla kafa-ustu (XY) kamera gibi calisir; Sabit Kamera seciliyse XY'ye al ki nisangah tam merkezde olsun
+                if (CameraMount == CameraMounting.Fix)
+                    OnPanelMountRequested(this, (int)CameraMounting.MoveXY);
+
                 if (VisuGCode.fiducialsCenter.Count < 2)
                     AutoPopulateDesignMarksFromDrawing(visionCompKind == CompensationKind.FullCompensation ? 4 : 2);
 

@@ -102,16 +102,38 @@ namespace GrblPlotter
             tabControl1.Visible = false;
             pictureBoxVideo.ContextMenuStrip = null;
 
-            /* Boyutu DEGISTIRMEDEN yalnizca sol-ust cerceveye yerlestir. */
+            /* Boyutu DEGISTIRMEDEN sol alanda ortalanacak sekilde yerlestir. */
             pictureBoxVideo.Location = new Point(VideoMargin, VideoMargin);
 
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MaximizeBox = true;
             MinimumSize = Size.Empty;
             MaximumSize = Size.Empty;
-            ClientSize = new Size(
-                pictureBoxVideo.Width + (VideoMargin * 2) + PanelWidth,
-                pictureBoxVideo.Height + (VideoMargin * 2));
-            MinimumSize = Size;
-            MaximumSize = Size;
+
+            int minW = pictureBoxVideo.Width + (VideoMargin * 2) + PanelWidth;
+            int minH = pictureBoxVideo.Height + (VideoMargin * 2);
+            int initialH = Math.Max(minH, 680);
+            ClientSize = new Size(minW, initialH);
+            MinimumSize = new Size(minW + (Width - ClientSize.Width), minH + (Height - ClientSize.Height));
+            MaximumSize = Size.Empty;
+
+            Resize -= OnModernCameraFormResize;
+            Resize += OnModernCameraFormResize;
+            CenterVideoInLeftArea();
+        }
+
+        private void OnModernCameraFormResize(object sender, EventArgs e)
+        {
+            if (cameraPanel != null && cameraPanel.Visible)
+                CenterVideoInLeftArea();
+        }
+
+        private void CenterVideoInLeftArea()
+        {
+            int leftW = Math.Max(pictureBoxVideo.Width, ClientSize.Width - PanelWidth);
+            int x = Math.Max(VideoMargin, (leftW - pictureBoxVideo.Width) / 2);
+            int y = Math.Max(VideoMargin, (ClientSize.Height - pictureBoxVideo.Height) / 2);
+            pictureBoxVideo.Location = new Point(x, y);
         }
 
         private void RestoreLegacyCameraChrome()
