@@ -368,6 +368,7 @@ namespace GrblPlotter
             editorBridge.DefaultCopies = Math.Max(1, payload.DefaultCopies);
             editorBridge.OriginCorner = (payload.OriginCorner >= 1 && payload.OriginCorner <= 9) ? payload.OriginCorner : 1;
             editorBridge.ParkOnFinish = payload.ParkOnFinish;
+            editorBridge.VacuumEnabled = payload.VacuumEnabled;
 
             // Kaynak cizim yolu bu bilgisayarda da mevcutsa otomatik yukle
             if (!string.IsNullOrWhiteSpace(payload.SourcePath) && File.Exists(payload.SourcePath))

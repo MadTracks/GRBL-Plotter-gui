@@ -33,6 +33,7 @@ namespace GrblPlotter
         [DataMember(Name = "copies")] public int DefaultCopies { get; set; } = 1;
         [DataMember(Name = "origin")] public int OriginCorner { get; set; } = 1;
         [DataMember(Name = "park")] public bool ParkOnFinish { get; set; } = true;
+        [DataMember(Name = "vac")] public bool VacuumEnabled { get; set; } = true;
         [DataMember(Name = "plotterMode")] public string PlotterMode { get; set; } = "z";
         [DataMember(Name = "pressure")] public string PressureControlMode { get; set; } = "z_height";
         [DataMember(Name = "material")] public string MaterialPreset { get; set; } = "";
@@ -40,6 +41,13 @@ namespace GrblPlotter
         [DataMember(Name = "src")] public string SourcePath { get; set; } = "";
         [DataMember(Name = "tools")] public List<SchemaToolSummary> Tools { get; set; } = new List<SchemaToolSummary>();
         [DataMember(Name = "settings")] public Dictionary<string, string> Settings { get; set; } = new Dictionary<string, string>();
+
+        [OnDeserializing]
+        private void OnDeserializing(StreamingContext context)
+        {
+            ParkOnFinish = true;
+            VacuumEnabled = true;
+        }
     }
 
     public static class SchemaQrCodec
@@ -95,6 +103,7 @@ namespace GrblPlotter
                 DefaultCopies = Math.Max(1, schema.DefaultCopies),
                 OriginCorner = (schema.OriginCorner >= 1 && schema.OriginCorner <= 9) ? schema.OriginCorner : 1,
                 ParkOnFinish = schema.ParkOnFinish,
+                VacuumEnabled = schema.VacuumEnabled,
                 PlotterMode = string.IsNullOrWhiteSpace(schema.PlotterMode) ? "z" : schema.PlotterMode,
                 PressureControlMode = string.IsNullOrWhiteSpace(schema.PressureControlMode) ? "z_height" : schema.PressureControlMode,
                 MaterialPreset = schema.MaterialPreset ?? ""

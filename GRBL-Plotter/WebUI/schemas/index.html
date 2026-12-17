@@ -563,6 +563,7 @@ function renderDetail(s) {
       <div class="kv"><div class="k">Tahmini Süre</div><div class="v">~${fmtDuration(s.estimatedSeconds)}</div></div>
       <div class="kv"><div class="k">Varsayılan Kopya</div><div class="v">×${s.defaultCopies} adet</div></div>
       <div class="kv"><div class="k">Toplam Üretilen</div><div class="v">${s.totalCopiesProduced || 0} adet</div></div>
+      <div class="kv"><div class="k">Kesim Vakumu</div><div class="v">${s.vacuumEnabled !== false ? 'Açık (Varsayılan)' : 'Kapalı'}</div></div>
     </div>
     <div>
       <div class="label" style="margin-bottom:6px;">Başlıklar / Araçlar</div>

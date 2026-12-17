@@ -354,6 +354,15 @@ namespace GrblPlotter.UserControls
                 control.Dispose();
             }
             FlpToolList.Controls.Clear();
+            var prevTypeByToolNr = new Dictionary<int, string>();
+            var prevTypeByColor = new Dictionary<int, string>();
+            foreach (ToolProperty prev in ToolList.toolListArray)
+            {
+                if (prev == null || string.IsNullOrEmpty(prev.ToolType)) continue;
+                prevTypeByToolNr[prev.ToolNr] = prev.ToolType;
+                prevTypeByColor[prev.GroupColor.ToArgb()] = prev.ToolType;
+            }
+
             ToolList.Reset();
             ToolTable.Clear();
 
@@ -380,6 +389,15 @@ namespace GrblPlotter.UserControls
                         tp.GroupWidth = (float)bd.PenWidth;
                         tp.GroupLayer = bd.Layer;
                         tp.ToolName = bd.ToolName;
+                        if (prevTypeByToolNr.TryGetValue(tp.ToolNr, out string savedType) ||
+                            prevTypeByColor.TryGetValue(tp.GroupColor.ToArgb(), out savedType))
+                        {
+                            tp.ToolType = savedType;
+                        }
+                        else
+                        {
+                            tp.ToolType = "pen";
+                        }
 
                         //   if (replace)
                         {

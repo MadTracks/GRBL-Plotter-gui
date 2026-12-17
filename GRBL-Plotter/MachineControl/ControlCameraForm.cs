@@ -1138,6 +1138,7 @@ namespace GrblPlotter
             {
                 VisuGCode.fiducialsCenter.Add(new XyPoint((XyPoint)Grbl.PosMarker));
                 ListFiducials();
+                PushCameraPanelState(lastReportedFps);
             }
             else if (e.KeyCode == Keys.C)       // clear fiducial list
             {
@@ -1150,6 +1151,7 @@ namespace GrblPlotter
                 {
                     VisuGCode.fiducialsCenter.Clear();
                     ListFiducials();
+                    PushCameraPanelState(lastReportedFps);
                 }
             }
             else if (e.KeyCode == Keys.Escape)

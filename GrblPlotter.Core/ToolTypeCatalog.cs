@@ -217,6 +217,21 @@ namespace GrblPlotter
 
                 RegisterInternal(new ToolTypeDefinition
                 {
+                    Id = "regmark",
+                    LabelTr = "Regmark / Kamera İşareti",
+                    LabelEn = "Registration Mark (Camera)",
+                    DescriptionTr = "Kamera hizalama işaretleri katmanı. Kesimde bıçakla kesilmez, kamera modunda otomatik regmark olarak okunur.",
+                    Badge = "REGMARK",
+                    DefaultDiameter = 6.0f,
+                    DefaultFeedXY = 3000f,
+                    DefaultFeedZ = 1000f,
+                    DefaultPasses = 1,
+                    PropertyGroups = new[] { "core" },
+                    SpecificFields = new[] { "diameter" }
+                });
+
+                RegisterInternal(new ToolTypeDefinition
+                {
                     Id = "custom",
                     LabelTr = "Özel başlık (Custom)",
                     LabelEn = "Custom Tool Head",

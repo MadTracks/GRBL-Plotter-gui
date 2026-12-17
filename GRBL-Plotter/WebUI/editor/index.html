@@ -729,6 +729,11 @@ function renderRight() {
             <button type="button" class="toggle ${state.parkOnFinish ? 'on' : ''}" id="tglPark"></button>
           </div>
 
+          <div class="form-row">
+            <label>Kesimde vakumu aç</label>
+            <button type="button" class="toggle ${state.vacuumEnabled !== false ? 'on' : ''}" id="tglVacuum"></button>
+          </div>
+
           <div>
             <label class="label" style="display:block; margin-bottom:4px;">Operatör Notu</label>
             <textarea class="input" id="inpNotes" rows="2" placeholder="Malzeme, bıçak no veya bantlama notu…">${esc(state.notes)}</textarea>
@@ -769,6 +774,9 @@ function renderRight() {
   });
   $('#tglPark').addEventListener('click', () => {
     post({ type: 'setMeta', parkOnFinish: !state.parkOnFinish });
+  });
+  $('#tglVacuum').addEventListener('click', () => {
+    post({ type: 'setMeta', vacuumEnabled: !(state.vacuumEnabled !== false) });
   });
   $('#inpNotes').addEventListener('change', (e) => {
     post({ type: 'setMeta', notes: e.target.value });

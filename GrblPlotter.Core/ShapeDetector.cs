@@ -65,6 +65,16 @@ namespace GrblPlotter
         public bool DetectRectangle { get; set; }
     }
 
+    internal sealed class ShapeDetectorDiagnostics
+    {
+        public int RawBlobCount { get; set; }
+        public int FilteredBlobCount { get; set; }
+        public int LargestRawWidth { get; set; }
+        public int LargestRawHeight { get; set; }
+        public int MinSize { get; set; }
+        public int MaxSize { get; set; }
+    }
+
     internal static class ShapeDetector
     {
         private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
@@ -75,8 +85,19 @@ namespace GrblPlotter
         /// </summary>
         internal static IReadOnlyList<DetectedShape> Detect(Bitmap bitmap, ShapeDetectorRequest request)
         {
+            return Detect(bitmap, request, out _);
+        }
+
+        internal static IReadOnlyList<DetectedShape> Detect(Bitmap bitmap, ShapeDetectorRequest request, out ShapeDetectorDiagnostics diag)
+        {
             if (bitmap == null) throw new ArgumentNullException(nameof(bitmap));
             if (request == null) throw new ArgumentNullException(nameof(request));
+
+            diag = new ShapeDetectorDiagnostics
+            {
+                MinSize = request.MinSize,
+                MaxSize = request.MaxSize
+            };
 
             List<DetectedShape> found = new List<DetectedShape>();
 
@@ -98,17 +119,35 @@ namespace GrblPlotter
                 };
                 colorFilter.ApplyInPlace(bitmapData);
 
-                // 2 - nesneleri bul
+                // 2 - nesneleri bul (boyut filtresi olmadan ham blob istatistigi de topla)
                 blobCounter = new BlobCounter
                 {
-                    FilterBlobs = true,
-                    MinHeight = request.MinSize,
-                    MinWidth = request.MinSize,
-                    MaxHeight = request.MaxSize,
-                    MaxWidth = request.MaxSize
+                    FilterBlobs = false
                 };
                 blobCounter.ProcessImage(bitmapData);
-                blobs = blobCounter.GetObjectsInformation();
+                Blob[] allBlobs = blobCounter.GetObjectsInformation();
+                diag.RawBlobCount = allBlobs.Length;
+
+                var filtered = new List<Blob>();
+                int maxArea = 0;
+                foreach (Blob b in allBlobs)
+                {
+                    int w = b.Rectangle.Width;
+                    int h = b.Rectangle.Height;
+                    int area = w * h;
+                    if (area > maxArea)
+                    {
+                        maxArea = area;
+                        diag.LargestRawWidth = w;
+                        diag.LargestRawHeight = h;
+                    }
+                    if (w >= request.MinSize && h >= request.MinSize && w <= request.MaxSize && h <= request.MaxSize)
+                    {
+                        filtered.Add(b);
+                    }
+                }
+                blobs = filtered.ToArray();
+                diag.FilteredBlobCount = blobs.Length;
             }
             finally
             {

@@ -830,6 +830,8 @@ namespace GrblPlotter
             return finalMatrix;
             //    Logger.Info("ParseTransform {0}  isGroup:{1}", matrixElement.ToString(), isGroup);
         }
+        private static readonly char[] TransformSeparators = { ',', ' ', '\t', '\r', '\n' };
+
         private static Matrix ParseTransform(string transform)
         {
             Matrix tmp = new Matrix(1, 0, 0, 1, 0, 0); // m11, m12, m21, m22, offsetx, offsety
@@ -839,11 +841,10 @@ namespace GrblPlotter
             if ((transform != null) && (transform.IndexOf("translate") >= 0))
             {
                 var coord = GetTextBetween(transform, "translate(");//, ")");
-                var split = coord.Split(',');
-                if (coord.IndexOf(',') < 0)
-                    split = coord.Split(' ');
+                var split = coord.Split(TransformSeparators, StringSplitOptions.RemoveEmptyEntries);
 
-                tmp.OffsetX = ConvertToPixel(split[0]);
+                if (split.Length > 0)
+                    tmp.OffsetX = ConvertToPixel(split[0]);
                 if (split.Length > 1)
                     tmp.OffsetY = ConvertToPixel(split[1].TrimEnd(')'));
                 if (svgComments) Graphic.SetComment(string.Format(" SVG-Translate X:{0} Y:{1} ", tmp.OffsetX, tmp.OffsetY));
@@ -852,15 +853,14 @@ namespace GrblPlotter
             if ((transform != null) && (transform.IndexOf("scale") >= 0))
             {
                 var coord = GetTextBetween(transform, "scale(");//, ")");
-                var split = coord.Split(',');
-                if (coord.IndexOf(',') < 0)
-                    split = coord.Split(' ');
-                tmp.M11 = ConvertToPixel(split[0]);
+                var split = coord.Split(TransformSeparators, StringSplitOptions.RemoveEmptyEntries);
+                if (split.Length > 0)
+                    tmp.M11 = ConvertToPixel(split[0]);
                 if (split.Length > 1)
                 { tmp.M22 = ConvertToPixel(split[1]); }
-                else
+                else if (split.Length == 1)
                 {
-                    tmp.M11 = tmp.M22 = ConvertToPixel(coord);
+                    tmp.M22 = tmp.M11;
                 }
                 if (svgComments) Graphic.SetComment(string.Format(" SVG-Scale {0} {1} ", tmp.M11, tmp.M22));
                 if (logEnable) Logger.Trace("◯ SVG-Scale {0} {1} ", tmp.M11, tmp.M22);
@@ -868,29 +868,31 @@ namespace GrblPlotter
             if ((transform != null) && (transform.IndexOf("rotate") >= 0))
             {
                 var coord = GetTextBetween(transform, "rotate(");//, ")");
-                var split = coord.Split(',');
-                if (coord.IndexOf(',') < 0)
-                    split = coord.Split(' ');
+                var split = coord.Split(TransformSeparators, StringSplitOptions.RemoveEmptyEntries);
                 // change by arkypita LaserGRBL
-                double angle = ConvertToPixel(split[0]); //no need to convert in radiant
-                double px = split.Length == 3 ? ConvertToPixel(split[1]) : 0.0f; //<--- this read rotation offset point x
-                double py = split.Length == 3 ? ConvertToPixel(split[2]) : 0.0f; //<--- this read rotation offset point y
-                tmp.RotateAt(angle, px, py); // <--- this apply RotateAt matrix
-                if (svgComments) Graphic.SetComment(string.Format(" SVG-Rotate {0} ", angle));
-                if (logEnable) Logger.Trace("◯ SVG-Rotate {0} ", angle);
+                if (split.Length > 0)
+                {
+                    double angle = ConvertToPixel(split[0]); //no need to convert in radiant
+                    double px = split.Length >= 3 ? ConvertToPixel(split[1]) : 0.0f; //<--- this read rotation offset point x
+                    double py = split.Length >= 3 ? ConvertToPixel(split[2]) : 0.0f; //<--- this read rotation offset point y
+                    tmp.RotateAt(angle, px, py); // <--- this apply RotateAt matrix
+                    if (svgComments) Graphic.SetComment(string.Format(" SVG-Rotate {0} ", angle));
+                    if (logEnable) Logger.Trace("◯ SVG-Rotate {0} ", angle);
+                }
             }
             if ((transform != null) && (transform.IndexOf("matrix") >= 0))
             {
                 var coord = GetTextBetween(transform, "matrix(");//, ")");
-                var split = coord.Split(',');
-                if (coord.IndexOf(',') < 0)
-                    split = coord.Split(' ');
-                tmp.M11 = ConvertToPixel(split[0]);     // a    scale x         a c e
-                tmp.M12 = ConvertToPixel(split[1]);     // b                    b d f
-                tmp.M21 = ConvertToPixel(split[2]);     // c                    0 0 1
-                tmp.M22 = ConvertToPixel(split[3]);     // d    scale y
-                tmp.OffsetX = ConvertToPixel(split[4]); // e    offset x
-                tmp.OffsetY = ConvertToPixel(split[5]); // f    offset y
+                var split = coord.Split(TransformSeparators, StringSplitOptions.RemoveEmptyEntries);
+                if (split.Length >= 6)
+                {
+                    tmp.M11 = ConvertToPixel(split[0]);     // a    scale x         a c e
+                    tmp.M12 = ConvertToPixel(split[1]);     // b                    b d f
+                    tmp.M21 = ConvertToPixel(split[2]);     // c                    0 0 1
+                    tmp.M22 = ConvertToPixel(split[3]);     // d    scale y
+                    tmp.OffsetX = ConvertToPixel(split[4]); // e    offset x
+                    tmp.OffsetY = ConvertToPixel(split[5]); // f    offset y
+                }
                 if (svgComments) Graphic.SetComment(string.Format(" SVG-Matrix {0} ", coord.Replace(',', '|')));
                 if (logEnable) Logger.Trace("◯ SVG-Matrix {0} ", coord.Replace(',', '|'));
             }
@@ -899,15 +901,17 @@ namespace GrblPlotter
 
         private static string GetTextBetween(string source, string s1)//, string s2)
         {
-            int start = source.IndexOf(s1) + s1.Length;
+            int idx = source.IndexOf(s1);
+            if (idx < 0) return "";
+            int start = idx + s1.Length;
             char c;
             for (int i = start; i < source.Length; i++)
             {
                 c = source[i];
-                if (!(char.IsNumber(c) || c == '.' || c == ',' || c == ' ' || c == '-' || c == 'e'))    // also exponent
+                if (!(char.IsNumber(c) || c == '.' || c == ',' || c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '-' || c == '+' || c == 'e' || c == 'E'))    // also exponent (e/E, +/-)
                     return source.Substring(start, i - start);
             }
-            return source.Substring(start, source.Length - start - 1);
+            return source.Substring(start, Math.Max(0, source.Length - start - 1));
         }
 
         private static double ConvertToPixel(string str, double ext = 1)        // return value in px

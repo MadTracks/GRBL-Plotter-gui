@@ -183,8 +183,8 @@ namespace GrblPlotter
         // analyse each GCode line and track actual position and modes for each code line
         private static List<GcodeByLine> gcodeList = new List<GcodeByLine>();        // keep original program                                                                                     //      private static List<GcodeByLine> simuList;         // as gcodeList but resolved subroutines
         private static List<SimuCoordByLine> simuList = new List<SimuCoordByLine>();         // as gcodeList but resolved subroutines
-        private static List<CoordByLine> coordList = new List<CoordByLine>();        // get all coordinates (also subroutines)
-        private static List<CenterByLine> centerList = new List<CenterByLine>();
+        internal static List<CoordByLine> coordList = new List<CoordByLine>();        // get all coordinates (also subroutines)
+        internal static List<CenterByLine> centerList = new List<CenterByLine>();
 
         internal static List<XyPoint> fiducialsCenter = new List<XyPoint>();
         private static bool fiducialEnable = false;

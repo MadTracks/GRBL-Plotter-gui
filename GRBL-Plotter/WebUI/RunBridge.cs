@@ -65,6 +65,8 @@ namespace GrblPlotter.WebUI
         public int CopiesRejected { get; set; }
         public double StepSizeMm { get; set; } = 10.0;
         public bool MotorsUnlocked { get; set; }
+        public bool VacuumEnabled { get; set; } = true;
+        public bool VacuumActive { get; private set; }
         public bool RunRecorded { get; private set; }
         /// <summary>Adaptif Kamera Hizalama kipi: "off" | "firstOnly" | "firstFullThen2Corners".</summary>
         public string AdaptiveRegistrationMode { get; set; } = "off";
@@ -93,7 +95,7 @@ namespace GrblPlotter.WebUI
 
         internal JogWatchdog Watchdog => watchdog;
 
-        public void BeginBatch(string schemaId, string title, int totalCopies, SchemaStore store = null)
+        public void BeginBatch(string schemaId, string title, int totalCopies, SchemaStore store = null, bool vacuumEnabled = true)
         {
             schemaStore = store;
             ActiveSchemaId = schemaId ?? "";
@@ -104,6 +106,8 @@ namespace GrblPlotter.WebUI
             CopiesRejected = 0;
             HasTemporaryCopyOrigin = false;
             MotorsUnlocked = false;
+            VacuumEnabled = vacuumEnabled;
+            VacuumActive = false;
             ToolChangePending = false;
             ToolChangeLabel = "";
             ToolChangeColorHex = "";
@@ -131,6 +135,7 @@ namespace GrblPlotter.WebUI
             ToolChangePending = false;
 
             RestoreTemporaryOriginIfNeeded();
+            TurnVacuumOffIfActive();
 
             CopiesProduced++;
             if (CurrentCopy < TotalCopies)
@@ -149,6 +154,7 @@ namespace GrblPlotter.WebUI
         public void NotifyConnectionLost()
         {
             watchdog.Disarm(sendCancel: false);
+            TurnVacuumOffIfActive(sendCommand: false);
             if (Streaming || Phase == "running")
             {
                 Streaming = false;
@@ -384,6 +390,7 @@ namespace GrblPlotter.WebUI
                     if (!Grbl.isConnected) return Failed("makine bağlı değil");
                     if (LineTotal <= 1) return Failed("yüklü kod yok");
                     ClearError();
+                    EnsureVacuumForCut();
                     Phase = "running";
                     Raise(GuiControl.streamStart);
                     return BuildState();
@@ -393,6 +400,7 @@ namespace GrblPlotter.WebUI
                     if (LineTotal <= 1) return Failed("yüklü kod yok");
                     if (CurrentCopy < TotalCopies) CurrentCopy++;
                     ClearError();
+                    EnsureVacuumForCut();
                     Phase = "running";
                     Raise(GuiControl.streamStart);
                     return BuildState();
@@ -418,6 +426,7 @@ namespace GrblPlotter.WebUI
 
                 case "finishBatch":
                     RestoreTemporaryOriginIfNeeded();
+                    TurnVacuumOffIfActive();
                     Phase = "completed";
                     RecordSchemaRunOnce();
                     return BuildState();
@@ -468,6 +477,8 @@ namespace GrblPlotter.WebUI
                         { "stepMm", StepSizeMm },
                         { "tempOrigin", HasTemporaryCopyOrigin },
                         { "motorsUnlocked", MotorsUnlocked },
+                        { "vacuumEnabled", VacuumEnabled },
+                        { "vacuumActive", VacuumActive },
                         { "adaptiveReg", AdaptiveRegistrationMode ?? "off" },
                         { "plotterMode", Properties.Settings.Default.DevicePlotterControlIndex == 1 ? "z" : "servo" }
                     }
@@ -543,6 +554,7 @@ namespace GrblPlotter.WebUI
                 case "start":
                     ClearError();
                     ToolChangePending = false;
+                    EnsureVacuumForCut();
                     Phase = "running";
                     Raise(GuiControl.streamStart);
                     break;
@@ -557,6 +569,7 @@ namespace GrblPlotter.WebUI
                     watchdog.Disarm(sendCancel: false);
                     ToolChangePending = false;
                     Raise(GuiControl.streamStop);
+                    TurnVacuumOffIfActive();
                     if (Phase == "running") Phase = "prepare";
                     break;
                 case "check": Raise(GuiControl.streamCheck); break;
@@ -608,6 +621,19 @@ namespace GrblPlotter.WebUI
                     {
                         Realtime(0x18); // soft reset wakes GRBL from $SLP sleep
                         MotorsUnlocked = false;
+                    }
+                    break;
+
+                case "toggleVacuum":
+                    if (!VacuumActive)
+                    {
+                        CommandReady?.Invoke(this, new CmdEventArgs("M8"));
+                        VacuumActive = true;
+                    }
+                    else
+                    {
+                        CommandReady?.Invoke(this, new CmdEventArgs("M9"));
+                        VacuumActive = false;
                     }
                     break;
 
@@ -671,6 +697,7 @@ namespace GrblPlotter.WebUI
                 case "penDown":
                 case "frameRect":
                 case "toggleMotors":
+                case "toggleVacuum":
                 case "home":
                 case "killAlarm":
                     return true;
@@ -698,6 +725,23 @@ namespace GrblPlotter.WebUI
 
                 default: return 0;
             }
+        }
+
+        private void EnsureVacuumForCut()
+        {
+            if (VacuumEnabled && !VacuumActive && Grbl.isConnected)
+            {
+                CommandReady?.Invoke(this, new CmdEventArgs("M8"));
+                VacuumActive = true;
+            }
+        }
+
+        private void TurnVacuumOffIfActive(bool sendCommand = true)
+        {
+            if (!VacuumActive) return;
+            if (sendCommand && Grbl.isConnected)
+                CommandReady?.Invoke(this, new CmdEventArgs("M9"));
+            VacuumActive = false;
         }
 
         private void Realtime(byte code)

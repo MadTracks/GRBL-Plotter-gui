@@ -339,7 +339,7 @@ function computeSignature(s) {
   return [
     panelMode, s.connected, s.stateTone, f.streaming, f.paused,
     b.phase, b.currentCopy, b.totalCopies, b.produced, b.rejected,
-    b.stepMm, b.tempOrigin, b.motorsUnlocked, b.plotterMode, b.adaptiveReg, errKey, tcKey,
+    b.stepMm, b.tempOrigin, b.motorsUnlocked, b.vacuumEnabled, b.vacuumActive, b.plotterMode, b.adaptiveReg, errKey, tcKey,
     (s.buttons || []).length
   ].join('|');
 }
@@ -645,6 +645,10 @@ function buildRightHtml() {
 
         <button class="btn btn-sm ${b.motorsUnlocked ? 'btn-primary' : ''}" data-act="toggleMotors" type="button" ${disabled ? 'disabled' : ''}>
           ${b.motorsUnlocked ? '🔒 Motorları Yeniden Kilitle' : '🔓 Motorları Serbest Bırak (Elle Taşı)'}
+        </button>
+
+        <button class="btn btn-sm ${b.vacuumActive ? 'btn-primary' : ''}" data-act="toggleVacuum" type="button" ${!state.connected ? 'disabled' : ''}>
+          ${b.vacuumActive ? '🌀 Vakum Açık (Kapat)' : (b.vacuumEnabled !== false ? '🌀 Vakum Kapalı (Kesimde Oto Açılır)' : '🌀 Vakum Kapalı (Bu Şemada Devre Dışı)')}
         </button>
       </div>
     </section>`;

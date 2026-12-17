@@ -52,6 +52,7 @@ namespace GrblPlotter.WebUI
         public bool ShapeFound { get; set; }
         public double ShapeDiameterPx { get; set; }
         public double ShapeDiameterMm { get; set; }
+        public string DetectDiagText { get; set; } = "";
 
         public string MountText { get; set; } = "";
         public IList<string> Mounts { get; set; } = new List<string> { "Sabit Kamera", "XY Başlıkta", "XYZ Başlıkta" };
@@ -70,13 +71,23 @@ namespace GrblPlotter.WebUI
         /* ---- Faz 1 + Faz 2: N-Nokta Vision Registration, Ofset & Sanal Tabla ---- */
         public string RegMode { get; set; } = "similarity"; // "placement" | "similarity" | "linear_affine" | "full_compensation" | "register_curve"
         public string MarkGeometry { get; set; } = "circle"; // "circle" | "donut" | "cross" | "edge"
+        public double ExpectedMarkDiameterMm { get; set; } = 6.0;
         public double MaxSegmentMm { get; set; } = 5.0;
         public double ToolOffsetX { get; set; }
         public double ToolOffsetY { get; set; }
         public int OffsetTeachStage { get; set; } // 0 = bos, 1 = bicak noktasi alindi
         public int DesignMarkCount { get; set; }
         public string DesignMarksText { get; set; } = "Henüz işaret yok";
+        public IList<Dictionary<string, object>> DesignMarks { get; set; } = new List<Dictionary<string, object>>();
+        public double MarkerX { get; set; }
+        public double MarkerY { get; set; }
         public bool AlignRunning { get; set; }
+        public bool WaitingManualMark { get; set; }
+        public int ActiveMarkIndex { get; set; }
+        public int MeasuredMarkCount { get; set; }
+        public bool MachineConnected { get; set; }
+        public double WorkPosX { get; set; }
+        public double WorkPosY { get; set; }
         public string AlignStatus { get; set; } = "";
         public bool HasAlignResult { get; set; }
         public double ResultOffsetX { get; set; }
@@ -115,12 +126,19 @@ namespace GrblPlotter.WebUI
         public event EventHandler TeachCrosshairRequested;
         public event EventHandler<string> RegModeRequested;
         public event EventHandler<string> MarkGeometryRequested;
+        public event EventHandler<double> MarkDiameterRequested;
         public event EventHandler<double> MaxSegmentRequested;
+        public event EventHandler<Tuple<double, double>> CameraJogRequested;
+        public event EventHandler StartFromHereRequested;
+        public event EventHandler MarkCurrentPointRequested;
         public event EventHandler<Tuple<double, double>> ToolOffsetRequested;
         public event EventHandler TeachOffsetToolRequested;
         public event EventHandler TeachOffsetCameraRequested;
         public event EventHandler AutoMarksRequested;
         public event EventHandler<int> AutoMarksCountRequested;
+        public event EventHandler AddSelectedMarkRequested;
+        public event EventHandler<int> RemoveMarkRequested;
+        public event EventHandler DetectCircleMarksRequested;
         public event EventHandler ClearMarksRequested;
         public event EventHandler<VirtualSheetConfig> VirtualSheetRequested;
         public event EventHandler Start2PointAlignRequested;
@@ -254,6 +272,28 @@ namespace GrblPlotter.WebUI
                         MarkGeometryRequested?.Invoke(this, g);
                         break;
                     }
+                case "setMarkDiameter":
+                    {
+                        double diam;
+                        if (!TryDouble(msg, out diam) || diam < 0 || diam > 100)
+                            return Serialize(Failed("gecersiz regmark capi"));
+                        MarkDiameterRequested?.Invoke(this, diam);
+                        break;
+                    }
+                case "cameraJog":
+                    {
+                        double dx = Math.Max(-200.0, Math.Min(200.0, TryKeyDouble(msg, "dx", 0)));
+                        double dy = Math.Max(-200.0, Math.Min(200.0, TryKeyDouble(msg, "dy", 0)));
+                        if (Math.Abs(dx) > 0.0001 || Math.Abs(dy) > 0.0001)
+                            CameraJogRequested?.Invoke(this, Tuple.Create(dx, dy));
+                        break;
+                    }
+                case "startFromHere":
+                    StartFromHereRequested?.Invoke(this, EventArgs.Empty);
+                    break;
+                case "markCurrentPoint":
+                    MarkCurrentPointRequested?.Invoke(this, EventArgs.Empty);
+                    break;
                 case "setMaxSegment":
                     {
                         double seg;
@@ -284,6 +324,19 @@ namespace GrblPlotter.WebUI
                     break;
                 case "autoMarks6":
                     AutoMarksCountRequested?.Invoke(this, 6);
+                    break;
+                case "addSelectedMark":
+                    AddSelectedMarkRequested?.Invoke(this, EventArgs.Empty);
+                    break;
+                case "removeMark":
+                    {
+                        int idx = Index(msg, DesignMarkCount);
+                        if (idx < 0) return Serialize(Failed("gecersiz isaret dizini"));
+                        RemoveMarkRequested?.Invoke(this, idx);
+                        break;
+                    }
+                case "detectCircleMarks":
+                    DetectCircleMarksRequested?.Invoke(this, EventArgs.Empty);
                     break;
                 case "clearMarks":
                     ClearMarksRequested?.Invoke(this, EventArgs.Empty);
@@ -339,9 +392,10 @@ namespace GrblPlotter.WebUI
             "shapeDetection", "showFilter", "simulate", "advanced",
             "selectPreset", "selectDevice", "goToShape",
             "selectMount", "setRotation", "setScaling", "overlayGraphics", "teachCrosshair",
-            "setRegMode", "setMarkGeometry", "setMaxSegment",
+            "setRegMode", "setMarkGeometry", "setMarkDiameter", "setMaxSegment",
+            "cameraJog", "startFromHere", "markCurrentPoint",
             "setToolOffset", "teachOffsetTool", "teachOffsetCamera",
-            "autoMarks", "autoMarks4", "autoMarks6", "clearMarks", "setVirtualSheet",
+            "autoMarks", "autoMarks4", "autoMarks6", "addSelectedMark", "removeMark", "detectCircleMarks", "clearMarks", "setVirtualSheet",
             "start2PointAlign", "stop2PointAlign", "applyRegistration"
         };
 
@@ -370,6 +424,7 @@ namespace GrblPlotter.WebUI
                 { "shapeFound", ShapeFound },
                 { "shapeDiameterPx", ShapeDiameterPx },
                 { "shapeDiameterMm", ShapeDiameterMm },
+                { "detectDiagText", DetectDiagText ?? "" },
                 { "advanced", Advanced },
                 { "mount", MountText ?? "" },
                 { "mounts", Mounts ?? new List<string>() },
@@ -380,13 +435,23 @@ namespace GrblPlotter.WebUI
                 { "statusHint", StatusHint ?? "" },
                 { "regMode", RegMode ?? "similarity" },
                 { "markGeometry", MarkGeometry ?? "circle" },
+                { "expectedMarkDiameterMm", Math.Round(ExpectedMarkDiameterMm, 2) },
                 { "maxSegmentMm", Math.Round(MaxSegmentMm, 2) },
                 { "toolOffsetX", Math.Round(ToolOffsetX, 2) },
                 { "toolOffsetY", Math.Round(ToolOffsetY, 2) },
                 { "offsetTeachStage", OffsetTeachStage },
                 { "designMarkCount", DesignMarkCount },
                 { "designMarksText", DesignMarksText ?? "" },
+                { "designMarks", DesignMarks ?? new List<Dictionary<string, object>>() },
+                { "markerX", Math.Round(MarkerX, 2) },
+                { "markerY", Math.Round(MarkerY, 2) },
                 { "alignRunning", AlignRunning },
+                { "waitingManualMark", WaitingManualMark },
+                { "activeMarkIndex", ActiveMarkIndex },
+                { "measuredMarkCount", MeasuredMarkCount },
+                { "machineConnected", MachineConnected },
+                { "workPosX", Math.Round(WorkPosX, 2) },
+                { "workPosY", Math.Round(WorkPosY, 2) },
                 { "alignStatus", AlignStatus ?? "" },
                 { "hasAlignResult", HasAlignResult },
                 { "resultOffsetX", Math.Round(ResultOffsetX, 2) },

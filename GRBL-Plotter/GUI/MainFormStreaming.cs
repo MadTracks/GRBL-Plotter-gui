@@ -709,7 +709,19 @@ namespace GrblPlotter
                         //  throw;		// unknown exception...  access denied 
                     }
 
-                    bool removeFiducials = (Properties.Settings.Default.importFiducialSkipCode && (VisuGCode.fiducialsCenter.Count > 0));
+                    var regmarkToolNrs = new System.Collections.Generic.HashSet<int>();
+                    var regmarkToolColors = new System.Collections.Generic.List<Color>();
+                    foreach (ToolProperty tp in ToolList.toolListArray)
+                    {
+                        if (tp != null && string.Equals(tp.ToolType, "regmark", StringComparison.OrdinalIgnoreCase))
+                        {
+                            regmarkToolNrs.Add(tp.ToolNr);
+                            regmarkToolColors.Add(tp.GroupColor);
+                        }
+                    }
+
+                    bool hasRegmarkTools = regmarkToolNrs.Count > 0;
+                    bool removeFiducials = (Properties.Settings.Default.importFiducialSkipCode && (VisuGCode.fiducialsCenter.Count > 0)) || hasRegmarkTools;
                     //    bool removeHatchFill = (Properties.ListSettings.Default.importGraphicHatchFillOnlyShow );
                     if (removeFiducials)// || removeHatchFill)    // copy code
                     {
@@ -718,10 +730,15 @@ namespace GrblPlotter
                         fCTBCode.TextChanged -= FctbCode_TextChanged;       // disable textChanged events
                         foreach (XmlMarker.BlockData tmp in XmlMarker.listFigures)
                         {
-                            if (removeFiducials && ((tmp.Layer.IndexOf(fiducialLabel) >= 0) || (tmp.PathId.IndexOf(fiducialLabel) >= 0))) //||
-                                                                                                                                          //   (removeHatchFill && tmp.Geometry.IndexOf("hatch_fill_") >= 0))
+                            bool isFiducialByName = Properties.Settings.Default.importFiducialSkipCode &&
+                                ((tmp.Layer.IndexOf(fiducialLabel, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                                 (tmp.PathId.IndexOf(fiducialLabel, StringComparison.OrdinalIgnoreCase) >= 0));
+                            bool isRegmarkByTool = hasRegmarkTools &&
+                                (regmarkToolNrs.Contains(tmp.ToolNr) || PenColorMatchesRegmark(tmp.PenColor, regmarkToolColors));
+
+                            if (isFiducialByName || isRegmarkByTool)
                             {
-                                Logger.Info("StartStreaming fiducials: exclude line:{0} to:{1}", tmp.LineStart, tmp.LineEnd);
+                                Logger.Info("StartStreaming fiducials/regmark: exclude line:{0} to:{1}", tmp.LineStart, tmp.LineEnd);
                                 for (int lnr = tmp.LineStart; lnr <= tmp.LineEnd; lnr++)
                                 {
                                     if (LineIsInRange(lnr))
@@ -821,6 +838,24 @@ namespace GrblPlotter
             FeedWebRunFlow();
             _webrun_bridge?.PushState();
             ControlPowerSaving.EnableStandby();
+        }
+
+        private static bool PenColorMatchesRegmark(string penColor, System.Collections.Generic.List<Color> targetColors)
+        {
+            if (string.IsNullOrWhiteSpace(penColor) || targetColors == null || targetColors.Count == 0) return false;
+            string s = penColor.Trim();
+            if (!s.StartsWith("#", StringComparison.Ordinal) && s.Length == 6) s = "#" + s;
+            try
+            {
+                Color c = ColorTranslator.FromHtml(s);
+                foreach (Color t in targetColors)
+                {
+                    if (Math.Abs(c.R - t.R) <= 18 && Math.Abs(c.G - t.G) <= 18 && Math.Abs(c.B - t.B) <= 18)
+                        return true;
+                }
+            }
+            catch { }
+            return false;
         }
         #endregion
     }

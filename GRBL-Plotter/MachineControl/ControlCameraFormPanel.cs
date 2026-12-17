@@ -222,6 +222,7 @@ namespace GrblPlotter
             cameraBridge.PresetIndex = comboBox1.SelectedIndex;
             cameraBridge.ShapeFound = shapeFound;
             cameraBridge.ShapeDiameterPx = 2 * lastShapeRadiusPx;
+            cameraBridge.DetectDiagText = lastDetectDiagText ?? "";
 
             double scale = (CameraMount == CameraMounting.Fix) ? cameraScalingFix : cameraScalingXy;
             cameraBridge.ScalingPxPerMm = scale > 0 ? Math.Round(scale, 3) : 1.0;

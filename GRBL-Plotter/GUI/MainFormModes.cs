@@ -348,8 +348,9 @@ namespace GrblPlotter
             string title = previewBridge?.CurrentSchema?.Name
                 ?? (!string.IsNullOrEmpty(previewBridge?.AdHocTitle) ? previewBridge.AdHocTitle : ShortJobTitle());
             int copies = previewBridge != null ? Math.Max(1, previewBridge.PlannedCopies) : 1;
+            bool vacuumEnabled = previewBridge?.CurrentSchema?.VacuumEnabled ?? true;
 
-            _webrun_bridge.BeginBatch(schemaId, title, copies, schemaStore);
+            _webrun_bridge.BeginBatch(schemaId, title, copies, schemaStore, vacuumEnabled);
             FeedWebRunFlow();
             ApplyMode(UiMode.Run);
         }

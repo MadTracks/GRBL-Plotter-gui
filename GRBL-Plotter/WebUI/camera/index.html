@@ -80,6 +80,40 @@
     padding: 7px 9px; border-radius: var(--radius-sm);
     background: var(--panel-alt); border: 1px solid var(--line);
   }
+  .marks-list {
+    display: flex; flex-direction: column; gap: 4px;
+    max-height: 140px; overflow-y: auto;
+    padding: 5px; border-radius: var(--radius-sm);
+    background: var(--panel-alt); border: 1px solid var(--line);
+  }
+  .mark-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 3px 6px; border-radius: 4px;
+    background: var(--panel); border: 1px solid var(--line);
+    font-family: var(--font-mono); font-size: 11px;
+  }
+  .mark-item .mark-idx { font-weight: 700; color: var(--accent); min-width: 24px; }
+  .mark-item .mark-xy { flex: 1; color: var(--ink); }
+  .mark-item .mark-del {
+    border: 0; background: transparent; color: var(--muted);
+    cursor: pointer; font-size: 13px; line-height: 1; padding: 0 3px;
+  }
+  .mark-item .mark-del:hover { color: var(--alarm); }
+  .mark-item.done { border-color: var(--ok, #16a34a); }
+  .mark-item.active { border-color: var(--accent); background: rgba(255,90,31,0.08); }
+  .jog-box {
+    display: flex; flex-direction: column; gap: 5px;
+    padding: 7px; border-radius: var(--radius-sm);
+    background: var(--panel-alt); border: 1px solid var(--line);
+  }
+  .jog-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+  .jog-steps button { padding: 3px 0; font-size: 10.5px; }
+  .jog-steps button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .jog-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .jog-pad .jog-pos {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: var(--font-mono); font-size: 10px; color: var(--muted); line-height: 1.2;
+  }
 
   #note { min-height: 14px; font-size: 11px; color: var(--alarm); }
 </style>
@@ -112,20 +146,54 @@
         <option value="edge">⌐ Tabaka Kenarı / Köşe (İşaretsiz)</option>
       </select>
 
+      <div class="row" style="margin-top:4px;">
+        <span class="label">Regmark Çapı (mm)</span>
+        <input type="number" id="markDiamInput" step="0.5" min="0" max="100" value="6" title="0 = çap filtresi kapalı; örn. 6 mm">
+      </div>
+
       <div class="row" id="maxSegRow" style="margin-top:4px;">
         <span class="label">Uzun Çizgi Bölme (mm)</span>
         <input type="number" id="maxSegmentInput" step="1" min="0" max="100" value="5" title="0 = bölme kapalı; 5 mm önerilir">
       </div>
 
       <div class="hint-box" id="designMarksText">İşaret yok</div>
+      <div class="marks-list" id="designMarksList" hidden></div>
       <div class="grid-2">
+        <button class="btn btn-sm" id="btnDetectCircleMarks" type="button" title="Yüklü çizimdeki küçük/kırmızı regmark dairelerini otomatik bulur">◉ Daireleri Bul</button>
+        <button class="btn btn-sm" id="btnAddSelectedMark" type="button" title="2D önizlemede tıklanan noktayı listeye ekler">＋ Seçiliyi Ekle</button>
         <button class="btn btn-sm" id="btnAutoMarks" type="button">⊞ 2 Köşe</button>
         <button class="btn btn-sm" id="btnAutoMarks4" type="button">⊞ 4 Köşe</button>
         <button class="btn btn-sm" id="btnAutoMarks6" type="button">⊞ 6 Nokta (3×2)</button>
         <button class="btn btn-sm" id="btnClearMarks" type="button">Temizle</button>
       </div>
 
-      <button class="btn btn-primary" id="btnStartAlign" type="button">▶ Otomatik Hizalamayı Başlat</button>
+      <div class="jog-box" id="camJogBox">
+        <div class="row">
+          <span class="label">Kamera Jog (Adım)</span>
+          <span class="mono" style="font-size:10.5px; color:var(--muted);" id="camJogPos">X:0.0 Y:0.0</span>
+        </div>
+        <div class="jog-steps">
+          <button class="btn btn-sm" type="button" data-cstep="0.5">0.5</button>
+          <button class="btn btn-sm" type="button" data-cstep="1">1</button>
+          <button class="btn btn-sm on" type="button" data-cstep="5">5</button>
+          <button class="btn btn-sm" type="button" data-cstep="20">20</button>
+        </div>
+        <div class="jog-pad">
+          <span></span>
+          <button class="btn btn-sm" type="button" data-cjog="0,1">▲ +Y</button>
+          <span></span>
+          <button class="btn btn-sm" type="button" data-cjog="-1,0">◀ −X</button>
+          <div class="jog-pos"><span>mm</span><strong id="camJogStepLbl">5</strong></div>
+          <button class="btn btn-sm" type="button" data-cjog="1,0">+X ▶</button>
+          <span></span>
+          <button class="btn btn-sm" type="button" data-cjog="0,-1">▼ −Y</button>
+          <span></span>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="btnStartFromHere" type="button" title="Kamerayı P1 üzerine getirip basın; P1'i buradan alır ve P2, P3... otomatik dolaşır">📍 P1 Buradayız (Başlat &amp; Dolaş)</button>
+      <button class="btn btn-primary" id="btnMarkCurrentPoint" type="button" hidden>📍 P1 Buradayız (İşaretle &amp; Devam)</button>
+      <button class="btn" id="btnStartAlign" type="button">▶ 0,0'dan Otomatik Başlat</button>
       <button class="btn" id="btnStopAlign" type="button" hidden>⏹ Hizalamayı Durdur</button>
 
       <div class="res-grid" id="alignResultBox" hidden>
@@ -205,6 +273,7 @@
         <span class="label">Algılanan</span>
         <span class="readout" id="found">—</span>
       </div>
+      <div class="hint-box" id="detectDiagBox" style="font-family:var(--font-mono); font-size:10.5px;">Şekil tanıma kapalı</div>
 
       <button class="btn btn-primary" id="goToShape" disabled>◎ Bulunan Şekle Git</button>
       <div id="note"></div>
@@ -286,10 +355,34 @@ $('teachCrosshairBtn').addEventListener('click', () => act('teachCrosshair', nul
 
 $('regModeSelect').addEventListener('change', (e) => act('setRegMode', e.target.value));
 $('markGeometrySelect').addEventListener('change', (e) => act('setMarkGeometry', e.target.value));
+$('markDiamInput').addEventListener('change', (e) => {
+  const v = parseFloat(e.target.value);
+  if (Number.isFinite(v) && v >= 0 && v <= 100) act('setMarkDiameter', v);
+});
 $('maxSegmentInput').addEventListener('change', (e) => {
   const v = parseFloat(e.target.value);
   if (Number.isFinite(v) && v >= 0 && v <= 100) act('setMaxSegment', v);
 });
+
+let camJogStep = 5;
+document.querySelectorAll('[data-cstep]').forEach(b => {
+  b.addEventListener('click', () => {
+    camJogStep = Number(b.dataset.cstep) || 5;
+    document.querySelectorAll('[data-cstep]').forEach(x => x.classList.toggle('on', x === b));
+    $('camJogStepLbl').textContent = String(camJogStep);
+  });
+});
+document.querySelectorAll('[data-cjog]').forEach(b => {
+  b.addEventListener('click', () => {
+    const [sx, sy] = b.dataset.cjog.split(',').map(Number);
+    post({ type: 'action', name: 'cameraJog', dx: sx * camJogStep, dy: sy * camJogStep });
+  });
+});
+
+$('btnStartFromHere').addEventListener('click', () => act('startFromHere', null));
+$('btnMarkCurrentPoint').addEventListener('click', () => act('markCurrentPoint', null));
+$('btnDetectCircleMarks').addEventListener('click', () => act('detectCircleMarks', null));
+$('btnAddSelectedMark').addEventListener('click', () => act('addSelectedMark', null));
 $('btnAutoMarks').addEventListener('click', () => act('autoMarks', null));
 $('btnAutoMarks4').addEventListener('click', () => act('autoMarks4', null));
 $('btnAutoMarks6').addEventListener('click', () => act('autoMarks6', null));
@@ -391,11 +484,29 @@ function render(s) {
 
   if (s.shapeFound) {
     const mm = s.shapeDiameterMm ? (' · ' + s.shapeDiameterMm.toFixed(2) + ' mm') : '';
-    $('found').textContent = Math.round(s.shapeDiameterPx) + ' px' + mm;
+    $('found').textContent = '✓ ' + Math.round(s.shapeDiameterPx) + ' px' + mm;
+    $('found').style.color = 'var(--ok, #16a34a)';
     $('found').classList.remove('muted');
   } else {
-    $('found').textContent = '—';
-    $('found').classList.add('muted');
+    $('found').textContent = s.shapeDetection ? '✗ BULUNAMADI' : '—';
+    $('found').style.color = s.shapeDetection ? 'var(--alarm)' : '';
+    $('found').classList.toggle('muted', !s.shapeDetection);
+  }
+  const diagBox = $('detectDiagBox');
+  if (diagBox) {
+    if (!s.shapeDetection) {
+      diagBox.textContent = 'Şekil tanıma kapalı';
+      diagBox.style.borderColor = '';
+      diagBox.style.color = '';
+    } else if (s.shapeFound) {
+      diagBox.textContent = '✓ ' + (s.detectDiagText || 'Daire algılandı');
+      diagBox.style.borderColor = 'var(--ok, #16a34a)';
+      diagBox.style.color = 'var(--ok, #16a34a)';
+    } else {
+      diagBox.textContent = '✗ ' + (s.detectDiagText || 'Görüntüde daire bulunamadı');
+      diagBox.style.borderColor = 'var(--alarm)';
+      diagBox.style.color = 'var(--alarm)';
+    }
   }
 
   $('goToShape').disabled = !s.shapeFound;
@@ -404,12 +515,57 @@ function render(s) {
   /* ---- Faz 1 + Faz 2: N-Nokta Vision Registration, Ofset & Sanal Tabla ---- */
   if (s.regMode) $('regModeSelect').value = s.regMode;
   if (s.markGeometry) $('markGeometrySelect').value = s.markGeometry;
+  if (document.activeElement !== $('markDiamInput') && typeof s.expectedMarkDiameterMm === 'number') {
+    $('markDiamInput').value = s.expectedMarkDiameterMm;
+  }
   if (document.activeElement !== $('maxSegmentInput') && typeof s.maxSegmentMm === 'number') {
     $('maxSegmentInput').value = s.maxSegmentMm;
   }
+  $('camJogPos').textContent = 'X:' + Number(s.workPosX || 0).toFixed(1) + ' Y:' + Number(s.workPosY || 0).toFixed(1);
+  document.querySelectorAll('[data-cjog]').forEach(b => { b.disabled = !s.machineConnected; });
+
   $('designMarksText').textContent = s.designMarksText || 'İşaret yok';
+  const marksListEl = $('designMarksList');
+  const marks = Array.isArray(s.designMarks) ? s.designMarks : [];
+  const measuredCnt = Number(s.measuredMarkCount || 0);
+  const activeIdx = Number(s.activeMarkIndex || 0);
+  marksListEl.hidden = marks.length === 0;
+  marksListEl.textContent = '';
+  marks.forEach((m, i) => {
+    const row = document.createElement('div');
+    const isDone = i < measuredCnt;
+    const isActive = !!s.alignRunning && i === activeIdx;
+    row.className = 'mark-item' + (isDone ? ' done' : (isActive ? ' active' : ''));
+    const idx = document.createElement('span');
+    idx.className = 'mark-idx';
+    idx.textContent = (isDone ? '✓' : (isActive ? '▶' : '')) + 'P' + (i + 1);
+    const xy = document.createElement('span');
+    xy.className = 'mark-xy';
+    xy.textContent = 'X:' + Number(m.x || 0).toFixed(2) + '  Y:' + Number(m.y || 0).toFixed(2);
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'mark-del';
+    del.title = 'P' + (i + 1) + ' işaretini sil';
+    del.textContent = '×';
+    del.addEventListener('click', () => act('removeMark', i));
+    row.appendChild(idx);
+    row.appendChild(xy);
+    row.appendChild(del);
+    marksListEl.appendChild(row);
+  });
+  if (typeof s.markerX === 'number' && typeof s.markerY === 'number') {
+    $('btnAddSelectedMark').title = '2D seçili noktayı ekle (X:' + s.markerX.toFixed(2) + ', Y:' + s.markerY.toFixed(2) + ')';
+  }
+  $('btnStartFromHere').hidden = !!s.alignRunning;
   $('btnStartAlign').hidden = !!s.alignRunning;
   $('btnStopAlign').hidden = !s.alignRunning;
+  $('btnMarkCurrentPoint').hidden = !s.alignRunning;
+  if (s.alignRunning) {
+    const curN = activeIdx + 1;
+    $('btnMarkCurrentPoint').textContent = s.waitingManualMark
+      ? ('📍 P' + curN + ' Buradayız (İşaretle & Devam)')
+      : ('📍 P' + curN + ' Şu An Buradayız (Elle Onayla)');
+  }
   $('btnApplyReg').disabled = !s.hasAlignResult || !!s.alignRunning;
 
   $('alignResultBox').hidden = !s.hasAlignResult;

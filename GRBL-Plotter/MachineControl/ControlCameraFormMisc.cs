@@ -657,6 +657,8 @@ namespace GrblPlotter
         /// yillar once yapilmis bir hata mi oldugu bilinmiyor; degistirmek
         /// kamerayla dogrulanmasi gereken bir davranis degisikligi olurdu.
         /// </summary>
+        private volatile string lastDetectDiagText = "";
+
         private void ProcessShapeDetection(Bitmap bitmap)
         {	// http://www.aforgenet.com/articles/shape_checker/
 
@@ -672,6 +674,17 @@ namespace GrblPlotter
             int shapeMin = (int)((float)Properties.Settings.Default.camShapeSizeMin * cameraZoom * blobScaling);
             int shapeMax = (int)((float)Properties.Settings.Default.camShapeSizeMax * cameraZoom * blobScaling);
 
+            if (visionExpectedMarkDiameterMm > 0.2 && blobScaling > 0.05 &&
+                (visionAlignRunning || (shapeDetectionOn && visionMarkGeometry == RegMarkGeometry.Circle)))
+            {
+                double expectedPx = visionExpectedMarkDiameterMm * cameraZoom * blobScaling;
+                if (expectedPx >= 6.0)
+                {
+                    shapeMin = Math.Max(4, (int)Math.Floor(expectedPx * 0.55));
+                    shapeMax = Math.Max(shapeMin + 6, (int)Math.Ceiling(expectedPx * 1.45));
+                }
+            }
+
             IReadOnlyList<DetectedShape> shapes = ShapeDetector.Detect(bitmap, new ShapeDetectorRequest
             {
                 RedMin = Properties.Settings.Default.camFilterRed1,
@@ -685,21 +698,41 @@ namespace GrblPlotter
                 MaxSize = shapeMax,
                 MinAcceptableDistortion = (float)Properties.Settings.Default.camShapeDist,
                 RelativeDistortionLimit = (float)Properties.Settings.Default.camShapeDistMax,
-                DetectCircle = Properties.Settings.Default.camShapeCircle,
-                DetectRectangle = Properties.Settings.Default.camShapeRect
-            });
+                DetectCircle = Properties.Settings.Default.camShapeCircle || (visionAlignRunning && visionMarkGeometry == RegMarkGeometry.Circle),
+                DetectRectangle = Properties.Settings.Default.camShapeRect && !(visionAlignRunning && visionMarkGeometry == RegMarkGeometry.Circle)
+            }, out ShapeDetectorDiagnostics diag);
+
+            shapeFound = false;
+            lastShapeRadiusPx = 0;
+
+            Bitmap frameToShow = showFiltered ? bitmap : original;
 
             if (shapes.Count == 0)
             {
-                Logger.Warn("ProcessShapeDetection no blobs found");
-                /* Goruntu YINE DE gosterilmeli: eski kod burada return ediyordu
-                 * ve ekranda bir onceki kare kaliyordu. Filtre ayarlanirken
-                 * "hicbir sey bulunamadi" hali de gorulebilmeli. */
-                ShowFrame(showFiltered ? bitmap : original);
+                if (diag.RawBlobCount == 0)
+                {
+                    lastDetectDiagText = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "Filtre boş (0 nesne) · Aranan: {0}..{1} px", diag.MinSize, diag.MaxSize);
+                }
+                else if (diag.FilteredBlobCount == 0)
+                {
+                    lastDetectDiagText = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "{0} nesne var, boyut dışı (en büyük: {1}×{2} px · aranan: {3}..{4} px)",
+                        diag.RawBlobCount, diag.LargestRawWidth, diag.LargestRawHeight, diag.MinSize, diag.MaxSize);
+                }
+                else
+                {
+                    lastDetectDiagText = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "{0} nesne boyutta ({1}..{2} px) ama daire değil",
+                        diag.FilteredBlobCount, diag.MinSize, diag.MaxSize);
+                }
+
+                DrawDetectHudBanner(frameToShow, false, lastDetectDiagText);
+                ShowFrame(frameToShow);
                 return;
             }
 
-            Graphics g = Graphics.FromImage(showFiltered ? bitmap : original);
+            Graphics g = Graphics.FromImage(frameToShow);
 
             Pen yellowPen = new Pen(Color.Yellow, 5);
             Pen redPen = new Pen(Color.Red, 10);
@@ -754,18 +787,54 @@ namespace GrblPlotter
 
             if (shapeFound)
             {
-                g.DrawEllipse(redPen,
-                    (float)(shapeCenterInPx.X - shapeRadius * 1.2), (float)(shapeCenterInPx.Y - shapeRadius * 1.2),
-                    (float)(shapeRadius * 2.4), (float)(shapeRadius * 2.4));
+                using (var exactPen = new Pen(Color.LimeGreen, 3))
+                {
+                    g.DrawEllipse(exactPen,
+                        (float)(shapeCenterInPx.X - shapeRadius), (float)(shapeCenterInPx.Y - shapeRadius),
+                        (float)(shapeRadius * 2.0), (float)(shapeRadius * 2.0));
+                    g.DrawLine(exactPen, (float)(shapeCenterInPx.X - 10), (float)shapeCenterInPx.Y, (float)(shapeCenterInPx.X + 10), (float)shapeCenterInPx.Y);
+                    g.DrawLine(exactPen, (float)shapeCenterInPx.X, (float)(shapeCenterInPx.Y - 10), (float)shapeCenterInPx.X, (float)(shapeCenterInPx.Y + 10));
+                }
+                double actualScale = (CameraMount == CameraMounting.Fix) ? cameraScalingFix : cameraScalingXy;
+                double dMm = actualScale > 0.05 ? (2 * shapeRadius / actualScale) : 0;
+                lastDetectDiagText = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "BULUNDU · Ø{0:0.#} px ({1:0.##} mm) · Aralık: {2}..{3} px",
+                    2 * shapeRadius, dMm, diag.MinSize, diag.MaxSize);
                 if (!fiducialDetection)
                     SetToolStrip(Color.Lime, string.Format("Diameter {0:0.0}px {1:0.0}mm   MinPx:{2:0.0}", 2 * shapeRadius, 2 * shapeRadius / cameraScalingFix, (int)((float)Properties.Settings.Default.camShapeSizeMin * cameraZoom * cameraScalingFix)));
+            }
+            else
+            {
+                lastDetectDiagText = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Merkez dışı / eşleşmedi ({0} şekil · aranan: {1}..{2} px)", shapes.Count, diag.MinSize, diag.MaxSize);
             }
 
             yellowPen.Dispose();
             redPen.Dispose();
             g.Dispose();
 
-            ShowFrame(showFiltered ? bitmap : original);
+            DrawDetectHudBanner(frameToShow, shapeFound, lastDetectDiagText);
+            ShowFrame(frameToShow);
+        }
+
+        private static void DrawDetectHudBanner(Bitmap target, bool found, string text)
+        {
+            if (target == null || string.IsNullOrEmpty(text)) return;
+            try
+            {
+                using (Graphics g = Graphics.FromImage(target))
+                using (var bg = new SolidBrush(found ? Color.FromArgb(195, 16, 110, 48) : Color.FromArgb(195, 145, 28, 28)))
+                using (var fg = new SolidBrush(Color.White))
+                using (var font = new Font("Segoe UI", 9.5f, FontStyle.Bold))
+                {
+                    string label = (found ? "✓ " : "✗ ") + text;
+                    SizeF sz = g.MeasureString(label, font);
+                    float w = Math.Min(target.Width - 12, sz.Width + 14);
+                    g.FillRectangle(bg, 6, 6, w, sz.Height + 6);
+                    g.DrawString(label, font, fg, 12, 9);
+                }
+            }
+            catch { /* goruntu kilidi/format hatasi olursa sessizce gec */ }
         }
         // Convert list of AForge.NET's points to array of .NET points
         private static System.Drawing.Point[] ToPointsArray(List<IntPoint> points)

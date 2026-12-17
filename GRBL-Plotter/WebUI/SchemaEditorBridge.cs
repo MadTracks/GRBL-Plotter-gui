@@ -61,6 +61,7 @@ namespace GrblPlotter.WebUI
         public int DefaultCopies { get; set; } = 1;
         public int OriginCorner { get; set; } = 1;
         public bool ParkOnFinish { get; set; } = true;
+        public bool VacuumEnabled { get; set; } = true;
         public string SourceFilePath { get; set; } = "";
         public string SourceTypeLabel { get; set; } = "";
         public bool IsDirty { get; set; }
@@ -85,6 +86,7 @@ namespace GrblPlotter.WebUI
             DefaultCopies = 1;
             OriginCorner = 1;
             ParkOnFinish = true;
+            VacuumEnabled = true;
             SourceFilePath = "";
             SourceTypeLabel = "";
             ViewTab = "form";
@@ -105,6 +107,7 @@ namespace GrblPlotter.WebUI
             DefaultCopies = Math.Max(1, schema.DefaultCopies);
             OriginCorner = (schema.OriginCorner >= 1 && schema.OriginCorner <= 9) ? schema.OriginCorner : 1;
             ParkOnFinish = schema.ParkOnFinish;
+            VacuumEnabled = schema.VacuumEnabled;
             SourceFilePath = store.GetSourceFilePath(schema.Id);
             SourceTypeLabel = schema.SourceType ?? "";
             ViewTab = "form";
@@ -155,6 +158,7 @@ namespace GrblPlotter.WebUI
                             if (msg.ContainsKey("notes")) Notes = Text(Get(msg, "notes"));
                             if (msg.ContainsKey("defaultCopies")) DefaultCopies = Math.Max(1, (int)Num(msg, "defaultCopies", DefaultCopies));
                             if (msg.ContainsKey("parkOnFinish")) ParkOnFinish = Flag(Get(msg, "parkOnFinish"));
+                            if (msg.ContainsKey("vacuumEnabled")) VacuumEnabled = Flag(Get(msg, "vacuumEnabled"));
                             if (msg.ContainsKey("viewTab")) ViewTab = Text(Get(msg, "viewTab")) == "flow" ? "flow" : "form";
                             else IsDirty = true;
                             return js.Serialize(BuildState());
@@ -302,6 +306,7 @@ namespace GrblPlotter.WebUI
                 EstimatedSeconds = Math.Max(0, ReadEstimatedSeconds?.Invoke() ?? 0),
                 OriginCorner = OriginCorner,
                 ParkOnFinish = ParkOnFinish,
+                VacuumEnabled = VacuumEnabled,
                 PlotterMode = Properties.Settings.Default.DevicePlotterControlIndex == 1 ? "z" : "servo",
                 Tools = toolSummaries,
                 Settings = settingsMap
@@ -705,6 +710,7 @@ namespace GrblPlotter.WebUI
                 { "defaultCopies", DefaultCopies },
                 { "originCorner", OriginCorner },
                 { "parkOnFinish", ParkOnFinish },
+                { "vacuumEnabled", VacuumEnabled },
                 { "isDirty", IsDirty },
                 { "viewTab", ViewTab },
                 { "connected", Grbl.isConnected },

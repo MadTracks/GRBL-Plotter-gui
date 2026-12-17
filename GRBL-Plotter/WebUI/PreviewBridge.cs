@@ -300,6 +300,7 @@ namespace GrblPlotter.WebUI
                 EstimatedSeconds = Math.Max(0, ReadEstimatedSeconds?.Invoke() ?? (CurrentSchema?.EstimatedSeconds ?? 0)),
                 OriginCorner = CurrentSchema?.OriginCorner ?? 1,
                 ParkOnFinish = CurrentSchema?.ParkOnFinish ?? true,
+                VacuumEnabled = CurrentSchema?.VacuumEnabled ?? true,
                 PlotterMode = Properties.Settings.Default.DevicePlotterControlIndex == 1 ? "z" : "servo",
                 Tools = toolSummaries,
                 Settings = SchemaSettingsSnapshot.Capture()
@@ -379,6 +380,7 @@ namespace GrblPlotter.WebUI
                 { "notes", CurrentSchema?.Notes ?? "" },
                 { "copies", PlannedCopies },
                 { "defaultCopies", CurrentSchema?.DefaultCopies ?? PlannedCopies },
+                { "vacuumEnabled", CurrentSchema?.VacuumEnabled ?? true },
                 { "widthMm", Math.Round(width, 1) },
                 { "heightMm", Math.Round(height, 1) },
                 { "singleSeconds", Math.Round(singleSec, 0) },

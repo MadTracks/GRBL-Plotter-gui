@@ -111,6 +111,16 @@ namespace GrblPlotter
         [DataMember(Name = "materialPreset", Order = 26)]
         public string MaterialPreset { get; set; } = ""; // "vinyl" | "paper" | "cardboard" | "leather" | ""
 
+        [DataMember(Name = "vacuumEnabled", Order = 27)]
+        public bool VacuumEnabled { get; set; } = true;
+
+        [OnDeserializing]
+        private void OnDeserializing(StreamingContext context)
+        {
+            ParkOnFinish = true;
+            VacuumEnabled = true;
+        }
+
         [DataMember(Name = "tools", Order = 23)]
         public List<SchemaToolSummary> Tools { get; set; } = new List<SchemaToolSummary>();
 

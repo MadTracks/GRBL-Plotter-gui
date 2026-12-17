@@ -332,5 +332,106 @@ namespace GrblPlotter.Tests
             Assert.Equal("source.dxf", updated.SourceFileName);
             Assert.Equal("0\nEOF\n", File.ReadAllText(newSourcePath));
         }
+
+        [Fact]
+        public void Schema_vacuum_defaults_to_true_and_can_be_disabled_per_schema()
+        {
+            TestEnv.Reset("tr-TR");
+            var store = new SchemaStore(Path.Combine(tempDir, "vacuum-schemas"));
+
+            // 1. Yeni sema varsayilan olarak vakum acik gelir
+            var editor = new SchemaEditorBridge(store);
+            editor.BeginNew("Vakum Varsayılan");
+            Assert.True(editor.VacuumEnabled);
+
+            JobSchema defaultSaved = editor.SaveToStore();
+            Assert.True(defaultSaved.VacuumEnabled);
+            Assert.True(store.Load(defaultSaved.Id).VacuumEnabled);
+
+            // 2. Semaya ozel vakum kapatilabilir ve saklanir
+            editor.Handle("{\"type\":\"setMeta\",\"vacuumEnabled\":false}");
+            Assert.False(editor.VacuumEnabled);
+            JobSchema disabledSaved = editor.SaveToStore();
+            Assert.False(disabledSaved.VacuumEnabled);
+            Assert.False(store.Load(disabledSaved.Id).VacuumEnabled);
+
+            // 3. Eski JSON'da vacuumEnabled anahtari yoksa yine varsayilan true okunur
+            byte[] legacyJson = System.Text.Encoding.UTF8.GetBytes("{\"id\":\"legacy-1\",\"name\":\"Eski Şema\"}");
+            JobSchema legacy = SchemaStore.DeserializeSchema(legacyJson);
+            Assert.NotNull(legacy);
+            Assert.True(legacy.VacuumEnabled);
+        }
+
+        [Fact]
+        public void RunBridge_controls_vacuum_automatically_based_on_schema_setting()
+        {
+            TestEnv.Reset("tr-TR");
+            bool prevConnected = Grbl.isConnected;
+            Grbl.isConnected = true;
+            try
+            {
+                var cmds = new List<string>();
+                using (var run = new RunBridge(enableWatchdogTimer: false))
+                {
+                    run.LineTotal = 10;
+                    run.CommandReady += (s, e) => cmds.Add(e.Command);
+
+                    // Vakum acik sema: baslarken M8, bitince M9
+                    run.BeginBatch("s1", "Vakumlu İş", 2, vacuumEnabled: true);
+                    Assert.True(run.VacuumEnabled);
+                    Assert.False(run.VacuumActive);
+
+                    run.Handle("{\"type\":\"batch\",\"cmd\":\"startCopy\"}");
+                    Assert.Contains("M8", cmds);
+                    Assert.True(run.VacuumActive);
+
+                    run.NotifyCopyFinishedCleanly();
+                    Assert.Contains("M9", cmds);
+                    Assert.False(run.VacuumActive);
+
+                    // Vakum kapali sema: M8 gondermez
+                    cmds.Clear();
+                    run.BeginBatch("s2", "Vakumsuz İş", 1, vacuumEnabled: false);
+                    Assert.False(run.VacuumEnabled);
+
+                    run.Handle("{\"type\":\"batch\",\"cmd\":\"startCopy\"}");
+                    Assert.DoesNotContain("M8", cmds);
+                    Assert.False(run.VacuumActive);
+
+                    // Manuel toggleVacuum ac/kapat
+                    run.Handle("{\"type\":\"action\",\"name\":\"toggleVacuum\"}");
+                    Assert.Contains("M8", cmds);
+                    Assert.True(run.VacuumActive);
+
+                    run.Handle("{\"type\":\"action\",\"name\":\"toggleVacuum\"}");
+                    Assert.Contains("M9", cmds);
+                    Assert.False(run.VacuumActive);
+                }
+            }
+            finally
+            {
+                Grbl.isConnected = prevConnected;
+            }
+        }
+
+        [Fact]
+        public void Svg_CorelDraw_scientific_notation_matrix_transform_loads_without_error()
+        {
+            TestEnv.Reset("tr-TR");
+            string svgPath = Path.Combine(tempDir, "coreldraw_matrix.svg");
+            File.WriteAllText(svgPath, @"<?xml version=""1.0"" encoding=""UTF-8""?>
+<svg xmlns=""http://www.w3.org/2000/svg"" width=""127.908mm"" height=""193.435mm"" viewBox=""0 0 138 209"">
+  <g id=""Katman_x0020_1"">
+    <circle fill=""none"" stroke=""#E31E24"" stroke-width=""0.216194"" cx=""3"" cy=""3"" r=""3""/>
+    <rect fill=""none"" stroke=""#2B2A29"" stroke-width=""0.216194"" transform=""matrix(2.64845E-014 1 -1 2.64845E-014 83.8159 21.4064)"" width=""56.6749"" height=""77.2219""/>
+    <polygon fill=""none"" stroke=""#2B2A29"" stroke-width=""0.216194"" points=""51,93 91,132 91,187 23,187 34,123 ""/>
+  </g>
+</svg>");
+
+            bool ok = GCodeFromSvg.ConvertFromFile(svgPath, false, null, null);
+            Assert.True(ok);
+            Assert.False(string.IsNullOrWhiteSpace(Graphic.GCode?.ToString()));
+            Assert.DoesNotContain("Error", GCodeFromSvg.ConversionInfo ?? "", StringComparison.OrdinalIgnoreCase);
+        }
     }
 }

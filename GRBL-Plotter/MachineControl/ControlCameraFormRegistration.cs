@@ -27,6 +27,7 @@ namespace GrblPlotter
 
         private CompensationKind visionCompKind = CompensationKind.Similarity;
         private RegMarkGeometry visionMarkGeometry = RegMarkGeometry.Circle;
+        private double visionExpectedMarkDiameterMm = 6.0;
         private double visionMaxSegmentMm = 5.0;
         private readonly VirtualSheetConfig virtualSheetConfig = new VirtualSheetConfig();
         private MultiPointRegistrationResult lastMultiResult;
@@ -53,6 +54,10 @@ namespace GrblPlotter
         private double visionTargetGoY = 0;
         private double visionLastPollX = 0;
         private double visionLastPollY = 0;
+        private readonly List<double> visionSampleDx = new List<double>();
+        private readonly List<double> visionSampleDy = new List<double>();
+        private readonly List<double> visionSampleDiamPx = new List<double>();
+        private int visionRecenterCount = 0;
 
         /// <summary>
         /// Adaptive Registration (Run ekrani) icin harici olarak 2-kose veya tam hizalamayi baslatir.
@@ -87,6 +92,32 @@ namespace GrblPlotter
                 visionAlignStatus = "İşaret geometrisi değiştirildi: " + FormatGeometryLabel(visionMarkGeometry);
                 PushCameraPanelState(lastReportedFps);
             };
+
+            cameraBridge.MarkDiameterRequested += (s, diamMm) =>
+            {
+                visionExpectedMarkDiameterMm = Math.Max(0.0, Math.Min(100.0, diamMm));
+                visionAlignStatus = visionExpectedMarkDiameterMm > 0
+                    ? string.Format(CultureInfo.InvariantCulture, "Regmark arama çapı: {0:0.#} mm (±%40)", visionExpectedMarkDiameterMm)
+                    : "Regmark çap filtresi kapalı (genel boyut aralığı).";
+                PushCameraPanelState(lastReportedFps);
+            };
+
+            cameraBridge.CameraJogRequested += (s, dxy) =>
+            {
+                if (!Grbl.isConnected)
+                {
+                    visionAlignStatus = "Jog için önce makineye bağlanın.";
+                    PushCameraPanelState(lastReportedFps);
+                    return;
+                }
+                string jogCmd = string.Format(CultureInfo.InvariantCulture,
+                    "$J=G91 X{0:0.###} Y{1:0.###} F2400", dxy.Item1, dxy.Item2);
+                OnRaiseXYEvent(new XYEventArgs(0, 1, new XyPoint(dxy.Item1, dxy.Item2), jogCmd));
+                PushCameraPanelState(lastReportedFps);
+            };
+
+            cameraBridge.StartFromHereRequested += (s, e) => StartAlignFromCurrentPoint();
+            cameraBridge.MarkCurrentPointRequested += (s, e) => MarkCurrentPointAndContinue();
 
             cameraBridge.MaxSegmentRequested += (s, segMm) =>
             {
@@ -149,6 +180,40 @@ namespace GrblPlotter
                 PushCameraPanelState(lastReportedFps);
             };
 
+            cameraBridge.AddSelectedMarkRequested += (s, e) =>
+            {
+                XyPoint pt = new XyPoint(Math.Round(Grbl.PosMarker.X, 2), Math.Round(Grbl.PosMarker.Y, 2));
+                VisuGCode.fiducialsCenter.Add(pt);
+                ListFiducials();
+                lastMultiResult = null;
+                visionAlignStatus = string.Format(CultureInfo.InvariantCulture,
+                    "P{0} eklendi: X={1:0.##}, Y={2:0.##} mm", VisuGCode.fiducialsCenter.Count, pt.X, pt.Y);
+                PushCameraPanelState(lastReportedFps);
+            };
+
+            cameraBridge.RemoveMarkRequested += (s, index) =>
+            {
+                if (index >= 0 && index < VisuGCode.fiducialsCenter.Count)
+                {
+                    VisuGCode.fiducialsCenter.RemoveAt(index);
+                    ListFiducials();
+                    lastMultiResult = null;
+                    visionAlignStatus = string.Format(CultureInfo.InvariantCulture,
+                        "P{0} işaret listeden silindi.", index + 1);
+                }
+                PushCameraPanelState(lastReportedFps);
+            };
+
+            cameraBridge.DetectCircleMarksRequested += (s, e) =>
+            {
+                int found = AutoDetectCircleRegMarksFromDrawing();
+                visionAlignStatus = found > 0
+                    ? string.Format(CultureInfo.InvariantCulture,
+                        "Çizimden {0} regmark dairesi otomatik eklendi.", found)
+                    : "Çizimde küçük regmark dairesi (≤15 mm) bulunamadı.";
+                PushCameraPanelState(lastReportedFps);
+            };
+
             cameraBridge.ClearMarksRequested += (s, e) =>
             {
                 VisuGCode.fiducialsCenter.Clear();
@@ -167,6 +232,17 @@ namespace GrblPlotter
             cameraBridge.Start2PointAlignRequested += (s, e) => Start2PointVisionAlign();
             cameraBridge.Stop2PointAlignRequested += (s, e) => Stop2PointVisionAlign("Hizalama kullanıcı tarafından durduruldu.");
             cameraBridge.ApplyRegistrationRequested += (s, e) => ApplyLastVisionRegistration();
+
+            // Eger semada "regmark" turunde bir arac/katman tanimliysa kamera acilir acilmaz otomatik yukle
+            if (VisuGCode.fiducialsCenter.Count == 0 && HasRegmarkToolInList())
+            {
+                int autoCount = AutoDetectCircleRegMarksFromDrawing();
+                if (autoCount > 0)
+                {
+                    visionAlignStatus = string.Format(CultureInfo.InvariantCulture,
+                        "Regmark katmanından {0} işaret otomatik yüklendi.", autoCount);
+                }
+            }
         }
 
         private void PushVisionRegistrationState()
@@ -175,11 +251,27 @@ namespace GrblPlotter
 
             cameraBridge.RegMode = FormatCompensationKind(visionCompKind);
             cameraBridge.MarkGeometry = FormatRegMarkGeometry(visionMarkGeometry);
+            cameraBridge.ExpectedMarkDiameterMm = visionExpectedMarkDiameterMm;
             cameraBridge.MaxSegmentMm = visionMaxSegmentMm;
             cameraBridge.ToolOffsetX = Properties.Settings.Default.cameraToolOffsetX;
             cameraBridge.ToolOffsetY = Properties.Settings.Default.cameraToolOffsetY;
             cameraBridge.OffsetTeachStage = offsetTeachStage;
             cameraBridge.DesignMarkCount = VisuGCode.fiducialsCenter.Count;
+            cameraBridge.MarkerX = Grbl.PosMarker.X;
+            cameraBridge.MarkerY = Grbl.PosMarker.Y;
+
+            var marksList = new List<Dictionary<string, object>>(VisuGCode.fiducialsCenter.Count);
+            for (int i = 0; i < VisuGCode.fiducialsCenter.Count; i++)
+            {
+                XyPoint pt = (XyPoint)VisuGCode.fiducialsCenter[i];
+                marksList.Add(new Dictionary<string, object>
+                {
+                    { "index", i },
+                    { "x", Math.Round(pt.X, 2) },
+                    { "y", Math.Round(pt.Y, 2) }
+                });
+            }
+            cameraBridge.DesignMarks = marksList;
 
             if (VisuGCode.fiducialsCenter.Count >= 2)
             {
@@ -201,6 +293,12 @@ namespace GrblPlotter
             }
 
             cameraBridge.AlignRunning = visionAlignRunning;
+            cameraBridge.WaitingManualMark = visionAlignRunning && visionAlignState == 12;
+            cameraBridge.ActiveMarkIndex = visionMarkIndex;
+            cameraBridge.MeasuredMarkCount = visionMeasuredMarks.Count;
+            cameraBridge.MachineConnected = Grbl.isConnected;
+            cameraBridge.WorkPosX = Grbl.posWork.X;
+            cameraBridge.WorkPosY = Grbl.posWork.Y;
             cameraBridge.AlignStatus = visionAlignStatus ?? "";
             cameraBridge.HasAlignResult = lastMultiResult != null && lastMultiResult.Success;
             if (cameraBridge.HasAlignResult)
@@ -231,6 +329,161 @@ namespace GrblPlotter
             cameraBridge.VirtualScaleY = virtualSheetConfig.SheetScaleY;
             cameraBridge.VirtualShearDeg = virtualSheetConfig.SheetShearDeg;
             cameraBridge.VirtualCornerBowMm = virtualSheetConfig.CornerBowMm;
+        }
+
+        private static bool HasRegmarkToolInList()
+        {
+            foreach (ToolProperty tp in ToolList.toolListArray)
+            {
+                if (tp != null && string.Equals(tp.ToolType, "regmark", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool ColorMatchesAny(string penColor, List<Color> targetColors)
+        {
+            if (string.IsNullOrWhiteSpace(penColor) || targetColors.Count == 0) return false;
+            string s = penColor.Trim();
+            if (!s.StartsWith("#", StringComparison.Ordinal) && s.Length == 6) s = "#" + s;
+            try
+            {
+                Color c = ColorTranslator.FromHtml(s);
+                foreach (Color t in targetColors)
+                {
+                    if (Math.Abs(c.R - t.R) <= 18 && Math.Abs(c.G - t.G) <= 18 && Math.Abs(c.B - t.B) <= 18)
+                        return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private int AutoDetectCircleRegMarksFromDrawing()
+        {
+            const double MaxRegMarkDiameterMm = 15.0;
+            const double MinRegMarkDiameterMm = 0.5;
+
+            var regmarkToolNrs = new HashSet<int>();
+            var regmarkColors = new List<Color>();
+            foreach (ToolProperty tp in ToolList.toolListArray)
+            {
+                if (tp != null && string.Equals(tp.ToolType, "regmark", StringComparison.OrdinalIgnoreCase))
+                {
+                    regmarkToolNrs.Add(tp.ToolNr);
+                    regmarkColors.Add(tp.GroupColor);
+                }
+            }
+
+            var fromRegmarkTool = new List<XyPoint>();
+            var preferred = new List<XyPoint>();
+            var fallback = new List<XyPoint>();
+            double diamSum = 0;
+            int diamCount = 0;
+
+            foreach (XmlMarker.BlockData fig in XmlMarker.listFigures)
+            {
+                if (fig == null) continue;
+                bool isCircleGeom = !string.IsNullOrEmpty(fig.Geometry) &&
+                    fig.Geometry.IndexOf("circle", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                Dimensions dim = new Dimensions();
+                XyPoint? arcCenter = null;
+                foreach (CoordByLine cl in VisuGCode.coordList)
+                {
+                    if (cl.lineNumber < fig.LineStart || cl.lineNumber > fig.LineEnd) continue;
+                    if (cl.actualG == 0) continue;
+                    dim.SetDimensionXY(cl.actualPos.X, cl.actualPos.Y);
+                    if (cl.isArc && !arcCenter.HasValue)
+                    {
+                        foreach (CenterByLine cbl in VisuGCode.centerList)
+                        {
+                            if (cbl.lineNumber == cl.lineNumber)
+                            {
+                                arcCenter = (XyPoint)cbl.center;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (!dim.IsXYSet() && !arcCenter.HasValue) continue;
+
+                XyPoint center = arcCenter ?? dim.GetCenter();
+                center = new XyPoint(Math.Round(center.X, 2), Math.Round(center.Y, 2));
+
+                // 1. Oncelik: Sema/Arac listesinde "Regmark" olarak isaretlenen katman/renk
+                bool matchesRegmarkTool = (regmarkToolNrs.Count > 0) &&
+                    (regmarkToolNrs.Contains(fig.ToolNr) || ColorMatchesAny(fig.PenColor, regmarkColors));
+                if (matchesRegmarkTool)
+                {
+                    AddUniqueMark(fromRegmarkTool, center);
+                    if (dim.IsXYSet() && dim.dimx >= 0.5 && dim.dimx <= 50.0)
+                    {
+                        diamSum += (dim.dimx + dim.dimy) * 0.5;
+                        diamCount++;
+                    }
+                    continue;
+                }
+
+                double w = dim.IsXYSet() ? dim.dimx : 0;
+                double h = dim.IsXYSet() ? dim.dimy : 0;
+                double maxDim = Math.Max(w, h);
+                double minDim = Math.Min(w, h);
+
+                bool looksSmallRound = isCircleGeom
+                    ? (maxDim >= MinRegMarkDiameterMm && maxDim <= MaxRegMarkDiameterMm)
+                    : (maxDim >= MinRegMarkDiameterMm && maxDim <= MaxRegMarkDiameterMm && minDim > 0 && (maxDim / minDim) <= 1.25);
+
+                if (!looksSmallRound) continue;
+
+                bool isFiducialNamed =
+                    (!string.IsNullOrEmpty(fig.Layer) && (fig.Layer.IndexOf("fiducial", StringComparison.OrdinalIgnoreCase) >= 0 || fig.Layer.IndexOf("regmark", StringComparison.OrdinalIgnoreCase) >= 0)) ||
+                    (!string.IsNullOrEmpty(fig.PathId) && (fig.PathId.IndexOf("fiducial", StringComparison.OrdinalIgnoreCase) >= 0 || fig.PathId.IndexOf("regmark", StringComparison.OrdinalIgnoreCase) >= 0));
+
+                if (isFiducialNamed || IsReddishColor(fig.PenColor))
+                    AddUniqueMark(preferred, center);
+                else if (isCircleGeom)
+                    AddUniqueMark(fallback, center);
+            }
+
+            List<XyPoint> chosen = fromRegmarkTool.Count > 0
+                ? fromRegmarkTool
+                : (preferred.Count >= 2 ? preferred : (fallback.Count > 0 ? fallback : preferred));
+            if (chosen.Count == 0) return 0;
+
+            VisuGCode.fiducialsCenter.Clear();
+            foreach (XyPoint pt in chosen)
+                VisuGCode.fiducialsCenter.Add(pt);
+            if (diamCount > 0)
+                visionExpectedMarkDiameterMm = Math.Round(diamSum / diamCount, 1);
+            ListFiducials();
+            lastMultiResult = null;
+            return chosen.Count;
+        }
+
+        private static void AddUniqueMark(List<XyPoint> list, XyPoint candidate)
+        {
+            foreach (XyPoint existing in list)
+            {
+                if (Math.Abs(existing.X - candidate.X) < 0.15 && Math.Abs(existing.Y - candidate.Y) < 0.15)
+                    return;
+            }
+            list.Add(candidate);
+        }
+
+        private static bool IsReddishColor(string hexOrName)
+        {
+            if (string.IsNullOrWhiteSpace(hexOrName)) return false;
+            string s = hexOrName.Trim();
+            if (s.Equals("red", StringComparison.OrdinalIgnoreCase)) return true;
+            if (!s.StartsWith("#", StringComparison.Ordinal) && s.Length == 6) s = "#" + s;
+            try
+            {
+                Color c = ColorTranslator.FromHtml(s);
+                return c.R >= 160 && c.G <= 100 && c.B <= 100;
+            }
+            catch { return false; }
         }
 
         private void AutoPopulateDesignMarksFromDrawing(int count = 2)
@@ -459,11 +712,14 @@ namespace GrblPlotter
             ShowFrame(display);
         }
 
-        private void Start2PointVisionAlign()
+        private bool PrepareDesignMarksForAlign()
         {
             int minRequired = visionCompKind == CompensationKind.FullCompensation ? 4
                             : visionCompKind == CompensationKind.LinearAffine ? 3
                             : 2;
+
+            if (VisuGCode.fiducialsCenter.Count < minRequired && HasRegmarkToolInList())
+                AutoDetectCircleRegMarksFromDrawing();
 
             if (VisuGCode.fiducialsCenter.Count < minRequired)
                 AutoPopulateDesignMarksFromDrawing(minRequired >= 4 ? 4 : (minRequired == 3 ? 4 : 2));
@@ -472,7 +728,7 @@ namespace GrblPlotter
             {
                 visionAlignStatus = "En az 2 tasarım referans işareti gereklidir.";
                 PushCameraPanelState(lastReportedFps);
-                return;
+                return false;
             }
 
             visionDesignMarks.Clear();
@@ -483,6 +739,159 @@ namespace GrblPlotter
             lastMultiResult = null;
             visionFirstMarkDiameterPx = 0;
             visionMarkIndex = 0;
+            return true;
+        }
+
+        private RegistrationPoint2D PredictMachineTargetForMark(int index)
+        {
+            double camOffX = Properties.Settings.Default.cameraToolOffsetX;
+            double camOffY = Properties.Settings.Default.cameraToolOffsetY;
+            RegistrationPoint2D targetDesign = visionDesignMarks[index];
+
+            // 2+ nokta olculduyse P1->P2 benzerlik donusumu ile donukluk+olcegi de ongorelim
+            if (visionMeasuredMarks.Count >= 2 && visionDesignMarks.Count >= 2)
+            {
+                RegistrationPoint2D d0 = visionDesignMarks[0];
+                RegistrationPoint2D d1 = visionDesignMarks[1];
+                RegistrationPoint2D m0 = visionMeasuredMarks[0];
+                RegistrationPoint2D m1 = visionMeasuredMarks[1];
+
+                double ddx = d1.X - d0.X, ddy = d1.Y - d0.Y;
+                double mdx = m1.X - m0.X, mdy = m1.Y - m0.Y;
+                double dLen2 = ddx * ddx + ddy * ddy;
+                if (dLen2 > 1e-4)
+                {
+                    // (a, b) = (m1-m0) / (d1-d0) karmasik bolme
+                    double a = (mdx * ddx + mdy * ddy) / dLen2;
+                    double b = (mdy * ddx - mdx * ddy) / dLen2;
+                    double rx = targetDesign.X - d0.X;
+                    double ry = targetDesign.Y - d0.Y;
+                    return new RegistrationPoint2D(
+                        m0.X + a * rx - b * ry,
+                        m0.Y + b * rx + a * ry);
+                }
+            }
+
+            // 1 nokta (P1) olculduyse P1'i referans alip goreli mesafeyle git
+            if (visionMeasuredMarks.Count == 1)
+            {
+                RegistrationPoint2D d0 = visionDesignMarks[0];
+                RegistrationPoint2D m0 = visionMeasuredMarks[0];
+                return new RegistrationPoint2D(
+                    m0.X + (targetDesign.X - d0.X),
+                    m0.Y + (targetDesign.Y - d0.Y));
+            }
+
+            // Hic nokta olculmediyse dogrudan tasarim koordinatina git
+            return new RegistrationPoint2D(targetDesign.X - camOffX, targetDesign.Y - camOffY);
+        }
+
+        private RegistrationPoint2D SampleCurrentCameraMarkPosition(out double diamPx)
+        {
+            diamPx = 0;
+            double pxPerMm = virtualSheetConfig.Enabled
+                ? VirtualSheetPxPerMm
+                : (GetActualScaling() > 0.05 ? GetActualScaling() : 10.0);
+
+            if (shapeFound && lastShapeRadiusPx > 1.0)
+            {
+                double candDiamPx = 2.0 * lastShapeRadiusPx;
+                double candDiamMm = candDiamPx / pxPerMm;
+                bool diamOk = visionExpectedMarkDiameterMm <= 0.2 ||
+                              Math.Abs(candDiamMm - visionExpectedMarkDiameterMm) <= visionExpectedMarkDiameterMm * 0.45;
+                if (diamOk)
+                {
+                    diamPx = candDiamPx;
+                    double dxMm = (shapeCenterInPx.X - pictureBoxVideo.Width / 2.0) / pxPerMm;
+                    double dyMm = -(shapeCenterInPx.Y - pictureBoxVideo.Height / 2.0) / pxPerMm;
+                    return new RegistrationPoint2D(Grbl.posWork.X + dxMm, Grbl.posWork.Y + dyMm);
+                }
+            }
+
+            // Daire algilanmadiysa dogrudan nisangah (mevcut kamera) konumunu al
+            return new RegistrationPoint2D(Grbl.posWork.X, Grbl.posWork.Y);
+        }
+
+        private double ComputeSpiralStepMm()
+        {
+            double pxPerMm = virtualSheetConfig.Enabled
+                ? VirtualSheetPxPerMm
+                : (GetActualScaling() > 0.05 ? GetActualScaling() : 10.0);
+            double minFovMm = Math.Min(pictureBoxVideo.Width, pictureBoxVideo.Height) / pxPerMm;
+            // Goruntu alaninin ~%42'si kadar adim (ornegin 40 px/mm -> 12 mm FOV -> ~5 mm adim):
+            // 6 mm regmark kenarda yarim kalip bir sonraki adimda atlanmaz.
+            return Math.Round(Math.Max(3.0, Math.Min(8.0, minFovMm * 0.42)), 1);
+        }
+
+        private void StartAlignFromCurrentPoint()
+        {
+            if (!PrepareDesignMarksForAlign()) return;
+            if (!Grbl.isConnected)
+            {
+                visionAlignStatus = "Önce makineye bağlanın, kamerayı P1 üzerine getirin.";
+                PushCameraPanelState(lastReportedFps);
+                return;
+            }
+
+            visionSpiralOffsets = RegistrationTransform.GenerateExtendedSearchOffsets(stepMm: ComputeSpiralStepMm(), maxRings: 3);
+            visionSpiralIndex = 0;
+            visionAlignRunning = true;
+            cBShapeDetection.Checked = true;
+            shapeDetectionOn = true;
+
+            if (visionAlignTimer == null)
+            {
+                visionAlignTimer = new Timer { Interval = 250 };
+                visionAlignTimer.Tick += (s, a) => TickMultiPointVisionAlign();
+            }
+
+            // Mevcut konumu P1 olarak kaydet ve P2'ye otomatik devam et
+            MarkCurrentPointAndContinue();
+            if (visionAlignRunning)
+                visionAlignTimer.Start();
+        }
+
+        private void MarkCurrentPointAndContinue()
+        {
+            if (!Grbl.isConnected)
+            {
+                visionAlignStatus = "Makine bağlı değil.";
+                PushCameraPanelState(lastReportedFps);
+                return;
+            }
+            if (!visionAlignRunning)
+            {
+                StartAlignFromCurrentPoint();
+                return;
+            }
+            if (visionMarkIndex >= visionDesignMarks.Count)
+                return;
+
+            RegistrationPoint2D measured = SampleCurrentCameraMarkPosition(out double diamPx);
+            if (visionMarkIndex == 0 && diamPx > 0)
+                visionFirstMarkDiameterPx = diamPx;
+
+            visionMeasuredMarks.Add(measured);
+            visionMarkIndex++;
+            visionSpiralIndex = 0;
+
+            if (visionMarkIndex >= visionDesignMarks.Count)
+            {
+                FinishMultiPointVisionSolve();
+            }
+            else
+            {
+                visionAlignState = 10;
+                visionAlignStatus = string.Format(CultureInfo.InvariantCulture,
+                    "P{0}/{1} işaretlendi (X:{2:0.00} Y:{3:0.00}). P{4} noktasına gidiliyor…",
+                    visionMarkIndex, visionDesignMarks.Count, measured.X, measured.Y, visionMarkIndex + 1);
+                PushCameraPanelState(lastReportedFps);
+            }
+        }
+
+        private void Start2PointVisionAlign()
+        {
+            if (!PrepareDesignMarksForAlign()) return;
 
             // Makine bagli degil ama Sanal Tabla aciksa hizli sanal cozum sun
             if (!Grbl.isConnected)
@@ -499,7 +908,7 @@ namespace GrblPlotter
                 return;
             }
 
-            visionSpiralOffsets = RegistrationTransform.GenerateExtendedSearchOffsets(stepMm: 12.0, maxRings: 2);
+            visionSpiralOffsets = RegistrationTransform.GenerateExtendedSearchOffsets(stepMm: ComputeSpiralStepMm(), maxRings: 3);
             visionSpiralIndex = 0;
             visionAlignRunning = true;
             visionAlignState = 10;
@@ -555,6 +964,10 @@ namespace GrblPlotter
         {
             visionAlignRunning = false;
             visionAlignState = 0;
+            visionRecenterCount = 0;
+            visionSampleDx.Clear();
+            visionSampleDy.Clear();
+            visionSampleDiamPx.Clear();
             visionAlignTimer?.Stop();
             visionAlignStatus = reason ?? "";
             PushCameraPanelState(lastReportedFps);
@@ -579,13 +992,13 @@ namespace GrblPlotter
 
             switch (visionAlignState)
             {
-                case 10: // Siradaki isaret + spiral ofsetine git
+                case 10: // Siradaki isaret + spiral ofsetine git (P1 referansina gore!)
                     {
-                        RegistrationPoint2D targetDesign = visionDesignMarks[visionMarkIndex];
+                        RegistrationPoint2D predicted = PredictMachineTargetForMark(visionMarkIndex);
                         RegistrationPoint2D sp = visionSpiralOffsets[Math.Min(visionSpiralIndex, visionSpiralOffsets.Count - 1)];
 
-                        double goX = targetDesign.X - camOffX + sp.X;
-                        double goY = targetDesign.Y - camOffY + sp.Y;
+                        double goX = predicted.X + sp.X;
+                        double goY = predicted.Y + sp.Y;
 
                         visionTargetGoX = goX;
                         visionTargetGoY = goY;
@@ -596,10 +1009,14 @@ namespace GrblPlotter
                         visionWaitTicks = 0;
                         visionStallTicks = 0;
                         visionDetectTicks = 0;
+                        visionRecenterCount = 0;
+                        visionSampleDx.Clear();
+                        visionSampleDy.Clear();
+                        visionSampleDiamPx.Clear();
                         OnRaiseXYEvent(new XYEventArgs(0, 1, new XyPoint(goX, goY), "G90 G0"));
 
                         visionAlignStatus = string.Format(CultureInfo.InvariantCulture,
-                            "{0}/{1}: İşaret aranıyor (adım {2}/{3}) → X:{4:0.#} Y:{5:0.#}",
+                            "P{0}/{1} aranıyor (adım {2}/{3}) → X:{4:0.#} Y:{5:0.#}",
                             visionMarkIndex + 1, total, visionSpiralIndex + 1, visionSpiralOffsets.Count, goX, goY);
                         visionAlignState = 11;
                         PushCameraPanelState(lastReportedFps);
@@ -629,7 +1046,7 @@ namespace GrblPlotter
                             if (visionWaitTicks % 4 == 0)
                             {
                                 visionAlignStatus = string.Format(CultureInfo.InvariantCulture,
-                                    "{0}/{1}: Hedefe gidiliyor… (kalan: {2:0.#} mm)",
+                                    "P{0}/{1}: Hedefe gidiliyor… (kalan: {2:0.#} mm)",
                                     visionMarkIndex + 1, total, remDist);
                                 PushCameraPanelState(lastReportedFps);
                             }
@@ -643,27 +1060,76 @@ namespace GrblPlotter
 
                         if (shapeFound)
                         {
+                            double pxPerMm = virtualSheetConfig.Enabled
+                                ? VirtualSheetPxPerMm
+                                : (GetActualScaling() > 0.05 ? GetActualScaling() : 10.0);
                             double diamPx = 2.0 * lastShapeRadiusPx;
-                            bool sizeOk = (visionMarkGeometry == RegMarkGeometry.Edge) ||
-                                          (visionMarkIndex == 0) ||
-                                          (visionFirstMarkDiameterPx <= 0) ||
-                                          RegistrationTransform.IsWithinSizeTolerance(visionFirstMarkDiameterPx, diamPx, 0.25);
+                            double diamMm = diamPx / pxPerMm;
 
-                            if (sizeOk)
+                            bool expectedDiamOk = (visionMarkGeometry == RegMarkGeometry.Edge) ||
+                                                  (visionExpectedMarkDiameterMm <= 0.2) ||
+                                                  Math.Abs(diamMm - visionExpectedMarkDiameterMm) <= visionExpectedMarkDiameterMm * 0.40;
+                            bool firstDiamOk = (visionMarkGeometry == RegMarkGeometry.Edge) ||
+                                               (visionMarkIndex == 0) ||
+                                               (visionFirstMarkDiameterPx <= 0) ||
+                                               RegistrationTransform.IsWithinSizeTolerance(visionFirstMarkDiameterPx, diamPx, 0.30);
+
+                            if (expectedDiamOk && firstDiamOk)
                             {
-                                double pxPerMm = virtualSheetConfig.Enabled
-                                    ? VirtualSheetPxPerMm
-                                    : (GetActualScaling() > 0.05 ? GetActualScaling() : 10.0);
                                 double dxMm = (shapeCenterInPx.X - pictureBoxVideo.Width / 2.0) / pxPerMm;
                                 double dyMm = -(shapeCenterInPx.Y - pictureBoxVideo.Height / 2.0) / pxPerMm;
-                                var measured = new RegistrationPoint2D(Grbl.posWork.X + dxMm, Grbl.posWork.Y + dyMm);
+                                visionSampleDx.Add(dxMm);
+                                visionSampleDy.Add(dyMm);
+                                visionSampleDiamPx.Add(diamPx);
+
+                                // 5 kare ortanca (median) topla — isik/pozlama titremesini bastir
+                                const int RequiredSamples = 5;
+                                if (visionSampleDx.Count < RequiredSamples)
+                                    break;
+
+                                double medDx = MedianOf(visionSampleDx);
+                                double medDy = MedianOf(visionSampleDy);
+                                double medDiamPx = MedianOf(visionSampleDiamPx);
+                                double medDiamMm = medDiamPx / pxPerMm;
+                                double errDist = Math.Sqrt(medDx * medDx + medDy * medDy);
+
+                                // Nokta merkezden > 0.35 mm kenardaysa once tam nisangaha getir (kapali cevrim merkezleme)
+                                if (!virtualSheetConfig.Enabled && errDist > 0.35 && errDist < 15.0 && visionRecenterCount < 2)
+                                {
+                                    visionRecenterCount++;
+                                    double recX = Grbl.posWork.X + medDx;
+                                    double recY = Grbl.posWork.Y + medDy;
+                                    visionTargetGoX = recX;
+                                    visionTargetGoY = recY;
+                                    visionLastPollX = Grbl.posWork.X;
+                                    visionLastPollY = Grbl.posWork.Y;
+                                    shapeFound = false;
+                                    visionWaitTicks = 0;
+                                    visionStallTicks = 0;
+                                    visionDetectTicks = 0;
+                                    visionSampleDx.Clear();
+                                    visionSampleDy.Clear();
+                                    visionSampleDiamPx.Clear();
+                                    OnRaiseXYEvent(new XYEventArgs(0, 1, new XyPoint(recX, recY), "G90 G0"));
+                                    visionAlignStatus = string.Format(CultureInfo.InvariantCulture,
+                                        "P{0}/{1} ince merkezleniyor (Δ={2:0.00} mm · adım {3}/2)…",
+                                        visionMarkIndex + 1, total, errDist, visionRecenterCount);
+                                    PushCameraPanelState(lastReportedFps);
+                                    break;
+                                }
+
+                                var measured = new RegistrationPoint2D(Grbl.posWork.X + medDx, Grbl.posWork.Y + medDy);
 
                                 if (visionMarkIndex == 0)
-                                    visionFirstMarkDiameterPx = diamPx;
+                                    visionFirstMarkDiameterPx = medDiamPx;
 
                                 visionMeasuredMarks.Add(measured);
                                 visionMarkIndex++;
                                 visionSpiralIndex = 0;
+                                visionRecenterCount = 0;
+                                visionSampleDx.Clear();
+                                visionSampleDy.Clear();
+                                visionSampleDiamPx.Clear();
 
                                 if (visionMarkIndex >= total)
                                 {
@@ -673,34 +1139,59 @@ namespace GrblPlotter
                                 {
                                     visionAlignState = 10;
                                     visionAlignStatus = string.Format(CultureInfo.InvariantCulture,
-                                        "{0}/{1} İşaret bulundu (X:{2:0.00} Y:{3:0.00}). Sonraki işarete geçiliyor…",
-                                        visionMarkIndex, total, measured.X, measured.Y);
+                                        "P{0}/{1} kilitlendi (Ø{2:0.#} mm, X:{3:0.00} Y:{4:0.00}). P{5}'e geçiliyor…",
+                                        visionMarkIndex, total, medDiamMm, measured.X, measured.Y, visionMarkIndex + 1);
                                     PushCameraPanelState(lastReportedFps);
                                 }
                                 break;
                             }
                         }
 
-                        if (visionDetectTicks >= 6)
+                        if (visionDetectTicks >= (visionSampleDx.Count > 0 ? 14 : 6))
                         {
                             visionSpiralIndex++;
                             if (visionSpiralIndex >= visionSpiralOffsets.Count)
                             {
-                                Stop2PointVisionAlign(string.Format(CultureInfo.InvariantCulture,
-                                    "{0}. referans işareti Extended Search alanında bulunamadı.", visionMarkIndex + 1));
+                                // Bulunamadi: iptal etmek yerine tahmin edilen konuma donup elle isaretleme bekle
+                                RegistrationPoint2D back = PredictMachineTargetForMark(visionMarkIndex);
+                                OnRaiseXYEvent(new XYEventArgs(0, 1, new XyPoint(back.X, back.Y), "G90 G0"));
+                                visionAlignState = 12;
+                                visionAlignStatus = string.Format(CultureInfo.InvariantCulture,
+                                    "P{0}/{1} otomatik bulunamadı — Jog ile P{0} üzerine gidip '📍 P{0} Buradayız' butonuna basın.",
+                                    visionMarkIndex + 1, total);
+                                PushCameraPanelState(lastReportedFps);
                                 break;
                             }
                             visionAlignState = 10;
                         }
                         break;
                     }
+
+                case 12: // Elle jog + isaretleme bekleniyor (timer sadece anlik konumu gunceller)
+                    {
+                        PushCameraPanelState(lastReportedFps);
+                        break;
+                    }
             }
+        }
+
+        private static double MedianOf(List<double> values)
+        {
+            if (values == null || values.Count == 0) return 0;
+            var sorted = new List<double>(values);
+            sorted.Sort();
+            int mid = sorted.Count / 2;
+            return (sorted.Count % 2 == 1) ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) * 0.5;
         }
 
         private void FinishMultiPointVisionSolve()
         {
             visionAlignRunning = false;
             visionAlignState = 0;
+            visionRecenterCount = 0;
+            visionSampleDx.Clear();
+            visionSampleDy.Clear();
+            visionSampleDiamPx.Clear();
             visionAlignTimer?.Stop();
 
             lastMultiResult = MultiPointRegistrationSolver.Solve(

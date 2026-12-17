@@ -213,6 +213,7 @@ namespace GrblPlotter.WebUI
                     { "lineCount", s.LineCount },
                     { "originCorner", s.OriginCorner },
                     { "plotterMode", s.PlotterMode ?? "servo" },
+                    { "vacuumEnabled", s.VacuumEnabled },
                     { "createdUtc", s.CreatedUtc ?? "" },
                     { "updatedUtc", s.UpdatedUtc ?? "" },
                     { "lastUsedUtc", s.LastUsedUtc ?? "" },
