@@ -658,10 +658,15 @@ namespace GrblPlotter
         /// kamerayla dogrulanmasi gereken bir davranis degisikligi olurdu.
         /// </summary>
         private volatile string lastDetectDiagText = "";
+        private volatile int lastProcessedFrameWidth = 640;
+        private volatile int lastProcessedFrameHeight = 480;
+        private int processedFrameSeq = 0;
 
         private void ProcessShapeDetection(Bitmap bitmap)
         {	// http://www.aforgenet.com/articles/shape_checker/
 
+            lastProcessedFrameWidth = bitmap.Width;
+            lastProcessedFrameHeight = bitmap.Height;
             RectangleF cloneRect = new RectangleF(0, 0, bitmap.Width, bitmap.Height);
             original = bitmap.Clone(cloneRect, bitmap.PixelFormat);
 
@@ -728,6 +733,7 @@ namespace GrblPlotter
                 }
 
                 DrawDetectHudBanner(frameToShow, false, lastDetectDiagText);
+                System.Threading.Interlocked.Increment(ref processedFrameSeq);
                 ShowFrame(frameToShow);
                 return;
             }
@@ -737,7 +743,7 @@ namespace GrblPlotter
             Pen yellowPen = new Pen(Color.Yellow, 5);
             Pen redPen = new Pen(Color.Red, 10);
 
-            double lowestDistance = xmid;
+            double lowestDistance = double.MaxValue;
             double shapeRadius = 1;
             shapeFound = false;
 
@@ -745,7 +751,6 @@ namespace GrblPlotter
             {
                 if (shape.Kind == DetectedShapeKind.Circle)
                 {
-                    shapeFound = true;
                     if (!fiducialDetection)
                     {
                         g.DrawEllipse(yellowPen,
@@ -760,6 +765,7 @@ namespace GrblPlotter
                         lowestDistance = Math.Abs(distance);
                         shapeCenterInPx = new AForge.Point(shape.Center.X, shape.Center.Y);
                         shapeRadius = shape.Radius;
+                        shapeFound = true;
                         if (showLog) Logger.Trace("Shape r:{0}  min:{1}  max:{2}   refPosPx {3:0.0} {4:0.0}   centerPosPx {5:0.0} {6:0.0}", shape.Radius, shapeMin, shapeMax, refPointInPx.X, refPointInPx.Y, shape.Center.X, shape.Center.Y);
                     }
                 }
@@ -767,8 +773,6 @@ namespace GrblPlotter
                 {
                     if (!fiducialDetection)
                     { g.DrawPolygon(yellowPen, shape.Corners); }
-
-                    shapeFound = true;
 
                     /* DIKKAT - dortgende referans picCenter, dairede
                      * refPointInPx. Eski davranis boyleydi, korunuyor. */
@@ -779,6 +783,7 @@ namespace GrblPlotter
                         lowestDistance = Math.Abs(distance);
                         shapeCenterInPx = new AForge.Point(shape.Center.X, shape.Center.Y);
                         shapeRadius = shape.Radius;
+                        shapeFound = true;
                     }
                 }
             }
@@ -814,6 +819,7 @@ namespace GrblPlotter
             g.Dispose();
 
             DrawDetectHudBanner(frameToShow, shapeFound, lastDetectDiagText);
+            System.Threading.Interlocked.Increment(ref processedFrameSeq);
             ShowFrame(frameToShow);
         }
 

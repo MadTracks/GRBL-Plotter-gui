@@ -177,16 +177,26 @@ namespace GrblPlotter
                 if (request.DetectCircle
                     && shapeChecker.IsCircle(edgePoints, out AForge.Point center, out float radius))
                 {
+                    /* Gercek alan agirlik merkezi (CenterOfGravity): IsCircle'in
+                     * bounding-box ortasina kiyasla kenar piksel gurultusune karsi
+                     * cok daha kararlidir (piksel-alti hassasiyet). Dolu dairelerde
+                     * (Fullness >= 0.60) alan-esdeger yaricap da kenar cikintilarindan
+                     * etkilenmez. */
+                    AForge.Point refinedCenter = (blob.Area > 0) ? blob.CenterOfGravity : center;
+                    float refinedRadius = (blob.Area > 0 && blob.Fullness >= 0.60)
+                        ? (float)Math.Sqrt(blob.Area / Math.PI)
+                        : radius;
+
                     /* Kenara yapisik sekiller atlaniyor - eski kodun kurali.
                      * Muhtemelen goruntu disina tasan bir nesnenin merkezi
                      * anlamsiz oldugu icin. */
-                    if ((center.X >= 1) && (center.Y >= 1))
+                    if ((refinedCenter.X >= 1) && (refinedCenter.Y >= 1))
                     {
                         found.Add(new DetectedShape
                         {
                             Kind = DetectedShapeKind.Circle,
-                            Center = new PointF(center.X, center.Y),
-                            Radius = radius
+                            Center = new PointF(refinedCenter.X, refinedCenter.Y),
+                            Radius = refinedRadius
                         });
                     }
                 }

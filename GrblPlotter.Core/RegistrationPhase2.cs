@@ -220,9 +220,33 @@ namespace GrblPlotter
             for (int i = 0; i < n; i++)
                 eff.Add(new RegistrationPoint2D(measuredPoints[i].X + cameraToToolOffsetX, measuredPoints[i].Y + cameraToToolOffsetY));
 
-            // 1. 2-nokta veya Placement/Similarity: once en kucuk kareler / 2-nokta benzerlik coz
+            // 1. 2-nokta veya Placement/Similarity:
+            //    3+ nokta varsa tum noktalarla en kucuk kareler (Umeyama/Kabsch) cozer;
+            //    2 nokta varsa klasik 2-nokta cozucusunu kullanir.
             if (n == 2 || kind == CompensationKind.Placement || kind == CompensationKind.Similarity)
             {
+                if (n > 2 && TrySolveLeastSquaresSimilarity(
+                    designPoints, eff, kind == CompensationKind.Placement,
+                    out Affine2D simAff, out double simScale, out double simAngleDeg))
+                {
+                    res.Success = true;
+                    res.OffsetX = eff[0].X - designPoints[0].X;
+                    res.OffsetY = eff[0].Y - designPoints[0].Y;
+                    res.DeltaAngleDeg = simAngleDeg;
+                    res.ScaleX = simScale;
+                    res.ScaleY = simScale;
+                    res.ShearDeg = 0;
+                    res.GlobalAffine = simAff;
+                    res.MaxResidualMm = ComputeMaxResidual(designPoints, eff, res);
+                    if (Math.Abs(simScale - 1.0) > 0.05)
+                        res.Warnings.Add(string.Format(CultureInfo.InvariantCulture,
+                            "Yüksek ölçek sapması ({0:+0.0;-0.0}%).", (simScale - 1.0) * 100.0));
+                    if (Math.Abs(simAngleDeg) > 90.0)
+                        res.Warnings.Add(string.Format(CultureInfo.InvariantCulture,
+                            "Büyük dönüklük ({0:+0.0;-0.0}°). İşaret sırasını kontrol edin.", simAngleDeg));
+                    return res;
+                }
+
                 Registration2PointResult r2 = RegistrationTransform.Solve(new Registration2PointInput
                 {
                     DesignP1 = designPoints[0],
@@ -300,6 +324,73 @@ namespace GrblPlotter
                     "Büyük dönüklük ({0:+0.0;-0.0}°). İşaret sırasını kontrol edin.", angDeg));
 
             return res;
+        }
+
+        /// <summary>
+        /// 2D en kucuk kareler Benzerlik / Rijit (Kabsch/Umeyama): tum N noktayi kullanarak
+        /// olcum gurultusunu azaltir. rigidOnly=true ise olcek=1.0 sabitlenir.
+        /// </summary>
+        private static bool TrySolveLeastSquaresSimilarity(
+            IReadOnlyList<RegistrationPoint2D> d,
+            IReadOnlyList<RegistrationPoint2D> m,
+            bool rigidOnly,
+            out Affine2D affine,
+            out double scale,
+            out double angleDeg)
+        {
+            affine = null;
+            scale = 1.0;
+            angleDeg = 0.0;
+            int n = d.Count;
+            if (n < 2) return false;
+
+            double dcx = 0, dcy = 0, mcx = 0, mcy = 0;
+            for (int i = 0; i < n; i++)
+            {
+                dcx += d[i].X; dcy += d[i].Y;
+                mcx += m[i].X; mcy += m[i].Y;
+            }
+            dcx /= n; dcy /= n; mcx /= n; mcy /= n;
+
+            double denom = 0, sumCos = 0, sumSin = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double dx = d[i].X - dcx, dy = d[i].Y - dcy;
+                double mx = m[i].X - mcx, my = m[i].Y - mcy;
+                denom += dx * dx + dy * dy;
+                sumCos += dx * mx + dy * my;
+                sumSin += dx * my - dy * mx;
+            }
+            if (denom < 1e-9) return false;
+
+            double a, b;
+            if (rigidOnly)
+            {
+                double norm = Math.Sqrt(sumCos * sumCos + sumSin * sumSin);
+                if (norm < 1e-9) return false;
+                a = sumCos / norm;
+                b = sumSin / norm;
+                scale = 1.0;
+            }
+            else
+            {
+                a = sumCos / denom;
+                b = sumSin / denom;
+                scale = Math.Sqrt(a * a + b * b);
+                if (scale < 1e-6) return false;
+            }
+
+            angleDeg = Math.Atan2(b, a) * (180.0 / Math.PI);
+            affine = new Affine2D
+            {
+                M00 = a,
+                M01 = -b,
+                Tx = mcx - (a * dcx - b * dcy),
+                M10 = b,
+                M11 = a,
+                Ty = mcy - (b * dcx + a * dcy)
+            };
+            return true;
         }
 
         private static bool TrySolveLeastSquaresAffine(
@@ -624,12 +715,25 @@ namespace GrblPlotter
                     }
 
                     double arcLen = Math.Abs(sweep) * r;
-                    int steps = Math.Max(8, (int)Math.Ceiling(arcLen / Math.Min(segLen, 2.0)));
+                    bool isFullCircle = Math.Abs(valX - curX) < 1e-4 && Math.Abs(valY - curY) < 1e-4;
+                    // Maksimum kiris (chord) sapmasi <= 0.02 mm olacak sekilde dinamik adim
+                    double chordStep = r > 0.1 ? 2.0 * Math.Sqrt(2.0 * r * 0.02) : 0.4;
+                    double arcStep = Math.Max(0.4, Math.Min(Math.Min(segLen, 1.5), chordStep));
+                    int steps = Math.Max(12, (int)Math.Ceiling(arcLen / arcStep));
                     for (int s = 1; s <= steps; s++)
                     {
-                        double a = a0 + sweep * (s / (double)steps);
-                        double px = cx + r * Math.Cos(a);
-                        double py = cy + r * Math.Sin(a);
+                        double px, py;
+                        if (s == steps && !isFullCircle)
+                        {
+                            px = valX;
+                            py = valY;
+                        }
+                        else
+                        {
+                            double a = a0 + sweep * (s / (double)steps);
+                            px = cx + r * Math.Cos(a);
+                            py = cy + r * Math.Sin(a);
+                        }
                         RegistrationPoint2D tp = registration.TransformPoint(px, py);
                         sb.AppendFormat(CultureInfo.InvariantCulture, "G01 X{0:0.000} Y{1:0.000}{2}{3}\r\n",
                             tp.X, tp.Y, s == 1 ? extra : "", s == 1 ? commentPart : "");

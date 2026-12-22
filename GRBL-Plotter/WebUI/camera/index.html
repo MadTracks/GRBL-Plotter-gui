@@ -148,12 +148,12 @@
 
       <div class="row" style="margin-top:4px;">
         <span class="label">Regmark Çapı (mm)</span>
-        <input type="number" id="markDiamInput" step="0.5" min="0" max="100" value="6" title="0 = çap filtresi kapalı; örn. 6 mm">
+        <input type="number" id="markDiamInput" step="any" min="0" max="100" value="6" title="0 = çap filtresi kapalı; örn. 6 mm">
       </div>
 
       <div class="row" id="maxSegRow" style="margin-top:4px;">
         <span class="label">Uzun Çizgi Bölme (mm)</span>
-        <input type="number" id="maxSegmentInput" step="1" min="0" max="100" value="5" title="0 = bölme kapalı; 5 mm önerilir">
+        <input type="number" id="maxSegmentInput" step="any" min="0" max="100" value="5" title="0 = bölme kapalı; 5 mm önerilir">
       </div>
 
       <div class="hint-box" id="designMarksText">İşaret yok</div>
@@ -294,12 +294,12 @@
 
       <div class="row">
         <span class="label">Ölçek (px/mm)</span>
-        <input type="number" id="scalingInput" step="0.05" min="0.05" max="2000">
+        <input type="number" id="scalingInput" step="any" min="0.05" max="2000">
       </div>
 
       <div class="row">
         <span class="label">Döndürme (°)</span>
-        <input type="number" id="rotationInput" step="0.5" min="-360" max="360">
+        <input type="number" id="rotationInput" step="any" min="-360" max="360">
       </div>
 
       <div class="cam-toggle" id="overlayGraphics" role="button" tabindex="0" aria-pressed="true">
@@ -310,8 +310,8 @@
         <span class="label">Kamera–Bıçak Ofseti (mm)</span>
       </div>
       <div class="grid-2">
-        <div class="mini-num"><label>Ofset ΔX</label><input type="number" id="toolOffX" step="0.1"></div>
-        <div class="mini-num"><label>Ofset ΔY</label><input type="number" id="toolOffY" step="0.1"></div>
+        <div class="mini-num"><label>Ofset ΔX</label><input type="number" id="toolOffX" step="any"></div>
+        <div class="mini-num"><label>Ofset ΔY</label><input type="number" id="toolOffY" step="any"></div>
       </div>
       <button class="btn btn-sm" id="btnSaveToolOff" type="button">Ofseti Kaydet</button>
       <div class="grid-2">
@@ -332,6 +332,43 @@ const act  = (name, value) => post({ type: 'action', name, value });
 
 const $ = (id) => document.getElementById(id);
 let state = null;
+
+/* Kullanici bir sayisal alani duzenlerken 1 Hz durum yayininin alani eski degere
+ * sifirlamasini engelle (orn. Ofset dX yazip dY'ye gecerken dX'in geri donmesi). */
+const dirtyInputs = new Set();
+const lastServerValues = Object.create(null);
+
+function parseNum(raw, fallback) {
+  const v = parseFloat(String(raw ?? '').trim().replace(',', '.'));
+  return Number.isFinite(v) ? v : fallback;
+}
+
+function trackNumericInput(id, onEnter) {
+  const el = $(id);
+  if (!el) return;
+  el.addEventListener('input', () => dirtyInputs.add(id));
+  if (onEnter) {
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        onEnter();
+      }
+    });
+  }
+}
+
+function syncInput(id, serverVal) {
+  if (typeof serverVal !== 'number' || !Number.isFinite(serverVal)) return;
+  const el = $(id);
+  if (!el) return;
+  const prev = lastServerValues[id];
+  const serverChanged = (prev !== undefined && Math.abs(prev - serverVal) > 1e-6);
+  lastServerValues[id] = serverVal;
+  if (document.activeElement === el) return;
+  if (dirtyInputs.has(id) && !serverChanged) return;
+  dirtyInputs.delete(id);
+  el.value = serverVal;
+}
 
 function wireToggle(id, action) {
   const el = $(id);
@@ -355,14 +392,26 @@ $('teachCrosshairBtn').addEventListener('click', () => act('teachCrosshair', nul
 
 $('regModeSelect').addEventListener('change', (e) => act('setRegMode', e.target.value));
 $('markGeometrySelect').addEventListener('change', (e) => act('setMarkGeometry', e.target.value));
-$('markDiamInput').addEventListener('change', (e) => {
-  const v = parseFloat(e.target.value);
-  if (Number.isFinite(v) && v >= 0 && v <= 100) act('setMarkDiameter', v);
-});
-$('maxSegmentInput').addEventListener('change', (e) => {
-  const v = parseFloat(e.target.value);
-  if (Number.isFinite(v) && v >= 0 && v <= 100) act('setMaxSegment', v);
-});
+function commitMarkDiam() {
+  const v = parseNum($('markDiamInput').value, NaN);
+  if (Number.isFinite(v) && v >= 0 && v <= 100) {
+    dirtyInputs.delete('markDiamInput');
+    lastServerValues['markDiamInput'] = v;
+    act('setMarkDiameter', v);
+  }
+}
+function commitMaxSegment() {
+  const v = parseNum($('maxSegmentInput').value, NaN);
+  if (Number.isFinite(v) && v >= 0 && v <= 100) {
+    dirtyInputs.delete('maxSegmentInput');
+    lastServerValues['maxSegmentInput'] = v;
+    act('setMaxSegment', v);
+  }
+}
+$('markDiamInput').addEventListener('change', commitMarkDiam);
+$('maxSegmentInput').addEventListener('change', commitMaxSegment);
+trackNumericInput('markDiamInput', commitMarkDiam);
+trackNumericInput('maxSegmentInput', commitMaxSegment);
 
 let camJogStep = 5;
 document.querySelectorAll('[data-cstep]').forEach(b => {
@@ -391,41 +440,75 @@ $('btnStartAlign').addEventListener('click', () => act('start2PointAlign', null)
 $('btnStopAlign').addEventListener('click', () => act('stop2PointAlign', null));
 $('btnApplyReg').addEventListener('click', () => act('applyRegistration', null));
 
-$('btnSaveToolOff').addEventListener('click', () => {
-  post({ type: 'action', name: 'setToolOffset', x: parseFloat($('toolOffX').value) || 0, y: parseFloat($('toolOffY').value) || 0 });
-});
+function saveToolOffset() {
+  const ox = parseNum($('toolOffX').value, state ? (state.toolOffsetX || 0) : 0);
+  const oy = parseNum($('toolOffY').value, state ? (state.toolOffsetY || 0) : 0);
+  dirtyInputs.delete('toolOffX');
+  dirtyInputs.delete('toolOffY');
+  lastServerValues['toolOffX'] = ox;
+  lastServerValues['toolOffY'] = oy;
+  post({ type: 'action', name: 'setToolOffset', x: ox, y: oy });
+  const btn = $('btnSaveToolOff');
+  if (btn) {
+    btn.textContent = '✓ Ofset Kaydedildi';
+    setTimeout(() => { btn.textContent = 'Ofseti Kaydet'; }, 1200);
+  }
+}
+$('btnSaveToolOff').addEventListener('click', saveToolOffset);
+trackNumericInput('toolOffX', saveToolOffset);
+trackNumericInput('toolOffY', saveToolOffset);
 $('btnTeachTool').addEventListener('click', () => act('teachOffsetTool', null));
-$('btnTeachCam').addEventListener('click', () => act('teachOffsetCamera', null));
+$('btnTeachCam').addEventListener('click', () => {
+  dirtyInputs.delete('toolOffX');
+  dirtyInputs.delete('toolOffY');
+  act('teachOffsetCamera', null);
+});
 
 function sendVirtualSheet(toggleOn) {
+  ['vsOffX', 'vsOffY', 'vsAng', 'vsScale', 'vsScaleY', 'vsShear', 'vsBow'].forEach(id => dirtyInputs.delete(id));
   post({
     type: 'action',
     name: 'setVirtualSheet',
     enabled: toggleOn,
-    offsetX: parseFloat($('vsOffX').value) || 0,
-    offsetY: parseFloat($('vsOffY').value) || 0,
-    angleDeg: parseFloat($('vsAng').value) || 0,
-    scale: parseFloat($('vsScale').value) || 1.0,
-    scaleY: parseFloat($('vsScaleY').value) || 0.0,
-    shearDeg: parseFloat($('vsShear').value) || 0.0,
-    cornerBowMm: parseFloat($('vsBow').value) || 0.0,
+    offsetX: parseNum($('vsOffX').value, 0),
+    offsetY: parseNum($('vsOffY').value, 0),
+    angleDeg: parseNum($('vsAng').value, 0),
+    scale: parseNum($('vsScale').value, 1.0),
+    scaleY: parseNum($('vsScaleY').value, 0.0),
+    shearDeg: parseNum($('vsShear').value, 0.0),
+    cornerBowMm: parseNum($('vsBow').value, 0.0),
     markGeometry: $('markGeometrySelect').value || 'circle'
   });
 }
+['vsOffX', 'vsOffY', 'vsAng', 'vsScale', 'vsScaleY', 'vsShear', 'vsBow'].forEach(id => {
+  trackNumericInput(id, () => sendVirtualSheet(true));
+});
 $('virtualSheetToggle').addEventListener('click', () => {
   const next = $('virtualSheetToggle').getAttribute('aria-pressed') !== 'true';
   sendVirtualSheet(next);
 });
 $('btnApplyVirtual').addEventListener('click', () => sendVirtualSheet(true));
 
-$('scalingInput').addEventListener('change', (e) => {
-  const v = parseFloat(e.target.value);
-  if (Number.isFinite(v) && v > 0) act('setScaling', v);
-});
-$('rotationInput').addEventListener('change', (e) => {
-  const v = parseFloat(e.target.value);
-  if (Number.isFinite(v)) act('setRotation', v);
-});
+function commitScaling() {
+  const v = parseNum($('scalingInput').value, NaN);
+  if (Number.isFinite(v) && v > 0) {
+    dirtyInputs.delete('scalingInput');
+    lastServerValues['scalingInput'] = v;
+    act('setScaling', v);
+  }
+}
+function commitRotation() {
+  const v = parseNum($('rotationInput').value, NaN);
+  if (Number.isFinite(v)) {
+    dirtyInputs.delete('rotationInput');
+    lastServerValues['rotationInput'] = v;
+    act('setRotation', v);
+  }
+}
+$('scalingInput').addEventListener('change', commitScaling);
+$('rotationInput').addEventListener('change', commitRotation);
+trackNumericInput('scalingInput', commitScaling);
+trackNumericInput('rotationInput', commitRotation);
 
 function setToggle(id, on) {
   const el = $(id);
@@ -472,12 +555,8 @@ function render(s) {
   $('calibPanel').hidden = !s.advanced;
   $('teachCrosshairBtn').hidden = (s.mountIndex !== 0);
 
-  if (document.activeElement !== $('scalingInput') && typeof s.scalingPxPerMm === 'number') {
-    $('scalingInput').value = s.scalingPxPerMm;
-  }
-  if (document.activeElement !== $('rotationInput') && typeof s.rotationDeg === 'number') {
-    $('rotationInput').value = s.rotationDeg;
-  }
+  syncInput('scalingInput', s.scalingPxPerMm);
+  syncInput('rotationInput', s.rotationDeg);
   if (s.statusHint) {
     $('statusHint').textContent = s.statusHint;
   }
@@ -515,12 +594,8 @@ function render(s) {
   /* ---- Faz 1 + Faz 2: N-Nokta Vision Registration, Ofset & Sanal Tabla ---- */
   if (s.regMode) $('regModeSelect').value = s.regMode;
   if (s.markGeometry) $('markGeometrySelect').value = s.markGeometry;
-  if (document.activeElement !== $('markDiamInput') && typeof s.expectedMarkDiameterMm === 'number') {
-    $('markDiamInput').value = s.expectedMarkDiameterMm;
-  }
-  if (document.activeElement !== $('maxSegmentInput') && typeof s.maxSegmentMm === 'number') {
-    $('maxSegmentInput').value = s.maxSegmentMm;
-  }
+  syncInput('markDiamInput', s.expectedMarkDiameterMm);
+  syncInput('maxSegmentInput', s.maxSegmentMm);
   $('camJogPos').textContent = 'X:' + Number(s.workPosX || 0).toFixed(1) + ' Y:' + Number(s.workPosY || 0).toFixed(1);
   document.querySelectorAll('[data-cjog]').forEach(b => { b.disabled = !s.machineConnected; });
 
@@ -593,16 +668,16 @@ function render(s) {
 
   setToggle('virtualSheetToggle', !!s.virtualSheetEnabled);
   $('virtualSheetFields').hidden = !s.virtualSheetEnabled;
-  if (document.activeElement !== $('vsOffX') && typeof s.virtualOffsetX === 'number') $('vsOffX').value = s.virtualOffsetX;
-  if (document.activeElement !== $('vsOffY') && typeof s.virtualOffsetY === 'number') $('vsOffY').value = s.virtualOffsetY;
-  if (document.activeElement !== $('vsAng') && typeof s.virtualAngleDeg === 'number') $('vsAng').value = s.virtualAngleDeg;
-  if (document.activeElement !== $('vsScale') && typeof s.virtualScale === 'number') $('vsScale').value = s.virtualScale;
-  if (document.activeElement !== $('vsScaleY') && typeof s.virtualScaleY === 'number') $('vsScaleY').value = s.virtualScaleY;
-  if (document.activeElement !== $('vsShear') && typeof s.virtualShearDeg === 'number') $('vsShear').value = s.virtualShearDeg;
-  if (document.activeElement !== $('vsBow') && typeof s.virtualCornerBowMm === 'number') $('vsBow').value = s.virtualCornerBowMm;
+  syncInput('vsOffX', s.virtualOffsetX);
+  syncInput('vsOffY', s.virtualOffsetY);
+  syncInput('vsAng', s.virtualAngleDeg);
+  syncInput('vsScale', s.virtualScale);
+  syncInput('vsScaleY', s.virtualScaleY);
+  syncInput('vsShear', s.virtualShearDeg);
+  syncInput('vsBow', s.virtualCornerBowMm);
 
-  if (document.activeElement !== $('toolOffX') && typeof s.toolOffsetX === 'number') $('toolOffX').value = s.toolOffsetX;
-  if (document.activeElement !== $('toolOffY') && typeof s.toolOffsetY === 'number') $('toolOffY').value = s.toolOffsetY;
+  syncInput('toolOffX', s.toolOffsetX);
+  syncInput('toolOffY', s.toolOffsetY);
   $('btnTeachCam').disabled = (s.offsetTeachStage !== 1);
 }
 

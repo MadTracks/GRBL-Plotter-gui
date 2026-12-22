@@ -242,5 +242,78 @@ namespace GrblPlotter.Tests
                 Assert.InRange(measuredY, expectedWorld.Y - tol, expectedWorld.Y + tol);
             }
         }
+
+        [Fact]
+        public void Similarity_With_5_Points_Uses_All_Points_Via_Least_Squares()
+        {
+            // 5 nokta: P1..P5 — P2'de +0.6 mm olcum gurultusu var; tum noktalarla cozuldugunde
+            // yalnizca P1-P2 kullanan 2-nokta cozumune kiyasla olcek ve konum hatasi cok dusuk olmali.
+            var design = new List<RegistrationPoint2D>
+            {
+                new RegistrationPoint2D(2.78, 2.78),
+                new RegistrationPoint2D(125.13, 2.78),
+                new RegistrationPoint2D(125.13, 38.88),
+                new RegistrationPoint2D(125.13, 190.66),
+                new RegistrationPoint2D(2.78, 190.66)
+            };
+            var measured = new List<RegistrationPoint2D>
+            {
+                new RegistrationPoint2D(12.78, 22.78),
+                new RegistrationPoint2D(135.73, 22.78), // +0.60 mm gurultu
+                new RegistrationPoint2D(135.13, 58.88),
+                new RegistrationPoint2D(135.13, 210.66),
+                new RegistrationPoint2D(12.78, 210.66)
+            };
+
+            MultiPointRegistrationResult res = MultiPointRegistrationSolver.Solve(
+                design, measured, CompensationKind.Similarity);
+
+            Assert.True(res.Success, res.Error);
+            // 2-nokta sadece P1-P2 ile scale = 1.0049 (+0.49%) cikarirdi; 5-nokta LS <= 0.15%
+            Assert.InRange(res.ScaleX, 0.998, 1.002);
+            Assert.InRange(res.DeltaAngleDeg, -0.2, 0.2);
+        }
+
+        [Fact]
+        public void GCodeTransformer_FullCircle_Has_Sub003mm_Chord_Accuracy()
+        {
+            var design = new List<RegistrationPoint2D>
+            {
+                new RegistrationPoint2D(0, 0),
+                new RegistrationPoint2D(100, 0),
+                new RegistrationPoint2D(100, 100),
+                new RegistrationPoint2D(0, 100)
+            };
+            var res = MultiPointRegistrationSolver.Solve(design, design, CompensationKind.LinearAffine);
+            Assert.True(res.Success);
+
+            // r = 18.5 mm tam daire (merkez 50, 50)
+            string gcode = "G90\nG0 X68.5 Y50\nG2 X68.5 Y50 I-18.5 J0\n";
+            string outCode = GCodeCompensationTransformer.Apply(gcode, res, maxSegmentLengthMm: 5.0);
+
+            var pts = new List<RegistrationPoint2D>();
+            foreach (string line in outCode.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (!line.StartsWith("G01 ")) continue;
+                double x = 0, y = 0;
+                foreach (string tok in line.Split(' '))
+                {
+                    if (tok.StartsWith("X")) x = double.Parse(tok.Substring(1), CultureInfo.InvariantCulture);
+                    if (tok.StartsWith("Y")) y = double.Parse(tok.Substring(1), CultureInfo.InvariantCulture);
+                }
+                pts.Add(new RegistrationPoint2D(x, y));
+            }
+
+            // 116 mm cevre / ~1.5 mm -> en az 70 segment, her nokta r=18.5 uzerinde
+            Assert.True(pts.Count >= 70, "Expected fine circle linearization, got " + pts.Count);
+            foreach (RegistrationPoint2D pt in pts)
+            {
+                double r = Math.Sqrt(Math.Pow(pt.X - 50.0, 2) + Math.Pow(pt.Y - 50.0, 2));
+                Assert.InRange(r, 18.49, 18.51);
+            }
+            // Baslangic ve bitis tam kapanmali
+            Assert.InRange(pts[pts.Count - 1].X, 68.49, 68.51);
+            Assert.InRange(pts[pts.Count - 1].Y, 49.99, 50.01);
+        }
     }
 }
