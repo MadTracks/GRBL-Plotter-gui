@@ -161,7 +161,7 @@
 
 <button class="btn theme-btn" id="basicModeBtn" type="button" title="Basit Operatör Modu (Şemalar → Kamera Hizala → Otomatik Kes) / Gelişmiş Mod arasında geç">⚙ GELİŞMİŞ</button>
 
-<button class="btn theme-btn" id="themeBtn" title="Açık Donanım (Yön T) / Koyu (Yön D) tema değiştir">☀ T</button>
+<button class="btn theme-btn" id="themeBtn" title="Açık / Koyu tema değiştir">☀ AÇIK</button>
 
 <button class="chip conn" id="conn" type="button" title="Bağlantı ayarlarını açmak için tıklayın">
   <span class="dot"></span>
@@ -209,7 +209,7 @@ $('#themeBtn').addEventListener('click', () => {
 });
 
 function updateThemeBtn(theme) {
-  set('#themeBtn', theme === 'dark' ? '☾ KOYU' : '☀ DONANIM');
+  set('#themeBtn', theme === 'dark' ? '☾ KOYU' : '☀ AÇIK');
 }
 
 updateThemeBtn(window.GrblTheme ? window.GrblTheme.get() : 'te');
