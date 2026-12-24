@@ -375,24 +375,100 @@ namespace GrblPlotter
 
     public static class UnDo
     {
-        private static string unDoCode = "";
-        //    private static string unDoAction = "";
+        private const int MaxHistory = 30;
+        private static readonly List<Tuple<string, string>> undoStack = new List<Tuple<string, string>>();
+        private static readonly List<Tuple<string, string>> redoStack = new List<Tuple<string, string>>();
         private static MainForm form;
+
+        public static bool CanUndo => undoStack.Count > 0;
+        public static bool CanRedo => redoStack.Count > 0;
+
+        public static void Clear()
+        {
+            undoStack.Clear();
+            redoStack.Clear();
+            form?.SetUndoText("");
+        }
+
         public static void SetCode(string code, string comment, MainForm mform)
         {
-            if (!string.IsNullOrEmpty(code))
+            if (string.IsNullOrEmpty(code)) return;
+
+            string text = code.ToString();
+            string label = comment ?? "";
+            if (undoStack.Count == 0 || !string.Equals(undoStack[undoStack.Count - 1].Item1, text, StringComparison.Ordinal))
             {
-                unDoCode = code.ToString();
-                //        unDoAction = comment;
-                if (mform == null) return;
-                form = mform;
-                form.SetUndoText("Undo '" + comment + "'");
+                undoStack.Add(Tuple.Create(text, label));
+                while (undoStack.Count > MaxHistory)
+                    undoStack.RemoveAt(0);
             }
+            redoStack.Clear();
+
+            if (mform != null) form = mform;
+            UpdateMenuText();
         }
+
+        public static bool TryUndo(string currentCode, out string restoredCode, out string actionLabel)
+        {
+            restoredCode = null;
+            actionLabel = "";
+            if (undoStack.Count == 0) return false;
+
+            Tuple<string, string> top = undoStack[undoStack.Count - 1];
+            undoStack.RemoveAt(undoStack.Count - 1);
+            if (!string.IsNullOrEmpty(currentCode))
+            {
+                redoStack.Add(Tuple.Create(currentCode, top.Item2));
+                while (redoStack.Count > MaxHistory)
+                    redoStack.RemoveAt(0);
+            }
+            restoredCode = top.Item1;
+            actionLabel = top.Item2;
+            UpdateMenuText();
+            return true;
+        }
+
+        public static bool TryRedo(string currentCode, out string restoredCode, out string actionLabel)
+        {
+            restoredCode = null;
+            actionLabel = "";
+            if (redoStack.Count == 0) return false;
+
+            Tuple<string, string> top = redoStack[redoStack.Count - 1];
+            redoStack.RemoveAt(redoStack.Count - 1);
+            if (!string.IsNullOrEmpty(currentCode))
+            {
+                undoStack.Add(Tuple.Create(currentCode, top.Item2));
+                while (undoStack.Count > MaxHistory)
+                    undoStack.RemoveAt(0);
+            }
+            restoredCode = top.Item1;
+            actionLabel = top.Item2;
+            UpdateMenuText();
+            return true;
+        }
+
+        /// <summary>Geriye uyumluluk (or. MainFormStreaming gecici fiducial silme/geri yukleme).</summary>
         public static string GetCode()
         {
-            form?.SetUndoText("");
-            return unDoCode;
+            if (undoStack.Count == 0)
+            {
+                UpdateMenuText();
+                return "";
+            }
+            Tuple<string, string> top = undoStack[undoStack.Count - 1];
+            undoStack.RemoveAt(undoStack.Count - 1);
+            UpdateMenuText();
+            return top.Item1;
+        }
+
+        private static void UpdateMenuText()
+        {
+            if (form == null) return;
+            if (undoStack.Count > 0)
+                form.SetUndoText("Undo '" + undoStack[undoStack.Count - 1].Item2 + "'");
+            else
+                form.SetUndoText("");
         }
     }
 

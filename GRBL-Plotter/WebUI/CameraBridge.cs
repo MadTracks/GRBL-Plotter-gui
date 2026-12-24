@@ -109,6 +109,13 @@ namespace GrblPlotter.WebUI
         public double VirtualShearDeg { get; set; } = 0.0;
         public double VirtualCornerBowMm { get; set; } = 0.0;
 
+        /* ---- Basit Operator Modu (Zund Akisi): Katlanir Ayarlar + Oto-Baslat ---- */
+        public bool BasicMode { get; set; }
+        public bool SettingsExpanded { get; set; }
+        public bool AutoApplyAndStart { get; set; } = true;
+        public bool SpiralSearchEnabled { get; set; }
+        public bool VacuumActive { get; set; }
+
         /* ---- Kopru yalnizca haber verir; uygulamak formun isi ---- */
 
         public event EventHandler<string> StateChanged;
@@ -129,6 +136,9 @@ namespace GrblPlotter.WebUI
         public event EventHandler<double> MarkDiameterRequested;
         public event EventHandler<double> MaxSegmentRequested;
         public event EventHandler<Tuple<double, double>> CameraJogRequested;
+        public event EventHandler<Tuple<double, double, bool>> CameraJogHoldRequested;
+        public event EventHandler CameraJogCancelRequested;
+        public event EventHandler CameraGotoZeroRequested;
         public event EventHandler StartFromHereRequested;
         public event EventHandler MarkCurrentPointRequested;
         public event EventHandler<Tuple<double, double>> ToolOffsetRequested;
@@ -144,6 +154,10 @@ namespace GrblPlotter.WebUI
         public event EventHandler Start2PointAlignRequested;
         public event EventHandler Stop2PointAlignRequested;
         public event EventHandler ApplyRegistrationRequested;
+        public event EventHandler<bool> SettingsExpandedRequested;
+        public event EventHandler<bool> AutoApplyAndStartRequested;
+        public event EventHandler<bool> SpiralSearchRequested;
+        public event EventHandler ToggleVacuumRequested;
 
         public void PushState()
         {
@@ -288,6 +302,20 @@ namespace GrblPlotter.WebUI
                             CameraJogRequested?.Invoke(this, Tuple.Create(dx, dy));
                         break;
                     }
+                case "cameraJogHold":
+                    {
+                        double vx = Math.Max(-1.0, Math.Min(1.0, TryKeyDouble(msg, "vx", 0)));
+                        double vy = Math.Max(-1.0, Math.Min(1.0, TryKeyDouble(msg, "vy", 0)));
+                        bool boost = FlagKey(msg, "boost");
+                        CameraJogHoldRequested?.Invoke(this, Tuple.Create(vx, vy, boost));
+                        return null;
+                    }
+                case "cameraJogCancel":
+                    CameraJogCancelRequested?.Invoke(this, EventArgs.Empty);
+                    return null;
+                case "cameraGotoZero":
+                    CameraGotoZeroRequested?.Invoke(this, EventArgs.Empty);
+                    break;
                 case "startFromHere":
                     StartFromHereRequested?.Invoke(this, EventArgs.Empty);
                     break;
@@ -371,6 +399,30 @@ namespace GrblPlotter.WebUI
                     if (!HasAlignResult) return Serialize(Failed("once hizalama calistirin"));
                     ApplyRegistrationRequested?.Invoke(this, EventArgs.Empty);
                     break;
+                case "toggleSettings":
+                    {
+                        bool exp = msg.ContainsKey("value") ? Flag(msg) : !SettingsExpanded;
+                        SettingsExpanded = exp;
+                        SettingsExpandedRequested?.Invoke(this, exp);
+                        break;
+                    }
+                case "setAutoStart":
+                    {
+                        bool on = Flag(msg);
+                        AutoApplyAndStart = on;
+                        AutoApplyAndStartRequested?.Invoke(this, on);
+                        break;
+                    }
+                case "setSpiralSearch":
+                    {
+                        bool on = Flag(msg);
+                        SpiralSearchEnabled = on;
+                        SpiralSearchRequested?.Invoke(this, on);
+                        break;
+                    }
+                case "toggleVacuum":
+                    ToggleVacuumRequested?.Invoke(this, EventArgs.Empty);
+                    break;
             }
 
             return Serialize(BuildState());
@@ -393,10 +445,11 @@ namespace GrblPlotter.WebUI
             "selectPreset", "selectDevice", "goToShape",
             "selectMount", "setRotation", "setScaling", "overlayGraphics", "teachCrosshair",
             "setRegMode", "setMarkGeometry", "setMarkDiameter", "setMaxSegment",
-            "cameraJog", "startFromHere", "markCurrentPoint",
+            "cameraJog", "cameraJogHold", "cameraJogCancel", "cameraGotoZero", "startFromHere", "markCurrentPoint",
             "setToolOffset", "teachOffsetTool", "teachOffsetCamera",
             "autoMarks", "autoMarks4", "autoMarks6", "addSelectedMark", "removeMark", "detectCircleMarks", "clearMarks", "setVirtualSheet",
-            "start2PointAlign", "stop2PointAlign", "applyRegistration"
+            "start2PointAlign", "stop2PointAlign", "applyRegistration",
+            "toggleSettings", "setAutoStart", "setSpiralSearch", "toggleVacuum"
         };
 
         private static bool Known(string name)
@@ -471,7 +524,12 @@ namespace GrblPlotter.WebUI
                 { "virtualScale", Math.Round(VirtualScale, 4) },
                 { "virtualScaleY", Math.Round(VirtualScaleY, 4) },
                 { "virtualShearDeg", Math.Round(VirtualShearDeg, 2) },
-                { "virtualCornerBowMm", Math.Round(VirtualCornerBowMm, 2) }
+                { "virtualCornerBowMm", Math.Round(VirtualCornerBowMm, 2) },
+                { "basicMode", BasicMode },
+                { "settingsExpanded", SettingsExpanded },
+                { "autoApplyAndStart", AutoApplyAndStart },
+                { "spiralSearchEnabled", SpiralSearchEnabled },
+                { "vacuumActive", VacuumActive }
             };
         }
 

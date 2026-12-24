@@ -67,6 +67,14 @@ namespace GrblPlotter.WebUI
 
             string gcode = store.ReadGCode(schema.Id);
             GCodeReloadedFromSchema?.Invoke(this, gcode);
+
+            // Semada kayitli ozel regmark listesi varsa otomatik taramanin ustune onu yukle
+            if (schema.Regmarks != null && schema.Regmarks.Count > 0)
+            {
+                VisuGCode.fiducialsCenter.Clear();
+                foreach (SchemaRegmarkPoint rm in schema.Regmarks)
+                    VisuGCode.fiducialsCenter.Add(new XyPoint(rm.X, rm.Y));
+            }
             return gcode;
         }
 

@@ -1093,11 +1093,22 @@ namespace GrblPlotter
         private void UnDoToolStripMenuItem_Click(object sender, EventArgs e)
         {
             MyApplication.ESCwasPressed = false;
-            string tmp = unDoToolStripMenuItem.Text;
-            Logger.Info("▼▼▼▼▼▼ {0}", tmp);
-            fCTBCode.Text = UnDo.GetCode();
+            if (!UnDo.TryUndo(fCTBCode.Text, out string prevCode, out string label)) return;
+            Logger.Info("▼▼▼▼▼▼ Undo '{0}'", label);
+            fCTBCode.Text = prevCode;
             TransformEnd();
-            StatusStripSet(1, string.Format("{0}", tmp), Color.White);
+            StatusStripSet(1, string.Format("Geri alındı: {0}", label), Color.White);
+            SelectionHandle.ClearSelected();
+        }
+
+        private void RedoLastTransform()
+        {
+            MyApplication.ESCwasPressed = false;
+            if (!UnDo.TryRedo(fCTBCode.Text, out string nextCode, out string label)) return;
+            Logger.Info("▲▲▲▲▲▲ Redo '{0}'", label);
+            fCTBCode.Text = nextCode;
+            TransformEnd();
+            StatusStripSet(1, string.Format("Yinelendi: {0}", label), Color.White);
             SelectionHandle.ClearSelected();
         }
     }

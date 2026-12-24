@@ -327,6 +327,52 @@ namespace GrblPlotter
         }
 
         /// <summary>
+        /// Basit Mod otomatik baslatma guvenlik kontrolu:
+        /// olcek sapmasi, donukluk, artik hata veya uyarilar esik icindeyse true doner.
+        /// </summary>
+        public static bool IsDeviationSafeForAutoStart(
+            MultiPointRegistrationResult result,
+            out string rejectReason,
+            double maxAngleDeg = 15.0,
+            double maxScaleDelta = 0.05,
+            double maxResidualMm = 2.0)
+        {
+            rejectReason = "";
+            if (result == null || !result.Success)
+            {
+                rejectReason = result != null && !string.IsNullOrEmpty(result.Error)
+                    ? result.Error
+                    : "Hizalama çözülemedi.";
+                return false;
+            }
+            if (Math.Abs(result.DeltaAngleDeg) > maxAngleDeg)
+            {
+                rejectReason = string.Format(CultureInfo.InvariantCulture,
+                    "Açı sapması yüksek ({0:+0.0;-0.0}° > ±{1:0.#}°).", result.DeltaAngleDeg, maxAngleDeg);
+                return false;
+            }
+            if (Math.Abs(result.ScaleX - 1.0) > maxScaleDelta || Math.Abs(result.ScaleY - 1.0) > maxScaleDelta)
+            {
+                rejectReason = string.Format(CultureInfo.InvariantCulture,
+                    "Ölçek sapması yüksek (Sx:{0:+0.0;-0.0}%, Sy:{1:+0.0;-0.0}%).",
+                    (result.ScaleX - 1.0) * 100.0, (result.ScaleY - 1.0) * 100.0);
+                return false;
+            }
+            if (result.MaxResidualMm > maxResidualMm)
+            {
+                rejectReason = string.Format(CultureInfo.InvariantCulture,
+                    "Nokta artık hatası yüksek ({0:0.00} mm > {1:0.#} mm).", result.MaxResidualMm, maxResidualMm);
+                return false;
+            }
+            if (result.Warnings != null && result.Warnings.Count > 0)
+            {
+                rejectReason = string.Join(" · ", result.Warnings);
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
         /// 2D en kucuk kareler Benzerlik / Rijit (Kabsch/Umeyama): tum N noktayi kullanarak
         /// olcum gurultusunu azaltir. rigidOnly=true ise olcek=1.0 sabitlenir.
         /// </summary>

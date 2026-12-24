@@ -34,6 +34,13 @@ namespace GrblPlotter.WebUI
         private readonly JavaScriptSerializer js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
 
         public event EventHandler<string> StateChanged;
+        public event EventHandler RegmarksChanged;
+        public event EventHandler<ToolProperty> AssignSelectedFigureToRegmarkRequested;
+        public event EventHandler<XyPoint> UnassignRegmarkFigureRequested;
+
+        public Func<int> AutoDetectRegmarks { get; set; }
+        public Func<XyPoint?> ReadSelectedCanvasPoint { get; set; }
+        public bool HasManualRegmarkEdits { get; set; }
         public event EventHandler BrowseSourceFileRequested;
         public event EventHandler<string> OpenGeneratorRequested; // "text" | "barcode" | "shape" | "image"
         public event EventHandler ReimportRequested;
@@ -62,6 +69,7 @@ namespace GrblPlotter.WebUI
         public int OriginCorner { get; set; } = 1;
         public bool ParkOnFinish { get; set; } = true;
         public bool VacuumEnabled { get; set; } = true;
+        public bool BasicMode { get; set; }
         public string SourceFilePath { get; set; } = "";
         public string SourceTypeLabel { get; set; } = "";
         public bool IsDirty { get; set; }
@@ -78,6 +86,8 @@ namespace GrblPlotter.WebUI
         public void BeginNew(string initialName = "Yeni Şema")
         {
             SchemaSettingsSnapshot.ResetToFactoryDefaultsForPlotter();
+            Properties.Settings.Default.importGCToolListUse = true;
+            VisuGCode.fiducialsCenter.Clear();
             EnsureAtLeastOneTool();
 
             EditingSchemaId = "";
@@ -91,6 +101,7 @@ namespace GrblPlotter.WebUI
             SourceTypeLabel = "";
             ViewTab = "form";
             IsDirty = false;
+            HasManualRegmarkEdits = false;
         }
 
         /// <summary>Kayitli bir semayi duzenlemek uzere yukler.</summary>
@@ -112,6 +123,14 @@ namespace GrblPlotter.WebUI
             SourceTypeLabel = schema.SourceType ?? "";
             ViewTab = "form";
             IsDirty = false;
+
+            VisuGCode.fiducialsCenter.Clear();
+            HasManualRegmarkEdits = (schema.Regmarks != null && schema.Regmarks.Count > 0);
+            if (HasManualRegmarkEdits)
+            {
+                foreach (SchemaRegmarkPoint rm in schema.Regmarks)
+                    VisuGCode.fiducialsCenter.Add(new XyPoint(rm.X, rm.Y));
+            }
             return schema;
         }
 
@@ -241,6 +260,9 @@ namespace GrblPlotter.WebUI
                         OpenToolDefaultsRequested?.Invoke(this, EventArgs.Empty);
                         return null;
 
+                    case "regmark":
+                        return js.Serialize(HandleRegmarkAction(msg));
+
                     default:
                         return null;
                 }
@@ -307,6 +329,7 @@ namespace GrblPlotter.WebUI
                 OriginCorner = OriginCorner,
                 ParkOnFinish = ParkOnFinish,
                 VacuumEnabled = VacuumEnabled,
+                Regmarks = CaptureCurrentRegmarks(),
                 PlotterMode = Properties.Settings.Default.DevicePlotterControlIndex == 1 ? "z" : "servo",
                 Tools = toolSummaries,
                 Settings = settingsMap
@@ -711,6 +734,7 @@ namespace GrblPlotter.WebUI
                 { "originCorner", OriginCorner },
                 { "parkOnFinish", ParkOnFinish },
                 { "vacuumEnabled", VacuumEnabled },
+                { "basicMode", BasicMode },
                 { "isDirty", IsDirty },
                 { "viewTab", ViewTab },
                 { "connected", Grbl.isConnected },
@@ -723,6 +747,9 @@ namespace GrblPlotter.WebUI
                 { "estimatedSeconds", Math.Round(ReadEstimatedSeconds?.Invoke() ?? 0, 0) },
                 { "toolCatalog", catalog },
                 { "tools", tools },
+                { "regmarks", BuildRegmarksList() },
+                { "markerX", Math.Round(Grbl.PosMarker.X, 2) },
+                { "markerY", Math.Round(Grbl.PosMarker.Y, 2) },
                 { "plotter", new Dictionary<string, object>
                     {
                         { "plotterMode", s.DevicePlotterControlIndex == 1 ? "z" : "servo" },
@@ -750,6 +777,203 @@ namespace GrblPlotter.WebUI
                     }
                 }
             };
+        }
+
+        private static List<SchemaRegmarkPoint> CaptureCurrentRegmarks()
+        {
+            var list = new List<SchemaRegmarkPoint>(VisuGCode.fiducialsCenter.Count);
+            foreach (XyPoint pt in VisuGCode.fiducialsCenter)
+            {
+                list.Add(new SchemaRegmarkPoint
+                {
+                    X = Math.Round(pt.X, 2),
+                    Y = Math.Round(pt.Y, 2)
+                });
+            }
+            return list;
+        }
+
+        private static List<Dictionary<string, object>> BuildRegmarksList()
+        {
+            var list = new List<Dictionary<string, object>>(VisuGCode.fiducialsCenter.Count);
+            for (int i = 0; i < VisuGCode.fiducialsCenter.Count; i++)
+            {
+                XyPoint pt = (XyPoint)VisuGCode.fiducialsCenter[i];
+                list.Add(new Dictionary<string, object>
+                {
+                    { "index", i },
+                    { "x", Math.Round(pt.X, 2) },
+                    { "y", Math.Round(pt.Y, 2) }
+                });
+            }
+            return list;
+        }
+
+        private ToolProperty EnsureRegmarkToolLayer()
+        {
+            foreach (ToolProperty existing in ToolList.toolListArray)
+            {
+                if (existing != null && string.Equals(existing.ToolType, "regmark", StringComparison.OrdinalIgnoreCase))
+                    return existing;
+            }
+
+            EnsureAtLeastOneTool();
+            ToolTypeDefinition def = ToolTypeCatalog.GetOrDefault("regmark");
+            short nextNr = (short)(ToolList.toolListArray.Count == 0
+                ? 1
+                : (ToolList.toolListArray.Max(t => t.ToolNr) + 1));
+
+            var tp = new ToolProperty
+            {
+                ToolNr = nextNr,
+                ToolName = def.LabelTr,
+                ToolType = "regmark",
+                GroupColor = ColorTranslator.FromHtml("#e11d48"),
+                GroupWidth = def.DefaultDiameter,
+                GroupLayer = nextNr.ToString(CultureInfo.InvariantCulture)
+            };
+            tp.Plotter.Diameter = def.DefaultDiameter;
+            tp.Plotter.FeedXY = def.DefaultFeedXY;
+            tp.Plotter.FeedZ = def.DefaultFeedZ;
+            tp.Plotter.Passes = def.DefaultPasses;
+            tp.Plotter.SaveS = def.DefaultSaveS;
+            tp.Plotter.FinalS = def.DefaultFinalS;
+            tp.Plotter.SaveZ = def.DefaultSaveZ;
+            tp.Plotter.FinalZ = def.DefaultFinalZ;
+
+            ToolList.toolListArray.Add(tp);
+            Properties.Settings.Default.importGCToolListUse = true;
+            return tp;
+        }
+
+        private Dictionary<string, object> HandleRegmarkAction(Dictionary<string, object> msg)
+        {
+            string cmd = Text(Get(msg, "cmd"));
+            switch (cmd)
+            {
+                case "autoDetect":
+                    AutoDetectRegmarks?.Invoke();
+                    if (VisuGCode.fiducialsCenter.Count > 0)
+                        EnsureRegmarkToolLayer();
+                    HasManualRegmarkEdits = false;
+                    IsDirty = true;
+                    RegmarksChanged?.Invoke(this, EventArgs.Empty);
+                    return BuildState();
+
+                case "addSelected":
+                    {
+                        ToolProperty rmTool = EnsureRegmarkToolLayer();
+                        XyPoint pt = ReadSelectedCanvasPoint?.Invoke() ?? new XyPoint(Grbl.PosMarker.X, Grbl.PosMarker.Y);
+                        pt = new XyPoint(Math.Round(pt.X, 2), Math.Round(pt.Y, 2));
+                        bool dup = false;
+                        foreach (XyPoint ex in VisuGCode.fiducialsCenter)
+                        {
+                            if (Math.Abs(ex.X - pt.X) < 0.15 && Math.Abs(ex.Y - pt.Y) < 0.15)
+                            { dup = true; break; }
+                        }
+                        if (!dup)
+                        {
+                            VisuGCode.fiducialsCenter.Add(pt);
+                            HasManualRegmarkEdits = true;
+                            IsDirty = true;
+                            AssignSelectedFigureToRegmarkRequested?.Invoke(this, rmTool);
+                            RegmarksChanged?.Invoke(this, EventArgs.Empty);
+                        }
+                        return BuildState();
+                    }
+
+                case "addPoint":
+                    {
+                        double x = Math.Round(Num(msg, "x", double.NaN), 2);
+                        double y = Math.Round(Num(msg, "y", double.NaN), 2);
+                        if (double.IsNaN(x) || double.IsNaN(y)) return Failed("Geçersiz koordinat.");
+                        EnsureRegmarkToolLayer();
+                        VisuGCode.fiducialsCenter.Add(new XyPoint(x, y));
+                        HasManualRegmarkEdits = true;
+                        IsDirty = true;
+                        RegmarksChanged?.Invoke(this, EventArgs.Empty);
+                        return BuildState();
+                    }
+
+                case "remove":
+                    {
+                        int idx = (int)Num(msg, "index", -1);
+                        if (idx >= 0 && idx < VisuGCode.fiducialsCenter.Count)
+                        {
+                            XyPoint removed = (XyPoint)VisuGCode.fiducialsCenter[idx];
+                            VisuGCode.fiducialsCenter.RemoveAt(idx);
+                            HasManualRegmarkEdits = true;
+                            IsDirty = true;
+                            UnassignRegmarkFigureRequested?.Invoke(this, removed);
+                            RegmarksChanged?.Invoke(this, EventArgs.Empty);
+                        }
+                        return BuildState();
+                    }
+
+                case "clear":
+                    {
+                        var removedAll = new List<XyPoint>();
+                        foreach (XyPoint pt in VisuGCode.fiducialsCenter) removedAll.Add(pt);
+                        VisuGCode.fiducialsCenter.Clear();
+                        HasManualRegmarkEdits = true;
+                        IsDirty = true;
+                        foreach (XyPoint pt in removedAll)
+                            UnassignRegmarkFigureRequested?.Invoke(this, pt);
+                        RegmarksChanged?.Invoke(this, EventArgs.Empty);
+                        return BuildState();
+                    }
+
+                case "makeFirst":
+                    {
+                        int idx = (int)Num(msg, "index", -1);
+                        if (idx > 0 && idx < VisuGCode.fiducialsCenter.Count)
+                        {
+                            EnsureRegmarkToolLayer();
+                            XyPoint chosen = (XyPoint)VisuGCode.fiducialsCenter[idx];
+                            VisuGCode.fiducialsCenter.RemoveAt(idx);
+                            VisuGCode.fiducialsCenter.Insert(0, chosen);
+                            HasManualRegmarkEdits = true;
+                            IsDirty = true;
+                            RegmarksChanged?.Invoke(this, EventArgs.Empty);
+                        }
+                        return BuildState();
+                    }
+
+                case "moveUp":
+                    {
+                        int idx = (int)Num(msg, "index", -1);
+                        if (idx > 0 && idx < VisuGCode.fiducialsCenter.Count)
+                        {
+                            EnsureRegmarkToolLayer();
+                            XyPoint item = (XyPoint)VisuGCode.fiducialsCenter[idx];
+                            VisuGCode.fiducialsCenter[idx] = VisuGCode.fiducialsCenter[idx - 1];
+                            VisuGCode.fiducialsCenter[idx - 1] = item;
+                            HasManualRegmarkEdits = true;
+                            IsDirty = true;
+                            RegmarksChanged?.Invoke(this, EventArgs.Empty);
+                        }
+                        return BuildState();
+                    }
+
+                case "moveDown":
+                    {
+                        int idx = (int)Num(msg, "index", -1);
+                        if (idx >= 0 && idx < VisuGCode.fiducialsCenter.Count - 1)
+                        {
+                            EnsureRegmarkToolLayer();
+                            XyPoint item = (XyPoint)VisuGCode.fiducialsCenter[idx];
+                            VisuGCode.fiducialsCenter[idx] = VisuGCode.fiducialsCenter[idx + 1];
+                            VisuGCode.fiducialsCenter[idx + 1] = item;
+                            HasManualRegmarkEdits = true;
+                            IsDirty = true;
+                            RegmarksChanged?.Invoke(this, EventArgs.Empty);
+                        }
+                        return BuildState();
+                    }
+
+                default:
+                    return Failed("Bilinmeyen regmark komutu: " + cmd);
+            }
         }
 
         private static Dictionary<string, object> Failed(string reason)

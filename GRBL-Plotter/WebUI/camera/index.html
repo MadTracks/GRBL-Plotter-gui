@@ -102,18 +102,26 @@
   .mark-item.done { border-color: var(--ok, #16a34a); }
   .mark-item.active { border-color: var(--accent); background: rgba(255,90,31,0.08); }
   .jog-box {
-    display: flex; flex-direction: column; gap: 5px;
-    padding: 7px; border-radius: var(--radius-sm);
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 8px; border-radius: var(--radius-sm);
     background: var(--panel-alt); border: 1px solid var(--line);
   }
+  .cam-joy-stage {
+    display: flex; align-items: center; justify-content: center; gap: 8px; padding: 2px 0;
+  }
+  .joy-dial-wrap {
+    position: relative; width: 146px; height: 146px; flex-shrink: 0;
+    touch-action: none; cursor: grab;
+  }
+  .joy-dial-wrap:active { cursor: grabbing; }
+  .joy-dial-wrap svg { width: 100%; height: 100%; overflow: visible; }
+  .js-tick { transition: stroke 0.1s ease, stroke-width 0.1s ease; }
+  .js-tick.on { stroke: var(--js-on, var(--accent)) !important; stroke-width: 3.2px !important; }
   .jog-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
   .jog-steps button { padding: 3px 0; font-size: 10.5px; }
   .jog-steps button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
   .jog-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-  .jog-pad .jog-pos {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    font-family: var(--font-mono); font-size: 10px; color: var(--muted); line-height: 1.2;
-  }
+  .jog-pad button { padding: 4px 2px; font-size: 11px; }
 
   #note { min-height: 14px; font-size: 11px; color: var(--alarm); }
 </style>
@@ -122,79 +130,80 @@
 
 <main>
 
+  <div id="basicModeBar" hidden style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:6px 8px; border-radius:var(--radius-sm); background:var(--accent-tint); border:1px solid var(--accent);">
+    <span style="font-family:var(--font-mono); font-size:11px; font-weight:700; color:var(--accent);">⚡ BASİT MOD</span>
+    <button class="btn btn-sm" id="btnToggleBasicSettings" type="button" style="padding:3px 8px; font-size:11px;">⚙ Ayarlar ▾</button>
+  </div>
+
   <section class="panel">
-    <div class="panel-head">🎯 Akıllı Hizalama &amp; Telafi (Regmark)</div>
+    <div class="panel-head">🎯 Hizalama &amp; P1 Başlat</div>
     <div class="panel-body">
-      <div class="row">
-        <span class="label">Telafi Kipi</span>
-      </div>
-      <select id="regModeSelect" aria-label="Telafi kipi">
-        <option value="similarity">Benzerlik (Öteleme + Dönme + Tekdüze Ölçek)</option>
-        <option value="placement">Yerleşim / Placement (Öteleme + Dönme)</option>
-        <option value="linear_affine">Doğrusal Afin (3+ Nokta · Sx, Sy, Shear)</option>
-        <option value="full_compensation">Tam Telafi / Delaunay (4+ Nokta · Bölgesel)</option>
-        <option value="register_curve">Figür Bazlı / Register Curve (CAD Boyut Koruma)</option>
-      </select>
-
-      <div class="row" style="margin-top:4px;">
-        <span class="label">İşaret Geometrisi</span>
-      </div>
-      <select id="markGeometrySelect" aria-label="İşaret geometrisi">
-        <option value="circle">● Daire (Standart Regmark)</option>
-        <option value="donut">◎ Halka (Donut)</option>
-        <option value="cross">✚ Artı / Kroki (Cross)</option>
-        <option value="edge">⌐ Tabaka Kenarı / Köşe (İşaretsiz)</option>
-      </select>
-
-      <div class="row" style="margin-top:4px;">
-        <span class="label">Regmark Çapı (mm)</span>
-        <input type="number" id="markDiamInput" step="any" min="0" max="100" value="6" title="0 = çap filtresi kapalı; örn. 6 mm">
-      </div>
-
-      <div class="row" id="maxSegRow" style="margin-top:4px;">
-        <span class="label">Uzun Çizgi Bölme (mm)</span>
-        <input type="number" id="maxSegmentInput" step="any" min="0" max="100" value="5" title="0 = bölme kapalı; 5 mm önerilir">
-      </div>
-
-      <div class="hint-box" id="designMarksText">İşaret yok</div>
-      <div class="marks-list" id="designMarksList" hidden></div>
-      <div class="grid-2">
-        <button class="btn btn-sm" id="btnDetectCircleMarks" type="button" title="Yüklü çizimdeki küçük/kırmızı regmark dairelerini otomatik bulur">◉ Daireleri Bul</button>
-        <button class="btn btn-sm" id="btnAddSelectedMark" type="button" title="2D önizlemede tıklanan noktayı listeye ekler">＋ Seçiliyi Ekle</button>
-        <button class="btn btn-sm" id="btnAutoMarks" type="button">⊞ 2 Köşe</button>
-        <button class="btn btn-sm" id="btnAutoMarks4" type="button">⊞ 4 Köşe</button>
-        <button class="btn btn-sm" id="btnAutoMarks6" type="button">⊞ 6 Nokta (3×2)</button>
-        <button class="btn btn-sm" id="btnClearMarks" type="button">Temizle</button>
-      </div>
 
       <div class="jog-box" id="camJogBox">
         <div class="row">
-          <span class="label">Kamera Jog (Adım)</span>
+          <span class="label">Analog Başlık Kumandası</span>
           <span class="mono" style="font-size:10.5px; color:var(--muted);" id="camJogPos">X:0.0 Y:0.0</span>
         </div>
+        <div class="cam-joy-stage" id="camJoyStage">
+          <div class="joy-dial-wrap" id="camJoyDial" title="Basılı tutup sürükleyerek oransal hızla hareket ettirin">
+            <svg viewBox="0 0 180 180">
+              <defs>
+                <radialGradient id="camKnobGrad" cx="38%" cy="32%" r="65%">
+                  <stop offset="0%" stop-color="var(--js-k1, #ff7a45)"/>
+                  <stop offset="100%" stop-color="var(--js-k2, #d9480f)"/>
+                </radialGradient>
+              </defs>
+              <circle cx="90" cy="90" r="86" fill="var(--js-base, var(--panel))" stroke="var(--js-ring, var(--line))" stroke-width="1.5"/>
+              <circle cx="90" cy="90" r="68" fill="var(--js-well, var(--surface))" stroke="var(--line)" stroke-width="1"/>
+              <line x1="90" y1="26" x2="90" y2="154" stroke="var(--line)" stroke-dasharray="3 3"/>
+              <line x1="26" y1="90" x2="154" y2="90" stroke="var(--line)" stroke-dasharray="3 3"/>
+              <g id="camJoyTicks"></g>
+              <g id="camJoyKnob" transform="translate(90,90)">
+                <circle cx="0" cy="3" r="27" fill="rgba(0,0,0,0.22)"/>
+                <circle cx="0" cy="0" r="26" fill="url(#camKnobGrad)" stroke="rgba(255,255,255,0.35)" stroke-width="1.5"/>
+                <circle cx="0" cy="0" r="7" fill="rgba(255,255,255,0.85)"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+          <span id="camKeyJogBadge" style="font-size:10.5px; color:var(--muted);">⌨ Ok Tuşları: Sürekli Jog • Shift: Hızlı</span>
+          <span class="mono" id="camJoyReadout" style="font-size:10px; font-weight:700; color:var(--muted);">HAZIR</span>
+        </div>
         <div class="jog-steps">
-          <button class="btn btn-sm" type="button" data-cstep="0.5">0.5</button>
+          <button class="btn btn-sm" type="button" data-cstep="0.1">0.1</button>
           <button class="btn btn-sm" type="button" data-cstep="1">1</button>
-          <button class="btn btn-sm on" type="button" data-cstep="5">5</button>
-          <button class="btn btn-sm" type="button" data-cstep="20">20</button>
+          <button class="btn btn-sm on" type="button" data-cstep="10">10</button>
+          <button class="btn btn-sm" type="button" data-cstep="50">50</button>
         </div>
         <div class="jog-pad">
-          <span></span>
+          <button class="btn btn-sm" type="button" data-cjog="-1,1">↖</button>
           <button class="btn btn-sm" type="button" data-cjog="0,1">▲ +Y</button>
-          <span></span>
+          <button class="btn btn-sm" type="button" data-cjog="1,1">↗</button>
           <button class="btn btn-sm" type="button" data-cjog="-1,0">◀ −X</button>
-          <div class="jog-pos"><span>mm</span><strong id="camJogStepLbl">5</strong></div>
+          <button class="btn btn-sm" type="button" id="btnCamGotoZero" title="0,0 noktasına git">0,0</button>
           <button class="btn btn-sm" type="button" data-cjog="1,0">+X ▶</button>
-          <span></span>
+          <button class="btn btn-sm" type="button" data-cjog="-1,-1">↙</button>
           <button class="btn btn-sm" type="button" data-cjog="0,-1">▼ −Y</button>
-          <span></span>
+          <button class="btn btn-sm" type="button" data-cjog="1,-1">↘</button>
         </div>
       </div>
 
-      <button class="btn btn-primary" id="btnStartFromHere" type="button" title="Kamerayı P1 üzerine getirip basın; P1'i buradan alır ve P2, P3... otomatik dolaşır">📍 P1 Buradayız (Başlat &amp; Dolaş)</button>
+      <div id="p1MapBox" hidden style="padding:6px 8px; border-radius:var(--radius-sm); background:var(--panel-alt); border:1px solid var(--accent); display:flex; flex-direction:column; gap:4px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+          <span style="font-size:11px; font-weight:700; color:var(--accent);" id="p1CornerLabel">🎯 P1 Başlangıç</span>
+          <span class="mono" style="font-size:10px; color:var(--muted);" id="p1CoordLabel"></span>
+        </div>
+        <svg id="p1MiniSvg" viewBox="0 0 240 86" style="width:100%; height:82px; display:block; background:var(--panel); border-radius:4px; border:1px solid var(--line);"></svg>
+      </div>
+
+      <button class="btn btn-primary" id="btnStartFromHere" type="button" style="padding:10px; font-size:13px;" title="Kamerayı P1 üzerine getirip basın; P1'i buradan alır ve P2, P3... otomatik dolaşır">📍 P1 Başlat (Buradan Dolaş)</button>
       <button class="btn btn-primary" id="btnMarkCurrentPoint" type="button" hidden>📍 P1 Buradayız (İşaretle &amp; Devam)</button>
-      <button class="btn" id="btnStartAlign" type="button">▶ 0,0'dan Otomatik Başlat</button>
       <button class="btn" id="btnStopAlign" type="button" hidden>⏹ Hizalamayı Durdur</button>
+      <button class="btn btn-sm" id="btnCamVacuum" type="button">🌀 Vakum Kapalı (Aç)</button>
+
+      <div class="warn-box" id="alignWarnings" hidden></div>
+      <div class="hint-box" id="alignStatus" hidden></div>
 
       <div class="res-grid" id="alignResultBox" hidden>
         <div>ΔX: <strong id="resDx">0</strong> mm</div>
@@ -207,13 +216,65 @@
         <div id="resResWrap" hidden>Artık: <strong id="resMaxRes">0</strong> mm</div>
       </div>
 
-      <div class="warn-box" id="alignWarnings" hidden></div>
-
       <button class="btn btn-primary" id="btnApplyReg" type="button" disabled>✓ Hizalamayı G-code'a Uygula</button>
-      <div class="hint-box" id="alignStatus" hidden></div>
+
+      <div id="regAdvancedFields" style="display:flex; flex-direction:column; gap:7px; margin-top:4px; padding-top:6px; border-top:1px solid var(--line);">
+        <div class="cam-toggle" id="autoStartToggle" role="button" tabindex="0" aria-pressed="true" title="Sapma güvenli eşikteyse hizalama sonrası G-code otomatik uygulanır ve makine başlar">
+          <span>Sapma normalse oto-başlat</span><span class="state">açık</span>
+        </div>
+
+        <div class="cam-toggle" id="spiralSearchToggle" role="button" tabindex="0" aria-pressed="false" title="Nokta kadrajda bulunamazsa çevresinde spiral tarama yapar (kapalıysa el ile bulma bildirimi çıkar)">
+          <span>Spiral arama (Extended Search)</span><span class="state">kapalı</span>
+        </div>
+
+        <button class="btn" id="btnStartAlign" type="button">▶ 0,0'dan Otomatik Başlat</button>
+
+        <div class="row">
+          <span class="label">Telafi Kipi</span>
+        </div>
+        <select id="regModeSelect" aria-label="Telafi kipi">
+          <option value="similarity">Benzerlik (Öteleme + Dönme + Tekdüze Ölçek)</option>
+          <option value="placement">Yerleşim / Placement (Öteleme + Dönme)</option>
+          <option value="linear_affine">Doğrusal Afin (3+ Nokta · Sx, Sy, Shear)</option>
+          <option value="full_compensation">Tam Telafi / Delaunay (4+ Nokta · Bölgesel)</option>
+          <option value="register_curve">Figür Bazlı / Register Curve (CAD Boyut Koruma)</option>
+        </select>
+
+        <div class="row" style="margin-top:4px;">
+          <span class="label">İşaret Geometrisi</span>
+        </div>
+        <select id="markGeometrySelect" aria-label="İşaret geometrisi">
+          <option value="circle">● Daire (Standart Regmark)</option>
+          <option value="donut">◎ Halka (Donut)</option>
+          <option value="cross">✚ Artı / Kroki (Cross)</option>
+          <option value="edge">⌐ Tabaka Kenarı / Köşe (İşaretsiz)</option>
+        </select>
+
+        <div class="row" style="margin-top:4px;">
+          <span class="label">Regmark Çapı (mm)</span>
+          <input type="number" id="markDiamInput" step="any" min="0" max="100" value="6" title="0 = çap filtresi kapalı; örn. 6 mm">
+        </div>
+
+        <div class="row" id="maxSegRow" style="margin-top:4px;">
+          <span class="label">Uzun Çizgi Bölme (mm)</span>
+          <input type="number" id="maxSegmentInput" step="any" min="0" max="100" value="5" title="0 = bölme kapalı; 5 mm önerilir">
+        </div>
+
+        <div class="hint-box" id="designMarksText">İşaret yok</div>
+        <div class="marks-list" id="designMarksList" hidden></div>
+        <div class="grid-2">
+          <button class="btn btn-sm" id="btnDetectCircleMarks" type="button" title="Yüklü çizimdeki küçük/kırmızı regmark dairelerini otomatik bulur">◉ Daireleri Bul</button>
+          <button class="btn btn-sm" id="btnAddSelectedMark" type="button" title="2D önizlemede tıklanan noktayı listeye ekler">＋ Seçiliyi Ekle</button>
+          <button class="btn btn-sm" id="btnAutoMarks" type="button">⊞ 2 Köşe</button>
+          <button class="btn btn-sm" id="btnAutoMarks4" type="button">⊞ 4 Köşe</button>
+          <button class="btn btn-sm" id="btnAutoMarks6" type="button">⊞ 6 Nokta (3×2)</button>
+          <button class="btn btn-sm" id="btnClearMarks" type="button">Temizle</button>
+        </div>
+      </div>
     </div>
   </section>
 
+  <div id="extraPanelsDrawer" style="display:flex; flex-direction:column; gap:10px;">
   <section class="panel">
     <div class="panel-head">🧪 Sanal Baskı Tablası (Kamerasız Test)</div>
     <div class="panel-body">
@@ -323,6 +384,7 @@
       <div class="hint-box" id="statusHint">Görüntüye çift tıklayarak ilgili noktaya gidebilirsiniz.</div>
     </div>
   </section>
+  </div>
 
 </main>
 
@@ -383,6 +445,12 @@ wireToggle('showFilter', 'showFilter');
 wireToggle('simulate', 'simulate');
 wireToggle('advanced', 'advanced');
 wireToggle('overlayGraphics', 'overlayGraphics');
+wireToggle('autoStartToggle', 'setAutoStart');
+wireToggle('spiralSearchToggle', 'setSpiralSearch');
+
+$('btnToggleBasicSettings').addEventListener('click', () => {
+  act('toggleSettings', !(state && state.settingsExpanded));
+});
 
 $('preset').addEventListener('change', (e) => act('selectPreset', Number(e.target.value)));
 $('device').addEventListener('change', (e) => act('selectDevice', Number(e.target.value)));
@@ -413,12 +481,11 @@ $('maxSegmentInput').addEventListener('change', commitMaxSegment);
 trackNumericInput('markDiamInput', commitMarkDiam);
 trackNumericInput('maxSegmentInput', commitMaxSegment);
 
-let camJogStep = 5;
+let camJogStep = 10;
 document.querySelectorAll('[data-cstep]').forEach(b => {
   b.addEventListener('click', () => {
-    camJogStep = Number(b.dataset.cstep) || 5;
+    camJogStep = Number(b.dataset.cstep) || 10;
     document.querySelectorAll('[data-cstep]').forEach(x => x.classList.toggle('on', x === b));
-    $('camJogStepLbl').textContent = String(camJogStep);
   });
 });
 document.querySelectorAll('[data-cjog]').forEach(b => {
@@ -427,6 +494,171 @@ document.querySelectorAll('[data-cjog]').forEach(b => {
     post({ type: 'action', name: 'cameraJog', dx: sx * camJogStep, dy: sy * camJogStep });
   });
 });
+$('btnCamGotoZero').addEventListener('click', () => act('cameraGotoZero', null));
+$('btnCamVacuum').addEventListener('click', () => act('toggleVacuum', null));
+
+/* ---- Analog Joystick + Klavye Ok Tuslari & Shift Hizli Jog (Run ekrani ile ayni) ---- */
+(function initCamJoystick() {
+  const ticksG = $('camJoyTicks');
+  if (ticksG) {
+    const ns = 'http://www.w3.org/2000/svg';
+    [0, 45, 90, 135, 180, 225, 270, 315].forEach((deg, idx) => {
+      const rad = (deg - 90) * Math.PI / 180;
+      const ln = document.createElementNS(ns, 'line');
+      ln.setAttribute('class', 'js-tick');
+      ln.setAttribute('data-dir', String(idx));
+      ln.setAttribute('x1', (90 + Math.cos(rad) * 74).toFixed(1));
+      ln.setAttribute('y1', (90 + Math.sin(rad) * 74).toFixed(1));
+      ln.setAttribute('x2', (90 + Math.cos(rad) * 84).toFixed(1));
+      ln.setAttribute('y2', (90 + Math.sin(rad) * 84).toFixed(1));
+      ln.setAttribute('stroke', 'var(--js-ring, var(--line))');
+      ln.setAttribute('stroke-width', '2');
+      ln.setAttribute('stroke-linecap', 'round');
+      ticksG.appendChild(ln);
+    });
+  }
+
+  let joyActive = false, joyVx = 0, joyVy = 0, joyTimer = null;
+  const heldKeys = new Set();
+  let keyJogActive = false, keyJogBoost = false, keyJogTimer = null;
+
+  function canJogNow() {
+    return Boolean(state && state.machineConnected && !state.alignRunning);
+  }
+  function isEditable(el) {
+    if (!el) return false;
+    const t = (el.tagName || '').toUpperCase();
+    return t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || el.isContentEditable;
+  }
+  function updateVisual(dx, dy) {
+    const knob = $('camJoyKnob');
+    if (knob) knob.setAttribute('transform', 'translate(' + (90 + dx).toFixed(1) + ',' + (90 + dy).toFixed(1) + ')');
+    const mag = Math.min(100, Math.round(Math.hypot(dx, dy) / 42 * 100));
+    const rd = $('camJoyReadout');
+    if (rd) rd.textContent = mag > 5 ? ('%' + mag + ' HIZ') : 'HAZIR';
+    const deg = (Math.atan2(dy, dx) * 180 / Math.PI + 450) % 360;
+    const activeSector = mag > 15 ? Math.round(deg / 45) % 8 : -1;
+    document.querySelectorAll('#camJoyTicks .js-tick').forEach(t => {
+      t.classList.toggle('on', Number(t.dataset.dir) === activeSector);
+    });
+  }
+  function updateKeyBadge() {
+    const b = $('camKeyJogBadge');
+    if (!b) return;
+    if (keyJogActive) {
+      b.textContent = keyJogBoost ? '⚡ Klavye Jog: HIZLI (Shift)' : '⌨ Klavye Jog: NORMAL';
+      b.style.color = 'var(--accent)';
+      b.style.fontWeight = '700';
+    } else {
+      b.textContent = '⌨ Ok Tuşları: Sürekli Jog • Shift: Hızlı';
+      b.style.color = 'var(--muted)';
+      b.style.fontWeight = '400';
+    }
+  }
+  function stopAllCamJog() {
+    const was = joyActive || joyTimer !== null || keyJogActive || keyJogTimer !== null;
+    joyActive = false; keyJogActive = false;
+    heldKeys.clear();
+    joyVx = 0; joyVy = 0;
+    if (joyTimer) { clearInterval(joyTimer); joyTimer = null; }
+    if (keyJogTimer) { clearInterval(keyJogTimer); keyJogTimer = null; }
+    updateVisual(0, 0);
+    updateKeyBadge();
+    if (was) post({ type: 'action', name: 'cameraJogCancel' });
+  }
+
+  const dial = $('camJoyDial');
+  if (dial) {
+    const maxR = 42;
+    function updateFromPtr(e) {
+      const rect = dial.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = e.clientX - cx, dy = e.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = dx / dist * maxR; dy = dy / dist * maxR; }
+      joyVx = +(dx / maxR).toFixed(3);
+      joyVy = +(-dy / maxR).toFixed(3);
+      updateVisual(dx, dy);
+    }
+    dial.addEventListener('pointerdown', (e) => {
+      if (!canJogNow()) return;
+      e.preventDefault();
+      try { dial.setPointerCapture(e.pointerId); } catch (_) {}
+      joyActive = true;
+      updateFromPtr(e);
+      post({ type: 'action', name: 'cameraJogHold', vx: joyVx, vy: joyVy, boost: e.shiftKey });
+      if (joyTimer) clearInterval(joyTimer);
+      joyTimer = setInterval(() => {
+        if (!joyActive || !canJogNow()) { stopAllCamJog(); return; }
+        post({ type: 'action', name: 'cameraJogHold', vx: joyVx, vy: joyVy, boost: keyJogBoost });
+      }, 120);
+    });
+    dial.addEventListener('pointermove', (e) => { if (joyActive) updateFromPtr(e); });
+    dial.addEventListener('pointerup', stopAllCamJog);
+    dial.addEventListener('pointercancel', stopAllCamJog);
+    dial.addEventListener('lostpointercapture', stopAllCamJog);
+  }
+
+  const JOG_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
+  function keyVec() {
+    let vx = 0, vy = 0;
+    if (heldKeys.has('ArrowRight')) vx += 1;
+    if (heldKeys.has('ArrowLeft'))  vx -= 1;
+    if (heldKeys.has('ArrowUp'))    vy += 1;
+    if (heldKeys.has('ArrowDown'))  vy -= 1;
+    return { vx, vy };
+  }
+  function sendKeySlice() {
+    if (!keyJogActive || !canJogNow()) { stopAllCamJog(); return; }
+    const { vx, vy } = keyVec();
+    if (vx === 0 && vy === 0) { stopAllCamJog(); return; }
+    updateVisual(vx * 36, -vy * 36);
+    post({ type: 'action', name: 'cameraJogHold', vx, vy, boost: keyJogBoost });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (isEditable(document.activeElement)) return;
+    if (e.key === 'Shift') {
+      if (!keyJogBoost) {
+        keyJogBoost = true;
+        updateKeyBadge();
+        if (keyJogActive) { post({ type: 'action', name: 'cameraJogCancel' }); sendKeySlice(); }
+      }
+      return;
+    }
+    if (!JOG_KEYS.has(e.key) || !canJogNow()) return;
+    e.preventDefault();
+    if (e.repeat && heldKeys.has(e.key)) return;
+    keyJogBoost = !!e.shiftKey;
+    heldKeys.add(e.key);
+    if (!keyJogActive) {
+      keyJogActive = true;
+      sendKeySlice();
+      if (keyJogTimer) clearInterval(keyJogTimer);
+      keyJogTimer = setInterval(sendKeySlice, 120);
+    } else {
+      sendKeySlice();
+    }
+    updateKeyBadge();
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'Shift') {
+      if (keyJogBoost) {
+        keyJogBoost = false;
+        updateKeyBadge();
+        if (keyJogActive) { post({ type: 'action', name: 'cameraJogCancel' }); sendKeySlice(); }
+      }
+      return;
+    }
+    if (!JOG_KEYS.has(e.key)) return;
+    heldKeys.delete(e.key);
+    const { vx, vy } = keyVec();
+    if (vx === 0 && vy === 0) stopAllCamJog();
+    else if (keyJogActive) { post({ type: 'action', name: 'cameraJogCancel' }); sendKeySlice(); }
+  });
+  window.addEventListener('blur', stopAllCamJog);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopAllCamJog(); });
+})();
 
 $('btnStartFromHere').addEventListener('click', () => act('startFromHere', null));
 $('btnMarkCurrentPoint').addEventListener('click', () => act('markCurrentPoint', null));
@@ -591,19 +823,97 @@ function render(s) {
   $('goToShape').disabled = !s.shapeFound;
   if (s.shapeFound) $('note').textContent = '';
 
+  /* ---- Basit Mod & Katlanabilir Ayarlar ---- */
+  const isBasic = !!s.basicMode;
+  const settingsOpen = !isBasic || !!s.settingsExpanded;
+  $('basicModeBar').hidden = !isBasic;
+  $('basicModeBar').style.display = isBasic ? 'flex' : 'none';
+  $('btnToggleBasicSettings').textContent = settingsOpen ? '⚙ Ayarları Gizle ▴' : '⚙ Ayarlar ▾';
+  $('regAdvancedFields').hidden = !settingsOpen;
+  $('regAdvancedFields').style.display = settingsOpen ? 'flex' : 'none';
+  $('extraPanelsDrawer').hidden = !settingsOpen;
+  $('extraPanelsDrawer').style.display = settingsOpen ? 'flex' : 'none';
+  setToggle('autoStartToggle', s.autoApplyAndStart !== false);
+  setToggle('spiralSearchToggle', !!s.spiralSearchEnabled);
+
   /* ---- Faz 1 + Faz 2: N-Nokta Vision Registration, Ofset & Sanal Tabla ---- */
   if (s.regMode) $('regModeSelect').value = s.regMode;
   if (s.markGeometry) $('markGeometrySelect').value = s.markGeometry;
   syncInput('markDiamInput', s.expectedMarkDiameterMm);
   syncInput('maxSegmentInput', s.maxSegmentMm);
   $('camJogPos').textContent = 'X:' + Number(s.workPosX || 0).toFixed(1) + ' Y:' + Number(s.workPosY || 0).toFixed(1);
-  document.querySelectorAll('[data-cjog]').forEach(b => { b.disabled = !s.machineConnected; });
+  const jogDisabled = !s.machineConnected || !!s.alignRunning;
+  document.querySelectorAll('[data-cjog]').forEach(b => { b.disabled = jogDisabled; });
+  $('btnCamGotoZero').disabled = jogDisabled;
+  const vacBtn = $('btnCamVacuum');
+  if (vacBtn) {
+    vacBtn.disabled = !s.machineConnected;
+    vacBtn.classList.toggle('btn-primary', !!s.vacuumActive);
+    vacBtn.textContent = s.vacuumActive ? '🌀 Vakum Açık (Kapat)' : '🌀 Vakum Kapalı (Aç)';
+  }
+  $('camJoyStage').style.opacity = jogDisabled ? '0.45' : '1';
+  $('camJoyStage').style.pointerEvents = jogDisabled ? 'none' : '';
 
   $('designMarksText').textContent = s.designMarksText || 'İşaret yok';
   const marksListEl = $('designMarksList');
   const marks = Array.isArray(s.designMarks) ? s.designMarks : [];
   const measuredCnt = Number(s.measuredMarkCount || 0);
   const activeIdx = Number(s.activeMarkIndex || 0);
+
+  /* ---- P1 Baslangic Mini Haritasi & Kose Yonlendirmesi ---- */
+  const p1Box = $('p1MapBox');
+  if (p1Box) {
+    const hasMarks = marks.length > 0;
+    p1Box.hidden = !hasMarks;
+    p1Box.style.display = hasMarks ? 'flex' : 'none';
+    if (hasMarks) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      marks.forEach(m => {
+        if (m.x < minX) minX = m.x; if (m.x > maxX) maxX = m.x;
+        if (m.y < minY) minY = m.y; if (m.y > maxY) maxY = m.y;
+      });
+      const p1 = marks[0];
+      const rx = (maxX - minX) > 1 ? (p1.x - minX) / (maxX - minX) : 0.5;
+      const ry = (maxY - minY) > 1 ? (p1.y - minY) / (maxY - minY) : 0.5;
+      const hName = rx < 0.35 ? 'Sol' : (rx > 0.65 ? 'Sağ' : 'Orta');
+      const vName = ry < 0.35 ? 'Alt' : (ry > 0.65 ? 'Üst' : 'Orta');
+      const posLabel = (hName === 'Orta' && vName === 'Orta') ? 'Merkez' : (hName + '-' + vName);
+      $('p1CornerLabel').textContent = '🎯 P1 Başlangıç: ' + posLabel;
+      $('p1CoordLabel').textContent = 'X:' + Number(p1.x || 0).toFixed(1) + ' Y:' + Number(p1.y || 0).toFixed(1);
+
+      const svg = $('p1MiniSvg');
+      const padX = 24, padY = 16, innerW = 240 - padX * 2, innerH = 86 - padY * 2;
+      const spanX = Math.max(1, maxX - minX), spanY = Math.max(1, maxY - minY);
+      const scale = Math.min(innerW / spanX, innerH / spanY);
+      const drawW = spanX * scale, drawH = spanY * scale;
+      const ox = padX + (innerW - drawW) / 2;
+      const oy = padY + (innerH - drawH) / 2;
+      const mapPt = (m) => ({
+        x: ox + (m.x - minX) * scale,
+        y: oy + drawH - (m.y - minY) * scale
+      });
+      const pts = marks.map(mapPt);
+      let html = '<rect x="' + (ox - 6).toFixed(1) + '" y="' + (oy - 6).toFixed(1) + '" width="' + (drawW + 12).toFixed(1) + '" height="' + (drawH + 12).toFixed(1) + '" rx="3" fill="none" stroke="var(--line)" stroke-dasharray="3 2"/>';
+      if (pts.length >= 2) {
+        html += '<polyline points="' + pts.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ') + '" fill="none" stroke="var(--accent)" stroke-opacity="0.55" stroke-width="1.3" stroke-dasharray="3 2"/>';
+      }
+      for (let i = pts.length - 1; i >= 0; i--) {
+        const p = pts[i];
+        const isP1 = i === 0;
+        const isDone = i < measuredCnt;
+        if (isP1) {
+          html += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="8" fill="rgba(234,67,20,0.22)" stroke="#ea4314" stroke-width="1.8"/>';
+          html += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="3.4" fill="#ea4314"/>';
+          html += '<text x="' + (p.x + 10).toFixed(1) + '" y="' + (p.y + 3).toFixed(1) + '" font-size="9.5" font-weight="700" fill="#ea4314">P1</text>';
+        } else {
+          const col = isDone ? '#16a34a' : '#2563eb';
+          html += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="4" fill="' + col + '"/>';
+          html += '<text x="' + (p.x + 6).toFixed(1) + '" y="' + (p.y + 3).toFixed(1) + '" font-size="8.5" font-weight="600" fill="' + col + '">P' + (i + 1) + '</text>';
+        }
+      }
+      svg.innerHTML = html;
+    }
+  }
   marksListEl.hidden = marks.length === 0;
   marksListEl.textContent = '';
   marks.forEach((m, i) => {

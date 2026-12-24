@@ -689,6 +689,8 @@ namespace GrblPlotter
                     }
             }
 
+            DrawVisionManualAlertOverlay(e.Graphics);
+
             if (CameraMount == CameraMounting.Fix)
             {
                 e.Graphics.ScaleTransform((float)actualScaling, -(float)actualScaling);

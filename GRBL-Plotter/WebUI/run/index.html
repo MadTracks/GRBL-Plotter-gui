@@ -337,7 +337,7 @@ function computeSignature(s) {
   const errKey = s.error ? (s.error.message + ':' + s.error.line) : '';
   const tcKey = tc.pending ? ('tc:' + tc.label + ':' + tc.colorHex) : '';
   return [
-    panelMode, s.connected, s.stateTone, f.streaming, f.paused,
+    panelMode, Boolean(s.basicMode), s.connected, s.stateTone, f.streaming, f.paused,
     b.phase, b.currentCopy, b.totalCopies, b.produced, b.rejected,
     b.stepMm, b.tempOrigin, b.motorsUnlocked, b.vacuumEnabled, b.vacuumActive, b.plotterMode, b.adaptiveReg, errKey, tcKey,
     (s.buttons || []).length
@@ -375,9 +375,21 @@ function buildLeftHtml() {
   const phase = f.streaming ? 'running' : (b.phase || 'prepare');
   const online = Boolean(state.connected);
 
+  const isBasic = Boolean(state.basicMode);
   let phaseCard = '';
   if (phase === 'prepare') {
-    phaseCard = `
+    phaseCard = isBasic ? `
+      <section class="panel">
+        <div class="panel-head">
+          <span>Başlat</span>
+        </div>
+        <div class="sec-body">
+          <button class="btn" data-nav="camera" type="button">📷 Kamera Hizalamayı Aç</button>
+          <button class="btn btn-primary" data-batch="startCopy" type="button" style="padding:13px; font-size:15px;" ${!online ? 'disabled' : ''}>
+            ▶ Kopya ${b.currentCopy || 1} / ${b.totalCopies || 1} Başlat
+          </button>
+        </div>
+      </section>` : `
       <section class="panel">
         <div class="panel-head">
           <span>Hazırla · Başlangıç Noktası</span>
@@ -394,6 +406,7 @@ function buildLeftHtml() {
             <button class="btn btn-sm" data-act="frameRect" type="button" ${!online ? 'disabled' : ''}>⬚ Sınırı Gezdir</button>
             <button class="btn btn-sm" data-act="gotoZero" type="button" ${!online ? 'disabled' : ''}>⇥ 0,0'a Git</button>
           </div>
+          <button class="btn btn-sm" data-nav="camera" type="button">📷 Kamera Hizalamayı Aç</button>
           <div style="display:flex; gap:6px; align-items:center; margin-top:2px;">
             <select id="adaptiveRegSelect" class="small" style="flex:1; height:28px; border-radius:var(--radius-sm); border:1px solid var(--line); background:var(--panel-alt); color:var(--text); padding:0 6px;" title="Çoklu kopya adaptif kamera hizalama kipi" onchange="post({type:'setAdaptiveReg', mode:this.value})">
               <option value="off" ${b.adaptiveReg === 'off' || !b.adaptiveReg ? 'selected' : ''}>📷 Adaptif Hizalama: Kapalı</option>
@@ -539,8 +552,9 @@ function buildLeftHtml() {
     ${phaseCard}
 
     <section class="panel">
-      <div class="panel-head"><span>Canlı Hız Ayarı & Güvenlik</span></div>
+      <div class="panel-head"><span>${isBasic ? 'Güvenlik' : 'Canlı Hız Ayarı & Güvenlik'}</span></div>
       <div class="sec-body">
+        ${!isBasic ? `
         <div class="ovr-row">
           <span class="muted">İlerleme</span>
           <strong class="mono" id="valOvFeed">100%</strong>
@@ -549,8 +563,8 @@ function buildLeftHtml() {
             <button class="btn btn-sm" data-act="feedReset" type="button" ${!online ? 'disabled' : ''}>100%</button>
             <button class="btn btn-sm" data-act="feedUp" type="button" ${!online ? 'disabled' : ''}>+10%</button>
           </div>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:5px; padding-top:4px; border-top:1px dashed var(--line-soft);">
+        </div>` : ''}
+        <div style="display:flex; flex-wrap:wrap; gap:5px;${!isBasic ? ' padding-top:4px; border-top:1px dashed var(--line-soft);' : ''}">
           <button class="btn btn-sm" data-act="resume" type="button" ${!online ? 'disabled' : ''}>~ Devam Et</button>
           <button class="btn btn-sm" data-act="killAlarm" type="button" ${!online ? 'disabled' : ''}>$X Alarm Aç</button>
           <button class="btn btn-sm" data-act="home" type="button" ${!online ? 'disabled' : ''}>$H Referans Bul</button>

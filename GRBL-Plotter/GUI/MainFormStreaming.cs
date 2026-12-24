@@ -755,7 +755,42 @@ namespace GrblPlotter
                         fCTBCode.TextChanged += FctbCode_TextChanged;       // enable textChanged events
                     }
 
-                    _serial_form.Connection.StartStreaming(fCTBCode.Lines, startLine, endLine, false);  // no check
+                    System.Collections.Generic.IList<string> linesToStream = fCTBCode.Lines;
+                    int effectiveEndLine = endLine;
+                    bool parkOnFinish = (previewBridge?.CurrentSchema != null)
+                        ? previewBridge.CurrentSchema.ParkOnFinish
+                        : true;
+                    if (parkOnFinish && fCTBCode.LinesCount > 1)
+                    {
+                        var copy = new System.Collections.Generic.List<string>(fCTBCode.Lines);
+                        bool hasG30 = false;
+                        int m30Idx = -1;
+                        for (int i = copy.Count - 1; i >= 0; i--)
+                        {
+                            string t = (copy[i] ?? "").Trim().ToUpperInvariant();
+                            if (t.StartsWith("G30")) { hasG30 = true; break; }
+                            if (m30Idx < 0 && (t == "M30" || t.StartsWith("M30 ") || t.StartsWith("M30(") ||
+                                               t == "M2" || t.StartsWith("M2 ") || t.StartsWith("M2(") ||
+                                               t == "M02" || t.StartsWith("M02 ") || t.StartsWith("M02(")))
+                            {
+                                m30Idx = i;
+                            }
+                        }
+                        if (!hasG30)
+                        {
+                            if (m30Idx >= 0)
+                                copy.Insert(m30Idx, "G30 (PARK)");
+                            else
+                                copy.Add("G30 (PARK)");
+                            if (effectiveEndLine >= fCTBCode.LinesCount - 1)
+                                effectiveEndLine = copy.Count - 1;
+                            else
+                                effectiveEndLine++;
+                            linesToStream = copy;
+                        }
+                    }
+
+                    _serial_form.Connection.StartStreaming(linesToStream, startLine, effectiveEndLine, false);  // no check
 
                     if (removeFiducials)    // restore original code with fiducials
                     {

@@ -114,11 +114,15 @@ namespace GrblPlotter
         [DataMember(Name = "vacuumEnabled", Order = 27)]
         public bool VacuumEnabled { get; set; } = true;
 
+        [DataMember(Name = "regmarks", Order = 28, EmitDefaultValue = false)]
+        public List<SchemaRegmarkPoint> Regmarks { get; set; } = new List<SchemaRegmarkPoint>();
+
         [OnDeserializing]
         private void OnDeserializing(StreamingContext context)
         {
             ParkOnFinish = true;
             VacuumEnabled = true;
+            Regmarks = new List<SchemaRegmarkPoint>();
         }
 
         [DataMember(Name = "tools", Order = 23)]
@@ -126,6 +130,16 @@ namespace GrblPlotter
 
         [DataMember(Name = "settings", Order = 24)]
         public Dictionary<string, string> Settings { get; set; } = new Dictionary<string, string>();
+    }
+
+    [DataContract]
+    public sealed class SchemaRegmarkPoint
+    {
+        [DataMember(Name = "x", Order = 1)]
+        public double X { get; set; }
+
+        [DataMember(Name = "y", Order = 2)]
+        public double Y { get; set; }
     }
 
     public sealed class SchemaSaveRequest

@@ -254,7 +254,8 @@ function renderToolbar() {
   const h = state.heightMm || 0;
   root.innerHTML = `
     <div class="ed-toolbar">
-      <button class="btn btn-sm" data-tf="undo" title="Son dönüşümü geri al">↶ Geri Al</button>
+      <button class="btn btn-sm" data-tf="undo" title="Geri al (Ctrl+Z)">↶ Geri Al</button>
+      <button class="btn btn-sm" data-tf="redo" title="Yinele (Ctrl+Y)">↷ Yinele</button>
       <span class="sep"></span>
       <button class="btn btn-sm" data-tf="mirrorX" title="Yatay aynala (X)">⇄ Aynala X</button>
       <button class="btn btn-sm" data-tf="mirrorY" title="Dikey aynala (Y)">⇅ Aynala Y</button>
@@ -617,14 +618,53 @@ function renderRight() {
   const root = $('#root');
   const p = state.plotter || {};
   const isZ = p.plotterMode === 'z';
+  const isBasic = Boolean(state.basicMode);
 
   // 9 nokta sırası: üst satır 7,8,9 (veya GRBL-Plotter UCSetOffset 1..9 sırası:
   // 1=sol-üst? Kontrol: UCMoveToGraphic'te 1=sol-üst, 7=sol-alt; UCSetOffset'te de görsel 3x3).
   // Standart 3x3 görsel düğme dizilimi: [7,8,9, 4,5,6, 1,2,3] ile 1=Sol-Alt varsayılan.
   const corners = [7, 8, 9, 4, 5, 6, 1, 2, 3];
+  const regmarks = Array.isArray(state.regmarks) ? state.regmarks : [];
+  const regmarksHtml = regmarks.length === 0
+    ? `<div class="small muted" style="padding:4px 0;">Henüz regmark yok. 2D çizimde bir şekle/noktaya tıklayıp <strong>＋ Seçiliyi Ekle</strong> veya <strong>◉ Otomatik Bul</strong> kullanın.</div>`
+    : `<div style="display:flex; flex-direction:column; gap:4px; max-height:175px; overflow-y:auto;">
+        ${regmarks.map((rm, idx) => {
+          const isP1 = idx === 0;
+          const canUp = !isBasic && idx > 0;
+          const canDown = !isBasic && idx < regmarks.length - 1;
+          return `
+          <div style="display:flex; align-items:center; gap:5px; padding:4px 6px; border-radius:var(--radius-sm); background:${isP1 ? 'var(--accent-tint)' : 'var(--panel-alt)'}; border:1px solid ${isP1 ? 'var(--accent)' : 'var(--line)'};">
+            <span class="mono" style="font-size:11px; font-weight:700; min-width:26px; color:${isP1 ? 'var(--accent)' : 'var(--ink)'};">${isP1 ? '▶P1' : ('P' + (idx + 1))}</span>
+            <span class="mono small" style="flex:1; color:var(--ink);">X:${Number(rm.x || 0).toFixed(1)} Y:${Number(rm.y || 0).toFixed(1)}</span>
+            ${!isP1 ? `<button class="btn btn-sm" type="button" data-rm-p1="${idx}" style="padding:2px 6px; font-size:10px;" title="Bu noktayı başlangıç (P1) yap">★ P1</button>` : ''}
+            ${!isBasic ? `<button class="btn btn-sm" type="button" data-rm-up="${idx}" ${!canUp ? 'disabled' : ''} style="padding:2px 5px; font-size:10px;" title="Yukarı taşı">↑</button>` : ''}
+            ${!isBasic ? `<button class="btn btn-sm" type="button" data-rm-dn="${idx}" ${!canDown ? 'disabled' : ''} style="padding:2px 5px; font-size:10px;" title="Aşağı taşı">↓</button>` : ''}
+            <button class="btn btn-sm ghost-danger" type="button" data-rm-del="${idx}" style="padding:2px 6px; font-size:11px;" title="Listeden çıkar">×</button>
+          </div>`;
+        }).join('')}
+      </div>`;
 
   root.innerHTML = `
     <div class="dock-scroll">
+      <section class="panel">
+        <div class="panel-head">
+          <span>🎯 Regmark Noktaları</span>
+          <span class="tag spacer">${regmarks.length} adet</span>
+        </div>
+        <div class="sec-body">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px;">
+            <button class="btn btn-sm btn-primary" id="btnRmAddSel" type="button" title="2D kanvasta tıklanan şeklin merkezini veya noktayı ekler (X:${Number(state.markerX || 0).toFixed(1)}, Y:${Number(state.markerY || 0).toFixed(1)})">＋ Seçiliyi Ekle</button>
+            <button class="btn btn-sm" id="btnRmAuto" type="button" title="Çizimdeki regmark dairelerini otomatik tespit eder">◉ Otomatik Bul</button>
+          </div>
+          ${regmarksHtml}
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+            <span class="small muted">${isBasic ? 'Başlangıç noktası için ★ P1 seçin' : '↑ / ↓ ile sırayı, ★ P1 ile başlangıcı seçin'}</span>
+            ${regmarks.length > 0 ? `<button class="btn btn-sm ghost-danger" id="btnRmClear" type="button" style="padding:2px 7px; font-size:10.5px;">Temizle</button>` : ''}
+          </div>
+        </div>
+      </section>
+
+      ${!isBasic ? `
       <section class="panel">
         <div class="panel-head">
           <span>Plotter Ayarları</span>
@@ -695,11 +735,12 @@ function renderRight() {
             <button class="btn btn-sm" type="button" data-test="dot" ${!state.connected ? 'disabled title="Test için makine bağlı olmalı"' : ''}>• Dokun</button>
           </div>
         </div>
-      </section>
+      </section>` : ''}
 
       <section class="panel">
-        <div class="panel-head"><span>Üretim & Yerleşim</span></div>
+        <div class="panel-head"><span>${isBasic ? 'Kesim Seçenekleri' : 'Üretim & Yerleşim'}</span></div>
         <div class="sec-body">
+          ${!isBasic ? `
           <div class="form-row">
             <label>Varsayılan Kopya Adedi</label>
             <div style="display:flex; align-items:center; gap:5px;">
@@ -717,7 +758,7 @@ function renderRight() {
             <div class="origin-grid">
               ${corners.map(c => `<button type="button" class="${state.originCorner === c ? 'on' : ''}" data-corner="${c}" title="Köşe #${c}"><i></i></button>`).join('')}
             </div>
-          </div>
+          </div>` : ''}
 
           <div class="form-row">
             <label>En kısa yola göre sırala</label>
@@ -734,10 +775,11 @@ function renderRight() {
             <button type="button" class="toggle ${state.vacuumEnabled !== false ? 'on' : ''}" id="tglVacuum"></button>
           </div>
 
+          ${!isBasic ? `
           <div>
             <label class="label" style="display:block; margin-bottom:4px;">Operatör Notu</label>
             <textarea class="input" id="inpNotes" rows="2" placeholder="Malzeme, bıçak no veya bantlama notu…">${esc(state.notes)}</textarea>
-          </div>
+          </div>` : ''}
         </div>
       </section>
     </div>`;
@@ -755,13 +797,13 @@ function renderRight() {
     b.addEventListener('click', () => post({ type: 'testHead', action: b.dataset.test }));
   });
 
-  $('#btnCpMinus').addEventListener('click', () => {
+  if ($('#btnCpMinus')) $('#btnCpMinus').addEventListener('click', () => {
     post({ type: 'setMeta', defaultCopies: Math.max(1, (state.defaultCopies || 1) - 1) });
   });
-  $('#btnCpPlus').addEventListener('click', () => {
+  if ($('#btnCpPlus')) $('#btnCpPlus').addEventListener('click', () => {
     post({ type: 'setMeta', defaultCopies: (state.defaultCopies || 1) + 1 });
   });
-  $('#inpCopies').addEventListener('change', (e) => {
+  if ($('#inpCopies')) $('#inpCopies').addEventListener('change', (e) => {
     post({ type: 'setMeta', defaultCopies: Math.max(1, Number(e.target.value) || 1) });
   });
 
@@ -778,8 +820,24 @@ function renderRight() {
   $('#tglVacuum').addEventListener('click', () => {
     post({ type: 'setMeta', vacuumEnabled: !(state.vacuumEnabled !== false) });
   });
-  $('#inpNotes').addEventListener('change', (e) => {
+  if ($('#inpNotes')) $('#inpNotes').addEventListener('change', (e) => {
     post({ type: 'setMeta', notes: e.target.value });
+  });
+
+  if ($('#btnRmAddSel')) $('#btnRmAddSel').addEventListener('click', () => post({ type: 'regmark', cmd: 'addSelected' }));
+  if ($('#btnRmAuto')) $('#btnRmAuto').addEventListener('click', () => post({ type: 'regmark', cmd: 'autoDetect' }));
+  if ($('#btnRmClear')) $('#btnRmClear').addEventListener('click', () => post({ type: 'regmark', cmd: 'clear' }));
+  root.querySelectorAll('[data-rm-p1]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'regmark', cmd: 'makeFirst', index: Number(b.dataset.rmP1) }));
+  });
+  root.querySelectorAll('[data-rm-up]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'regmark', cmd: 'moveUp', index: Number(b.dataset.rmUp) }));
+  });
+  root.querySelectorAll('[data-rm-dn]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'regmark', cmd: 'moveDown', index: Number(b.dataset.rmDn) }));
+  });
+  root.querySelectorAll('[data-rm-del]').forEach(b => {
+    b.addEventListener('click', () => post({ type: 'regmark', cmd: 'remove', index: Number(b.dataset.rmDel) }));
   });
 }
 

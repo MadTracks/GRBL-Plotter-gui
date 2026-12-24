@@ -44,6 +44,9 @@ namespace GrblPlotter.WebUI
         /// <summary>Kullanici tema degistirdi ("te" | "dark").</summary>
         public event EventHandler<string> ThemeChanged;
 
+        /// <summary>Kullanici Basit Mod / Gelismis Mod degistirdi.</summary>
+        public event EventHandler<bool> BasicModeChanged;
+
         /// <summary>Sayfaya gonderilecek durum.</summary>
         public event EventHandler<string> StateChanged;
 
@@ -55,6 +58,7 @@ namespace GrblPlotter.WebUI
         public string ActiveSchemaName { get; set; } = "";
         public bool IsDirty { get; set; }
         public bool CanPreview { get; set; }
+        public bool BasicMode { get; set; }
         public string Theme { get; set; } = "te";
         public string ConnectionEndpoint { get; set; } = "";
 
@@ -98,6 +102,14 @@ namespace GrblPlotter.WebUI
                     {
                         string t = string.Equals(Text(Get(msg, "theme")), "dark", StringComparison.OrdinalIgnoreCase) ? "dark" : "te";
                         ThemeChanged?.Invoke(this, t);
+                        return js.Serialize(BuildState());
+                    }
+
+                case "setBasicMode":
+                    {
+                        object raw = Get(msg, "basic");
+                        bool on = raw is bool b ? b : string.Equals(Text(raw), "true", StringComparison.OrdinalIgnoreCase);
+                        BasicModeChanged?.Invoke(this, on);
                         return js.Serialize(BuildState());
                     }
 
@@ -154,6 +166,7 @@ namespace GrblPlotter.WebUI
                 { "activeSchemaName", ActiveSchemaName ?? "" },
                 { "isDirty", IsDirty },
                 { "canPreview", CanPreview },
+                { "basicMode", BasicMode },
                 { "theme", string.Equals(Theme, "dark", StringComparison.OrdinalIgnoreCase) ? "dark" : "te" },
                 { "devices", Devices },
                 { "deviceIndex", DeviceIndex },

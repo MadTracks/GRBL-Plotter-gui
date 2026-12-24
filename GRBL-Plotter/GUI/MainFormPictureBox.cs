@@ -231,7 +231,19 @@ namespace GrblPlotter
                             else
                                 e.Graphics.DrawPath(penMarker, VisuGCode.pathMarker);
                         }
+                        Matrix worldToScreen = null;
+                        if (VisuGCode.fiducialsCenter != null && VisuGCode.fiducialsCenter.Count > 0)
+                            worldToScreen = e.Graphics.Transform.Clone();
+
                         e.Graphics.Transform = pBoxOrig;	// restore original matrix
+
+                        if (worldToScreen != null)
+                        {
+                            using (worldToScreen)
+                            {
+                                DrawRegmarkBadgesOnCanvas(e.Graphics, worldToScreen);
+                            }
+                        }
 
                         if (Properties.Settings.Default.gui2DInfoShow)
                         {
@@ -298,6 +310,93 @@ namespace GrblPlotter
                     }
                 }
                 catch (Exception err) { Logger.Error(err, "PictureBox1_Paint - showPath nok"); }
+            }
+        }
+
+        private void DrawRegmarkBadgesOnCanvas(Graphics g, Matrix worldToScreen)
+        {
+            int count = VisuGCode.fiducialsCenter.Count;
+            if (count <= 0) return;
+
+            var pts = new PointF[count];
+            for (int i = 0; i < count; i++)
+            {
+                XyPoint fp = (XyPoint)VisuGCode.fiducialsCenter[i];
+                pts[i] = new PointF((float)fp.X, (float)fp.Y);
+            }
+            worldToScreen.TransformPoints(pts);
+
+            SmoothingMode oldSmooth = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            try
+            {
+                // Tarama sirasi kesikli cizgisi (P1 -> P2 -> ...)
+                if (count >= 2)
+                {
+                    using (var pathPen = new Pen(Color.FromArgb(145, 255, 90, 31), 1.5f) { DashStyle = DashStyle.Dash })
+                    {
+                        g.DrawLines(pathPen, pts);
+                    }
+                }
+
+                using (var p1OuterPen = new Pen(Color.FromArgb(245, 255, 72, 16), 3f))
+                using (var p1InnerPen = new Pen(Color.FromArgb(245, 22, 163, 74), 2f))
+                using (var otherPen = new Pen(Color.FromArgb(220, 37, 99, 235), 2f))
+                using (var p1Bg = new SolidBrush(Color.FromArgb(235, 234, 67, 20)))
+                using (var otherBg = new SolidBrush(Color.FromArgb(220, 30, 64, 175)))
+                using (var p1Font = new Font("Segoe UI", 8.5f, FontStyle.Bold))
+                using (var otherFont = new Font("Segoe UI", 8f, FontStyle.Bold))
+                {
+                    int w = pictureBox1.ClientSize.Width;
+                    int h = pictureBox1.ClientSize.Height;
+
+                    // Once P2..Pn, en son P1 cizilsin ki P1 her zaman en ustte gorunsun
+                    for (int i = count - 1; i >= 0; i--)
+                    {
+                        float sx = pts[i].X;
+                        float sy = pts[i].Y;
+                        bool isP1 = (i == 0);
+
+                        if (isP1)
+                        {
+                            g.DrawEllipse(p1OuterPen, sx - 14f, sy - 14f, 28f, 28f);
+                            g.DrawEllipse(p1InnerPen, sx - 7f, sy - 7f, 14f, 14f);
+                            g.DrawLine(p1OuterPen, sx - 18f, sy, sx - 9f, sy);
+                            g.DrawLine(p1OuterPen, sx + 9f, sy, sx + 18f, sy);
+                            g.DrawLine(p1OuterPen, sx, sy - 18f, sx, sy - 9f);
+                            g.DrawLine(p1OuterPen, sx, sy + 9f, sx, sy + 18f);
+                        }
+                        else
+                        {
+                            g.DrawEllipse(otherPen, sx - 9f, sy - 9f, 18f, 18f);
+                        }
+
+                        string label = isP1 ? "▶ P1 BAŞLANGIÇ" : ("P" + (i + 1));
+                        Font fnt = isP1 ? p1Font : otherFont;
+                        SizeF sz = g.MeasureString(label, fnt);
+                        float padX = 6f, padY = 2f;
+                        float bw = sz.Width + padX * 2f;
+                        float bh = sz.Height + padY * 2f;
+
+                        float bx = sx + (isP1 ? 16f : 11f);
+                        float by = sy - bh - 4f;
+                        if (bx + bw > w - 6) bx = sx - bw - (isP1 ? 16f : 11f);
+                        if (bx < 6) bx = 6;
+                        if (by < 6) by = sy + (isP1 ? 16f : 11f);
+                        if (by + bh > h - 6) by = Math.Max(6, h - bh - 6);
+
+                        using (var borderPen = new Pen(Color.White, 1.5f))
+                        {
+                            g.FillRectangle(isP1 ? p1Bg : otherBg, bx, by, bw, bh);
+                            g.DrawRectangle(borderPen, bx, by, bw, bh);
+                        }
+                        g.DrawString(label, fnt, Brushes.White, bx + padX, by + padY);
+                    }
+                }
+            }
+            finally
+            {
+                g.SmoothingMode = oldSmooth;
             }
         }
 

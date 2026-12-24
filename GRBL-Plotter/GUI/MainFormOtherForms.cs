@@ -436,6 +436,18 @@ namespace GrblPlotter
                 _camera_form.RaiseXYEvent += OnRaiseCameraClickEvent;
                 _camera_form.RaiseProcessEvent += OnRaiseCameraProcessEvent;
                 _camera_form.MultiPointCompensationApplyRequested += OnRaiseCameraCompensationApply;
+                _camera_form.AutoStartMachineRequested += OnRaiseCameraAutoStartMachine;
+                _camera_form.RealtimeByteRequested += (s2, b) => SendRealtimeCommand(b);
+                _camera_form.DesignMarksChanged += (s2, e2) => pictureBox1.Invalidate();
+                _camera_form.ReadVacuumActive = () => _webrun_bridge != null && _webrun_bridge.VacuumActive;
+                _camera_form.ToggleVacuumRequested += (s2, e2) =>
+                {
+                    if (!Grbl.isConnected) return;
+                    if (_webrun_bridge != null)
+                        _webrun_bridge.Handle("{\"type\":\"action\",\"name\":\"toggleVacuum\"}");
+                    else
+                        SendCommand("M8");
+                };
 
                 //               _camera_form.setPosMarker(grbl.posMarker);// visuGCode.GetPosMarker());
                 EventCollector.SetOpenForm("Fcam");
@@ -445,11 +457,22 @@ namespace GrblPlotter
                 _camera_form.Visible = false;
             }
 
+            _camera_form.SetBasicMode(IsBasicMode);
+
             if (showFormInFront) _camera_form.Show(this);
             else _camera_form.Show();        // this);
 
             showFormsToolStripMenuItem.Visible = true;
             _camera_form.WindowState = FormWindowState.Normal;
+
+            // Kamera penceresi acildiginda tabakayi sabitlemek icin vakumu (M8) ac (kapatinca kapatma)
+            if (Grbl.isConnected)
+            {
+                if (_webrun_bridge != null)
+                    _webrun_bridge.TurnVacuumOnNow();
+                else
+                    SendCommand("M8");
+            }
         }
         private void FormClosed_CameraForm(object sender, FormClosedEventArgs e)
         { _camera_form = null; EventCollector.SetOpenForm("FCcam"); }
@@ -474,6 +497,21 @@ namespace GrblPlotter
             TransformStart("Vision " + res.Kind.ToString());
             fCTBCode.Text = GCodeCompensationTransformer.Apply(fCTBCode.Text, res, maxSegMm);
             TransformEnd();
+        }
+
+        private void OnRaiseCameraAutoStartMachine(object sender, EventArgs e)
+        {
+            if (IsDisposed || !Grbl.isConnected || fCTBCode.LinesCount <= 1) return;
+            BeginInvoke((Action)(() =>
+            {
+                if (IsDisposed || !Grbl.isConnected || fCTBCode.LinesCount <= 1) return;
+                if (uiMode != UiMode.Run)
+                    StartBatchRunFromPreview();
+                if (_webrun_bridge != null)
+                    _webrun_bridge.Handle("{\"type\":\"action\",\"name\":\"start\"}");
+                else
+                    StartStreaming(0, fCTBCode.LinesCount - 1);
+            }));
         }
 
 

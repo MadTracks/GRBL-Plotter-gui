@@ -315,5 +315,158 @@ namespace GrblPlotter.Tests
             Assert.InRange(pts[pts.Count - 1].X, 68.49, 68.51);
             Assert.InRange(pts[pts.Count - 1].Y, 49.99, 50.01);
         }
+
+        [Fact]
+        public void IsDeviationSafeForAutoStart_Allows_Normal_And_Blocks_Excessive_Deviations()
+        {
+            var ok = new MultiPointRegistrationResult
+            {
+                Success = true,
+                DeltaAngleDeg = 2.4,
+                ScaleX = 1.008,
+                ScaleY = 0.996,
+                MaxResidualMm = 0.25
+            };
+            Assert.True(MultiPointRegistrationSolver.IsDeviationSafeForAutoStart(ok, out string rOk));
+            Assert.Equal("", rOk);
+
+            var badAngle = new MultiPointRegistrationResult
+            {
+                Success = true,
+                DeltaAngleDeg = 22.0,
+                ScaleX = 1.0,
+                ScaleY = 1.0,
+                MaxResidualMm = 0.1
+            };
+            Assert.False(MultiPointRegistrationSolver.IsDeviationSafeForAutoStart(badAngle, out string rAng));
+            Assert.Contains("Açı", rAng);
+
+            var badScale = new MultiPointRegistrationResult
+            {
+                Success = true,
+                DeltaAngleDeg = 1.0,
+                ScaleX = 1.08,
+                ScaleY = 1.0,
+                MaxResidualMm = 0.1
+            };
+            Assert.False(MultiPointRegistrationSolver.IsDeviationSafeForAutoStart(badScale, out string rScl));
+            Assert.Contains("Ölçek", rScl);
+
+            var badResidual = new MultiPointRegistrationResult
+            {
+                Success = true,
+                DeltaAngleDeg = 1.0,
+                ScaleX = 1.0,
+                ScaleY = 1.0,
+                MaxResidualMm = 3.5
+            };
+            Assert.False(MultiPointRegistrationSolver.IsDeviationSafeForAutoStart(badResidual, out string rRes));
+            Assert.Contains("artık", rRes);
+        }
+
+        [Fact]
+        public void TopBarBridge_And_CameraBridge_Handle_BasicMode_Messages()
+        {
+            var top = new GrblPlotter.WebUI.TopBarBridge();
+            bool? changed = null;
+            top.BasicModeChanged += (s, on) => { changed = on; top.BasicMode = on; };
+            string reply = top.Handle("{\"type\":\"setBasicMode\",\"basic\":true}");
+            Assert.Equal(true, changed);
+            Assert.Contains("\"basicMode\":true", reply);
+
+            var cam = new GrblPlotter.WebUI.CameraBridge { BasicMode = true };
+            bool? exp = null;
+            bool? autoSt = null;
+            cam.SettingsExpandedRequested += (s, v) => exp = v;
+            cam.AutoApplyAndStartRequested += (s, v) => autoSt = v;
+            string r1 = cam.Handle("{\"type\":\"action\",\"name\":\"toggleSettings\",\"value\":true}");
+            string r2 = cam.Handle("{\"type\":\"action\",\"name\":\"setAutoStart\",\"value\":false}");
+            Assert.Equal(true, exp);
+            Assert.Equal(false, autoSt);
+            Assert.Contains("\"settingsExpanded\":true", r1);
+            Assert.Contains("\"autoApplyAndStart\":false", r2);
+        }
+
+        [Fact]
+        public void SchemaEditorBridge_Manages_And_Persists_Manual_Regmarks_And_Order()
+        {
+            string tempDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "grbl_rm_test_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new SchemaStore(tempDir);
+                var editor = new GrblPlotter.WebUI.SchemaEditorBridge(store)
+                {
+                    ReadCurrentGCode = () => "G90\nG0 X0 Y0\nG1 X100 Y100\n"
+                };
+                editor.BeginNew("Regmark Test");
+
+                editor.Handle("{\"type\":\"regmark\",\"cmd\":\"addPoint\",\"x\":10,\"y\":10}");
+                editor.Handle("{\"type\":\"regmark\",\"cmd\":\"addPoint\",\"x\":200,\"y\":10}");
+                editor.Handle("{\"type\":\"regmark\",\"cmd\":\"addPoint\",\"x\":200,\"y\":150}");
+                Assert.Equal(3, VisuGCode.fiducialsCenter.Count);
+                Assert.True(editor.HasManualRegmarkEdits);
+                Assert.Contains(ToolList.toolListArray, t => t != null && t.ToolType == "regmark");
+
+                // Basit Mod: P3'u P1 yap
+                editor.Handle("{\"type\":\"regmark\",\"cmd\":\"makeFirst\",\"index\":2}");
+                Assert.Equal(200.0, ((XyPoint)VisuGCode.fiducialsCenter[0]).X, 2);
+                Assert.Equal(150.0, ((XyPoint)VisuGCode.fiducialsCenter[0]).Y, 2);
+
+                // Gelismis Mod: P2'yi (10,10) asagi tasi -> P3 olsun
+                editor.Handle("{\"type\":\"regmark\",\"cmd\":\"moveDown\",\"index\":1}");
+                Assert.Equal(200.0, ((XyPoint)VisuGCode.fiducialsCenter[1]).X, 2);
+                Assert.Equal(10.0, ((XyPoint)VisuGCode.fiducialsCenter[1]).Y, 2);
+
+                // P3'u (10,10) cikar
+                editor.Handle("{\"type\":\"regmark\",\"cmd\":\"remove\",\"index\":2}");
+                Assert.Equal(2, VisuGCode.fiducialsCenter.Count);
+
+                // Kaydet ve yeniden yukle: sira korunmali
+                JobSchema saved = editor.SaveToStore();
+                Assert.Equal(2, saved.Regmarks.Count);
+                Assert.Equal(150.0, saved.Regmarks[0].Y, 2);
+
+                VisuGCode.fiducialsCenter.Clear();
+                editor.BeginEdit(saved.Id);
+                Assert.Equal(2, VisuGCode.fiducialsCenter.Count);
+                Assert.Equal(200.0, ((XyPoint)VisuGCode.fiducialsCenter[0]).X, 2);
+                Assert.Equal(150.0, ((XyPoint)VisuGCode.fiducialsCenter[0]).Y, 2);
+            }
+            finally
+            {
+                VisuGCode.fiducialsCenter.Clear();
+                try { if (System.IO.Directory.Exists(tempDir)) System.IO.Directory.Delete(tempDir, true); } catch { }
+            }
+        }
+
+        [Fact]
+        public void UnDo_Supports_MultiStep_Undo_And_Redo()
+        {
+            UnDo.Clear();
+            UnDo.SetCode("step0", "Rotate 1", null);
+            UnDo.SetCode("step1", "Mirror X", null);
+            UnDo.SetCode("step2", "Scale", null);
+
+            Assert.True(UnDo.CanUndo);
+            Assert.False(UnDo.CanRedo);
+
+            Assert.True(UnDo.TryUndo("step3", out string r1, out _));
+            Assert.Equal("step2", r1);
+            Assert.True(UnDo.TryUndo(r1, out string r2, out _));
+            Assert.Equal("step1", r2);
+            Assert.True(UnDo.TryUndo(r2, out string r3, out _));
+            Assert.Equal("step0", r3);
+            Assert.False(UnDo.CanUndo);
+            Assert.True(UnDo.CanRedo);
+
+            Assert.True(UnDo.TryRedo(r3, out string f1, out _));
+            Assert.Equal("step1", f1);
+            Assert.True(UnDo.TryRedo(f1, out string f2, out _));
+            Assert.Equal("step2", f2);
+            Assert.True(UnDo.TryRedo(f2, out string f3, out _));
+            Assert.Equal("step3", f3);
+            Assert.False(UnDo.CanRedo);
+            UnDo.Clear();
+        }
     }
 }

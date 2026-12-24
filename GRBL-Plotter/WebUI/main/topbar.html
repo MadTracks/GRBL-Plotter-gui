@@ -159,6 +159,8 @@
   <select id="deviceSelect"></select>
 </div>
 
+<button class="btn theme-btn" id="basicModeBtn" type="button" title="Basit Operatör Modu (Şemalar → Kamera Hizala → Otomatik Kes) / Gelişmiş Mod arasında geç">⚙ GELİŞMİŞ</button>
+
 <button class="btn theme-btn" id="themeBtn" title="Açık Donanım (Yön T) / Koyu (Yön D) tema değiştir">☀ T</button>
 
 <button class="chip conn" id="conn" type="button" title="Bağlantı ayarlarını açmak için tıklayın">
@@ -192,6 +194,12 @@ $('#conn').addEventListener('click', () => {
 
 $('#toolsBtn').addEventListener('click', () => {
   post({ type: 'openTools' });
+});
+
+let isBasicMode = false;
+
+$('#basicModeBtn').addEventListener('click', () => {
+  post({ type: 'setBasicMode', basic: !isBasicMode });
 });
 
 $('#themeBtn').addEventListener('click', () => {
@@ -255,6 +263,23 @@ function render(msg) {
     const bIdx = stepOrder[bMode] || 0;
     b.setAttribute('aria-pressed', String(bMode === mode));
     b.classList.toggle('done', curIdx > bIdx && bIdx > 0);
+  }
+
+  isBasicMode = Boolean(msg.basicMode);
+  const bmBtn = $('#basicModeBtn');
+  if (bmBtn) {
+    bmBtn.textContent = isBasicMode ? '⚡ BASİT MOD' : '⚙ GELİŞMİŞ';
+    bmBtn.style.borderColor = isBasicMode ? 'var(--accent)' : '';
+    bmBtn.style.color = isBasicMode ? 'var(--accent)' : '';
+    bmBtn.style.background = isBasicMode ? 'var(--accent-tint)' : '';
+  }
+
+  const previewBtn = $('#btnPreviewStep');
+  const runBtn = $('#btnRunStep');
+  if (previewBtn) previewBtn.hidden = isBasicMode;
+  if (runBtn) {
+    const numEl = runBtn.querySelector('.n');
+    if (numEl) numEl.textContent = isBasicMode ? '2' : '3';
   }
 
   const hasJob = Boolean(msg.canPreview || msg.activeSchemaName || msg.fileName);

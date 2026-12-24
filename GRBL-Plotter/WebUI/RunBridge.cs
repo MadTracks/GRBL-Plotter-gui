@@ -39,6 +39,8 @@ namespace GrblPlotter.WebUI
         public event EventHandler BackToSchemasRequested;
         public event EventHandler BackToPreviewRequested;
         public event EventHandler OpenConnectionRequested;
+        public event EventHandler OpenCameraRequested;
+        public event EventHandler RestartBatchRequested;
         public event EventHandler<int> AdaptiveRegistrationRequested;
 
         private readonly JavaScriptSerializer js = new JavaScriptSerializer();
@@ -65,6 +67,7 @@ namespace GrblPlotter.WebUI
         public int CopiesRejected { get; set; }
         public double StepSizeMm { get; set; } = 10.0;
         public bool MotorsUnlocked { get; set; }
+        public bool BasicMode { get; set; }
         public bool VacuumEnabled { get; set; } = true;
         public bool VacuumActive { get; private set; }
         public bool RunRecorded { get; private set; }
@@ -283,6 +286,10 @@ namespace GrblPlotter.WebUI
                         {
                             OpenConnectionRequested?.Invoke(this, EventArgs.Empty);
                         }
+                        else if (to == "camera")
+                        {
+                            OpenCameraRequested?.Invoke(this, EventArgs.Empty);
+                        }
                         return js.Serialize(BuildState());
                     }
 
@@ -422,6 +429,7 @@ namespace GrblPlotter.WebUI
                     CopiesRejected = 0;
                     RunRecorded = false;
                     Phase = "prepare";
+                    RestartBatchRequested?.Invoke(this, EventArgs.Empty);
                     return BuildState();
 
                 case "finishBatch":
@@ -448,6 +456,7 @@ namespace GrblPlotter.WebUI
             return new Dictionary<string, object>
             {
                 { "type", "state" },
+                { "basicMode", BasicMode },
                 { "connected", Grbl.isConnected },
                 { "machineState", Grbl.Status.ToString() },
                 { "stateLabel", StateNames.Label(Grbl.Status) },
@@ -742,6 +751,18 @@ namespace GrblPlotter.WebUI
             if (sendCommand && Grbl.isConnected)
                 CommandReady?.Invoke(this, new CmdEventArgs("M9"));
             VacuumActive = false;
+        }
+
+        /// <summary>Kamera acildiginda vakumu (M8) hemen acar ve Run ekranindaki dugmeyi gunceller.</summary>
+        public void TurnVacuumOnNow()
+        {
+            if (!Grbl.isConnected) return;
+            if (!VacuumActive)
+            {
+                CommandReady?.Invoke(this, new CmdEventArgs("M8"));
+                VacuumActive = true;
+                PushState();
+            }
         }
 
         private void Realtime(byte code)

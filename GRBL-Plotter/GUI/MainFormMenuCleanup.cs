@@ -918,6 +918,11 @@ namespace GrblPlotter
                     UnDoToolStripMenuItem_Click(this, EventArgs.Empty);
                     return true;
                 }
+                if ((keyData == (Keys.Control | Keys.Y) || keyData == (Keys.Control | Keys.Shift | Keys.Z)) && !isStreaming)
+                {
+                    RedoLastTransform();
+                    return true;
+                }
                 if (keyData == (Keys.Control | Keys.S) && fCTBCode.LinesCount > 1)
                 {
                     BtnSaveFile_Click(this, EventArgs.Empty);

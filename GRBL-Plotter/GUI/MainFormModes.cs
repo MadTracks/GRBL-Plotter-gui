@@ -101,6 +101,7 @@ namespace GrblPlotter
         private void InstallModeSwitch()
         {
             LoadPersistedWebTheme();
+            LoadBasicModePreference();
 
             foreach (KeyValuePair<int, float> row in new Dictionary<int, float> {
                 { RowStreaming, 0 }, { RowOverrides, 0 }, { RowFlowControl, 0 }, { RowSetOffset, 0 } })
@@ -119,8 +120,9 @@ namespace GrblPlotter
             InstallDynamicHostContainers();
             InstallConnectionBridge();
 
-            topBarBridge = new WebUI.TopBarBridge { Theme = ActiveWebTheme };
+            topBarBridge = new WebUI.TopBarBridge { Theme = ActiveWebTheme, BasicMode = IsBasicMode };
             topBarBridge.ModeChanged += (s, mode) => HandleTopBarModeRequest(ParseMode(mode));
+            topBarBridge.BasicModeChanged += (s, on) => SetBasicMode(on);
             topBarBridge.OpenConnectionRequested += (s, e) => FormOpenWebConnect(null);
             topBarBridge.OpenToolsRequested += (s, e) => FormOpenWebTools();
             topBarBridge.ThemeChanged += (s, theme) =>
@@ -212,6 +214,95 @@ namespace GrblPlotter
                 File.WriteAllText(ClassicModePrefPath, classic ? "classic" : "operator");
             }
             catch { }
+        }
+
+        internal bool IsBasicMode { get; private set; }
+
+        private static string BasicModePrefPath => Path.Combine(Datapath.Data, "basic-mode.txt");
+
+        private void LoadBasicModePreference()
+        {
+            try
+            {
+                if (File.Exists(BasicModePrefPath))
+                {
+                    string raw = (File.ReadAllText(BasicModePrefPath) ?? "").Trim();
+                    IsBasicMode = string.Equals(raw, "basic", StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch { IsBasicMode = false; }
+        }
+
+        private void SetBasicMode(bool basic)
+        {
+            IsBasicMode = basic;
+            try
+            {
+                Directory.CreateDirectory(Datapath.Data);
+                File.WriteAllText(BasicModePrefPath, basic ? "basic" : "advanced");
+            }
+            catch { }
+
+            if (basic && uiMode == UiMode.Preview)
+            {
+                StartBatchRunFromPreview();
+                BeginInvoke((Action)OpenCameraInBasicAlignFlow);
+            }
+
+            _camera_form?.SetBasicMode(basic);
+            if (_webrun_bridge != null)
+            {
+                _webrun_bridge.BasicMode = basic;
+                _webrun_bridge.PushState();
+            }
+            if (editorBridge != null)
+            {
+                editorBridge.BasicMode = basic;
+                editorBridge.PushState();
+            }
+            RefreshTopBar();
+        }
+
+        private void OpenCameraInBasicAlignFlow()
+        {
+            CameraToolStripMenuItem_Click(this, EventArgs.Empty);
+            if (_camera_form != null)
+            {
+                _camera_form.SetBasicMode(true);
+                _camera_form.PrepareForBasicCameraAlign();
+            }
+        }
+
+        private void RestartRunFlowFromCamera()
+        {
+            // Onceki tabakanin kompanzasyonu uygulanmis G-code'unu temizlemek icin semanin orijinal G-code + regmarklarini geri yukle
+            string activeId = _webrun_bridge?.ActiveSchemaId ?? "";
+            if (!string.IsNullOrEmpty(activeId) && schemaStore.Exists(activeId))
+            {
+                suppressDirtyOnInternalLoad = true;
+                try
+                {
+                    VisuGCode.fiducialsCenter.Clear();
+                    previewBridge.LoadSchema(activeId);
+                    pictureBox1.Invalidate();
+                }
+                finally
+                {
+                    suppressDirtyOnInternalLoad = false;
+                }
+            }
+
+            BeginInvoke((Action)(() =>
+            {
+                CameraToolStripMenuItem_Click(this, EventArgs.Empty);
+                if (_camera_form != null)
+                {
+                    _camera_form.SetBasicMode(IsBasicMode);
+                    _camera_form.ResetAlignmentForNewSheet();
+                    if (IsBasicMode)
+                        _camera_form.PrepareForBasicCameraAlign();
+                }
+            }));
         }
 
         private void InstallDynamicHostContainers()
@@ -350,6 +441,7 @@ namespace GrblPlotter
             int copies = previewBridge != null ? Math.Max(1, previewBridge.PlannedCopies) : 1;
             bool vacuumEnabled = previewBridge?.CurrentSchema?.VacuumEnabled ?? true;
 
+            _webrun_bridge.BasicMode = IsBasicMode;
             _webrun_bridge.BeginBatch(schemaId, title, copies, schemaStore, vacuumEnabled);
             FeedWebRunFlow();
             ApplyMode(UiMode.Run);
@@ -441,6 +533,15 @@ namespace GrblPlotter
                 JobSchema schema = editorBridge.BeginEdit(schemaId);
                 string gcode = schemaStore.ReadGCode(schema.Id);
                 LoadGCodeStringDirect(gcode, schema.Name);
+                // NewCodeEnd() icindeki GCodeAnalyze fiducialsCenter'i sifirladigi icin
+                // semada kayitli ozel regmark listesini ve sirasini yuklemeden SONRA geri yukle!
+                if (schema.Regmarks != null && schema.Regmarks.Count > 0)
+                {
+                    VisuGCode.fiducialsCenter.Clear();
+                    foreach (SchemaRegmarkPoint rm in schema.Regmarks)
+                        VisuGCode.fiducialsCenter.Add(new XyPoint(rm.X, rm.Y));
+                    pictureBox1.Invalidate();
+                }
             }
             finally
             {
@@ -455,14 +556,24 @@ namespace GrblPlotter
             suppressDirtyOnInternalLoad = true;
             try
             {
+                VisuGCode.fiducialsCenter.Clear();
                 previewBridge.LoadSchema(schemaId);
+                pictureBox1.Invalidate();
             }
             finally
             {
                 suppressDirtyOnInternalLoad = false;
             }
 
-            ApplyMode(UiMode.Preview);
+            if (IsBasicMode)
+            {
+                StartBatchRunFromPreview();
+                BeginInvoke((Action)OpenCameraInBasicAlignFlow);
+            }
+            else
+            {
+                ApplyMode(UiMode.Preview);
+            }
 
             if (!Grbl.isConnected && connectionBridge != null)
                 _ = connectionBridge.TrySilentAutoConnectAsync(2000);
@@ -481,10 +592,20 @@ namespace GrblPlotter
                 string ext = Path.GetExtension(ofd.FileName).ToLowerInvariant();
                 bool isDeferredGenerator = (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" || ext == ".gif" || ext == ".txt");
                 LoadFile(ofd.FileName);
+                ControlCameraForm.SyncDesignRegmarksFromLoadedDrawing(onlyExplicitRegmarks: true);
+                pictureBox1.Invalidate();
                 if (!isDeferredGenerator || fCTBCode.LinesCount > 1)
                 {
                     previewBridge.LoadAdHocJob(Path.GetFileNameWithoutExtension(ofd.FileName), 1);
-                    ApplyMode(UiMode.Preview);
+                    if (IsBasicMode)
+                    {
+                        StartBatchRunFromPreview();
+                        BeginInvoke((Action)OpenCameraInBasicAlignFlow);
+                    }
+                    else
+                    {
+                        ApplyMode(UiMode.Preview);
+                    }
                 }
             }
         }
@@ -500,12 +621,18 @@ namespace GrblPlotter
         {
             editorBridge = new WebUI.SchemaEditorBridge(schemaStore)
             {
+                BasicMode = IsBasicMode,
                 ReadCurrentGCode = () => fCTBCode.Text ?? "",
                 CaptureThumbnailPng = CaptureCanvasThumbnailPng,
-                ReadEstimatedSeconds = () => VisuGCode.gcodeExecutionSeconds
+                ReadEstimatedSeconds = () => VisuGCode.gcodeExecutionSeconds,
+                AutoDetectRegmarks = () => ControlCameraForm.SyncDesignRegmarksFromLoadedDrawing(onlyExplicitRegmarks: false),
+                ReadSelectedCanvasPoint = ReadSelectedRegmarkCandidateFromCanvas
             };
 
             editorBridge.StateChanged += (s, payload) => PostToEditorDocks(payload);
+            editorBridge.RegmarksChanged += (s, e) => pictureBox1.Invalidate();
+            editorBridge.AssignSelectedFigureToRegmarkRequested += (s, rmTool) => AssignSelectedFigureToToolInGCode(rmTool);
+            editorBridge.UnassignRegmarkFigureRequested += (s, pt) => UnassignRegmarkFigureAtPointInGCode(pt);
             editorBridge.BrowseSourceFileRequested += (s, e) => BrowseSourceFileForEditor();
             editorBridge.OpenGeneratorRequested += (s, kind) => OpenWebGeneratorByKind(kind);
             editorBridge.ReimportRequested += (s, e) => ReimportInEditor();
@@ -643,6 +770,8 @@ namespace GrblPlotter
 
                 WebUI.SchemaSettingsSnapshot.SyncPlotterDeviceProfileFromMemory();
                 LoadFile(selected);
+                ControlCameraForm.SyncDesignRegmarksFromLoadedDrawing(onlyExplicitRegmarks: true);
+                pictureBox1.Invalidate();
                 editorBridge.IsDirty = true;
                 editorBridge.PushState();
                 RefreshTopBar();
@@ -651,6 +780,9 @@ namespace GrblPlotter
 
         private void ReimportInEditor()
         {
+            var preservedRegmarks = editorBridge.HasManualRegmarkEdits
+                ? new List<XyPoint>(VisuGCode.fiducialsCenter)
+                : null;
             string previousCode = fCTBCode.Text ?? "";
             List<string> preservedGroups = WebUI.GeneratorLayerHelper.ExtractAddedGeneratorGroups(previousCode);
 
@@ -700,6 +832,15 @@ namespace GrblPlotter
                 NewCodeEnd();
             }
 
+            if (preservedRegmarks != null)
+            {
+                VisuGCode.fiducialsCenter = preservedRegmarks;
+            }
+            else if (!editorBridge.HasManualRegmarkEdits)
+            {
+                ControlCameraForm.SyncDesignRegmarksFromLoadedDrawing(onlyExplicitRegmarks: true);
+            }
+            pictureBox1.Invalidate();
             editorBridge.PushState();
         }
 
@@ -915,6 +1056,16 @@ namespace GrblPlotter
             _webrun_bridge.BackToSchemasRequested += (s, e) => ApplyMode(UiMode.Schemas);
             _webrun_bridge.BackToPreviewRequested += (s, e) => ApplyMode(UiMode.Preview);
             _webrun_bridge.OpenConnectionRequested += (s, e) => FormOpenWebConnect(null);
+            _webrun_bridge.OpenCameraRequested += (s, e) =>
+            {
+                CameraToolStripMenuItem_Click(this, EventArgs.Empty);
+                if (IsBasicMode && _camera_form != null)
+                {
+                    _camera_form.SetBasicMode(true);
+                    _camera_form.PrepareForBasicCameraAlign();
+                }
+            };
+            _webrun_bridge.RestartBatchRequested += (s, e) => RestartRunFlowFromCamera();
             _webrun_bridge.AdaptiveRegistrationRequested += (s, markCount) =>
             {
                 CameraToolStripMenuItem_Click(this, EventArgs.Empty);
@@ -998,6 +1149,7 @@ namespace GrblPlotter
         /* ---------------- YARDIMCI ISLEMLER (G-CODE, DONUSUM, KUCUK RESIM) ---------------- */
         private void LoadGCodeStringDirect(string gcode, string label)
         {
+            UnDo.Clear();
             NewCodeStart(false);
             SetFctbCodeText(gcode ?? "");
             lastLoaded = label ?? "Şema";
@@ -1005,9 +1157,138 @@ namespace GrblPlotter
             lastLoadFile = "";
             showPaths = true;
             NewCodeEnd();
+            if (VisuGCode.fiducialsCenter.Count == 0)
+                ControlCameraForm.SyncDesignRegmarksFromLoadedDrawing(onlyExplicitRegmarks: true);
             fCTBCode.Refresh();
             FoldBlocks1();
             ZoomToFitCanvas();
+            pictureBox1.Invalidate();
+        }
+
+        private static bool TryGetFigureCenter(XmlMarker.BlockData fig, out XyPoint center)
+        {
+            center = new XyPoint();
+            if (fig == null || fig.LineStart <= 0 || fig.LineEnd < fig.LineStart) return false;
+
+            var dim = new Helper.Dimensions();
+            XyPoint? arcCenter = null;
+            foreach (CoordByLine cl in VisuGCode.coordList)
+            {
+                if (cl.lineNumber < fig.LineStart || cl.lineNumber > fig.LineEnd) continue;
+                if (cl.actualG == 0) continue;
+                dim.SetDimensionXY(cl.actualPos.X, cl.actualPos.Y);
+                if (cl.isArc && !arcCenter.HasValue)
+                {
+                    foreach (CenterByLine cbl in VisuGCode.centerList)
+                    {
+                        if (cbl.lineNumber == cl.lineNumber)
+                        {
+                            arcCenter = (XyPoint)cbl.center;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (arcCenter.HasValue)
+            {
+                center = arcCenter.Value;
+                return true;
+            }
+            if (dim.IsXYSet())
+            {
+                center = dim.GetCenter();
+                return true;
+            }
+            return false;
+        }
+
+        private XyPoint? ReadSelectedRegmarkCandidateFromCanvas()
+        {
+            // Eger 2D kanvasta bir sekil (<Figure>) seciliyse tam merkezini don (G2/G3 tam dairelerde arc merkezi!);
+            // degilse tiklanan PosMarker'i don
+            XmlMarker.BlockData fig = XmlMarker.lastFigure;
+            if (fig != null && VisuGCode.selectedFigureInfo.Length > 0 && TryGetFigureCenter(fig, out XyPoint c))
+                return c;
+            return new XyPoint(Grbl.PosMarker.X, Grbl.PosMarker.Y);
+        }
+
+        private void AssignSelectedFigureToToolInGCode(ToolProperty rmTool)
+        {
+            if (rmTool == null || fCTBCode.LinesCount <= 1) return;
+            XmlMarker.BlockData fig = XmlMarker.lastFigure;
+            if (fig == null || fig.LineStart <= 0 || fig.LineStart >= fCTBCode.LinesCount || VisuGCode.selectedFigureInfo.Length == 0)
+                return;
+
+            string hex = ColorTranslator.ToHtml(rmTool.GroupColor).TrimStart('#');
+            string line = fCTBCode.GetLineText(fig.LineStart);
+            if (line.IndexOf("<Figure", StringComparison.OrdinalIgnoreCase) < 0) return;
+
+            string updated = ReplaceOrInsertXmlAttr(line, "PenColor", hex);
+            updated = ReplaceOrInsertXmlAttr(updated, "Layer", "Regmark");
+            if (!string.Equals(updated, line, StringComparison.Ordinal))
+            {
+                string[] allLines = fCTBCode.Text.Replace("\r\n", "\n").Split('\n');
+                if (fig.LineStart < allLines.Length)
+                {
+                    var savedMarks = new List<XyPoint>(VisuGCode.fiducialsCenter);
+                    allLines[fig.LineStart] = updated;
+                    SetFctbCodeText(string.Join("\r\n", allLines));
+                    NewCodeEnd();
+                    VisuGCode.fiducialsCenter = savedMarks;
+                    pictureBox1.Invalidate();
+                }
+            }
+        }
+
+        private void UnassignRegmarkFigureAtPointInGCode(XyPoint targetPt)
+        {
+            if (fCTBCode.LinesCount <= 1) return;
+            ToolProperty fallbackTool = null;
+            foreach (ToolProperty tp in ToolList.toolListArray)
+            {
+                if (tp != null && !string.Equals(tp.ToolType, "regmark", StringComparison.OrdinalIgnoreCase))
+                { fallbackTool = tp; break; }
+            }
+            string fallbackHex = fallbackTool != null ? ColorTranslator.ToHtml(fallbackTool.GroupColor).TrimStart('#') : "1f1e1c";
+
+            string[] allLines = fCTBCode.Text.Replace("\r\n", "\n").Split('\n');
+            bool changed = false;
+            foreach (XmlMarker.BlockData fig in XmlMarker.listFigures)
+            {
+                if (fig == null || fig.LineStart <= 0 || fig.LineStart >= allLines.Length) continue;
+                if (!TryGetFigureCenter(fig, out XyPoint c)) continue;
+                if (Math.Abs(c.X - targetPt.X) > 1.0 || Math.Abs(c.Y - targetPt.Y) > 1.0) continue;
+
+                string line = allLines[fig.LineStart];
+                if (line.IndexOf("<Figure", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                string updated = ReplaceOrInsertXmlAttr(line, "PenColor", fallbackHex);
+                updated = ReplaceOrInsertXmlAttr(updated, "Layer", fallbackTool != null ? fallbackTool.ToolName : "Cut");
+                if (!string.Equals(updated, line, StringComparison.Ordinal))
+                {
+                    allLines[fig.LineStart] = updated;
+                    changed = true;
+                }
+            }
+            if (changed)
+            {
+                var savedMarks = new List<XyPoint>(VisuGCode.fiducialsCenter);
+                SetFctbCodeText(string.Join("\r\n", allLines));
+                NewCodeEnd();
+                VisuGCode.fiducialsCenter = savedMarks;
+                pictureBox1.Invalidate();
+            }
+        }
+
+        private static string ReplaceOrInsertXmlAttr(string line, string attrName, string attrVal)
+        {
+            string pattern = attrName + "=\"[^\"]*\"";
+            if (System.Text.RegularExpressions.Regex.IsMatch(line, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                return System.Text.RegularExpressions.Regex.Replace(line, pattern, attrName + "=\"" + attrVal + "\"", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            int idx = line.LastIndexOf('>');
+            if (idx > 0)
+                return line.Insert(idx, " " + attrName + "=\"" + attrVal + "\" ");
+            return line;
         }
 
         private void SendCommandsLines(string rawCommands)
@@ -1034,6 +1315,9 @@ namespace GrblPlotter
             {
                 case "undo":
                     UnDoToolStripMenuItem_Click(this, EventArgs.Empty);
+                    break;
+                case "redo":
+                    RedoLastTransform();
                     break;
                 case "mirrorX":
                     MirrorXToolStripMenuItem_Click(this, EventArgs.Empty);
@@ -1080,6 +1364,9 @@ namespace GrblPlotter
                     }
                     break;
             }
+
+            ControlCameraForm.SyncDesignRegmarksFromLoadedDrawing(onlyExplicitRegmarks: true);
+            pictureBox1.Invalidate();
         }
 
         private void Toggle2DViewOption(string target)
@@ -1223,6 +1510,7 @@ namespace GrblPlotter
         {
             if (topBarBridge == null) return;
             topBarBridge.Mode = ModeName(uiMode);
+            topBarBridge.BasicMode = IsBasicMode;
             topBarBridge.Theme = ActiveWebTheme;
             topBarBridge.ConnectionEndpoint = _serial_form != null ? _serial_form.CurrentEndpointSummary : "";
 
