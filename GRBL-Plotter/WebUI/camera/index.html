@@ -167,7 +167,7 @@
           </div>
         </div>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
-          <span id="camKeyJogBadge" style="font-size:10.5px; color:var(--muted);">⌨ Ok Tuşları: Sürekli Jog • Shift: Hızlı</span>
+          <span id="camKeyJogBadge" style="font-size:10px; color:var(--muted);">⌨ Oklar: Jog • Shift: Hızlı • Enter: P1 • 0: 0,0</span>
           <span class="mono" id="camJoyReadout" style="font-size:10px; font-weight:700; color:var(--muted);">HAZIR</span>
         </div>
         <div class="jog-steps">
@@ -197,10 +197,13 @@
         <svg id="p1MiniSvg" viewBox="0 0 240 86" style="width:100%; height:82px; display:block; background:var(--panel); border-radius:4px; border:1px solid var(--line);"></svg>
       </div>
 
-      <button class="btn btn-primary" id="btnStartFromHere" type="button" style="padding:10px; font-size:13px;" title="Kamerayı P1 üzerine getirip basın; P1'i buradan alır ve P2, P3... otomatik dolaşır">📍 P1 Başlat (Buradan Dolaş)</button>
-      <button class="btn btn-primary" id="btnMarkCurrentPoint" type="button" hidden>📍 P1 Buradayız (İşaretle &amp; Devam)</button>
+      <button class="btn btn-primary" id="btnStartFromHere" type="button" style="padding:10px; font-size:13px;" title="Kamerayı P1 üzerine getirip basın (veya Enter); P1'i buradan alır ve P2, P3... otomatik dolaşır">📍 P1 Başlat (Enter)</button>
+      <button class="btn btn-primary" id="btnMarkCurrentPoint" type="button" hidden>📍 P1 Buradayız (Enter)</button>
       <button class="btn" id="btnStopAlign" type="button" hidden>⏹ Hizalamayı Durdur</button>
-      <button class="btn btn-sm" id="btnCamVacuum" type="button">🌀 Vakum Kapalı (Aç)</button>
+      <div class="grid-2">
+        <button class="btn btn-sm" id="btnCamGotoZeroMain" type="button" title="Makineyi 0,0 noktasına götür (Kısayol: 0 veya Num 0)">⌂ 0,0'a Git (0)</button>
+        <button class="btn btn-sm" id="btnCamVacuum" type="button">🌀 Vakum Kapalı</button>
+      </div>
 
       <div class="warn-box" id="alignWarnings" hidden></div>
       <div class="hint-box" id="alignStatus" hidden></div>
@@ -495,6 +498,7 @@ document.querySelectorAll('[data-cjog]').forEach(b => {
   });
 });
 $('btnCamGotoZero').addEventListener('click', () => act('cameraGotoZero', null));
+$('btnCamGotoZeroMain').addEventListener('click', () => act('cameraGotoZero', null));
 $('btnCamVacuum').addEventListener('click', () => act('toggleVacuum', null));
 
 /* ---- Analog Joystick + Klavye Ok Tuslari & Shift Hizli Jog (Run ekrani ile ayni) ---- */
@@ -518,12 +522,18 @@ $('btnCamVacuum').addEventListener('click', () => act('toggleVacuum', null));
     });
   }
 
+  const JOG_TICK_MS = 50;
+  const HOLD_DELAY_MS = 140;
+  const TAP_STEP_NORMAL = 0.5;
+  const TAP_STEP_BOOST = 2.0;
+
   let joyActive = false, joyVx = 0, joyVy = 0, joyTimer = null;
   const heldKeys = new Set();
-  let keyJogActive = false, keyJogBoost = false, keyJogTimer = null;
+  let keyJogActive = false, keyJogStreaming = false, keyJogBoost = false;
+  let keyJogTimer = null, keyHoldDelay = null, keyRampTick = 0;
 
   function canJogNow() {
-    return Boolean(state && state.machineConnected && !state.alignRunning);
+    return Boolean(state && state.machineConnected && (!state.alignRunning || state.waitingManualMark));
   }
   function isEditable(el) {
     if (!el) return false;
@@ -550,21 +560,23 @@ $('btnCamVacuum').addEventListener('click', () => act('toggleVacuum', null));
       b.style.color = 'var(--accent)';
       b.style.fontWeight = '700';
     } else {
-      b.textContent = '⌨ Ok Tuşları: Sürekli Jog • Shift: Hızlı';
+      b.textContent = '⌨ Oklar: Bas-Bırak 0.5mm • Basılı Tut: Akıcı • Shift: Hızlı';
       b.style.color = 'var(--muted)';
       b.style.fontWeight = '400';
     }
   }
-  function stopAllCamJog() {
-    const was = joyActive || joyTimer !== null || keyJogActive || keyJogTimer !== null;
-    joyActive = false; keyJogActive = false;
+  function stopAllCamJog(forceCancel) {
+    const wasStreaming = joyActive || joyTimer !== null || keyJogStreaming || keyJogTimer !== null;
+    joyActive = false; keyJogActive = false; keyJogStreaming = false;
+    keyRampTick = 0;
     heldKeys.clear();
     joyVx = 0; joyVy = 0;
     if (joyTimer) { clearInterval(joyTimer); joyTimer = null; }
+    if (keyHoldDelay) { clearTimeout(keyHoldDelay); keyHoldDelay = null; }
     if (keyJogTimer) { clearInterval(keyJogTimer); keyJogTimer = null; }
     updateVisual(0, 0);
     updateKeyBadge();
-    if (was) post({ type: 'action', name: 'cameraJogCancel' });
+    if (wasStreaming || forceCancel) post({ type: 'action', name: 'cameraJogCancel' });
   }
 
   const dial = $('camJoyDial');
@@ -587,17 +599,17 @@ $('btnCamVacuum').addEventListener('click', () => act('toggleVacuum', null));
       try { dial.setPointerCapture(e.pointerId); } catch (_) {}
       joyActive = true;
       updateFromPtr(e);
-      post({ type: 'action', name: 'cameraJogHold', vx: joyVx, vy: joyVy, boost: e.shiftKey });
+      post({ type: 'action', name: 'cameraJogHold', vx: joyVx, vy: joyVy, boost: !!(e.shiftKey || keyJogBoost) });
       if (joyTimer) clearInterval(joyTimer);
       joyTimer = setInterval(() => {
         if (!joyActive || !canJogNow()) { stopAllCamJog(); return; }
         post({ type: 'action', name: 'cameraJogHold', vx: joyVx, vy: joyVy, boost: keyJogBoost });
-      }, 120);
+      }, JOG_TICK_MS);
     });
     dial.addEventListener('pointermove', (e) => { if (joyActive) updateFromPtr(e); });
-    dial.addEventListener('pointerup', stopAllCamJog);
-    dial.addEventListener('pointercancel', stopAllCamJog);
-    dial.addEventListener('lostpointercapture', stopAllCamJog);
+    dial.addEventListener('pointerup', () => stopAllCamJog());
+    dial.addEventListener('pointercancel', () => stopAllCamJog());
+    dial.addEventListener('lostpointercapture', () => stopAllCamJog());
   }
 
   const JOG_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
@@ -613,16 +625,48 @@ $('btnCamVacuum').addEventListener('click', () => act('toggleVacuum', null));
     if (!keyJogActive || !canJogNow()) { stopAllCamJog(); return; }
     const { vx, vy } = keyVec();
     if (vx === 0 && vy === 0) { stopAllCamJog(); return; }
-    updateVisual(vx * 36, -vy * 36);
-    post({ type: 'action', name: 'cameraJogHold', vx, vy, boost: keyJogBoost });
+    // Yumusak baslangic rampasi: ilk 2 tikte hizlanma, sonra %100 akici
+    const ramp = keyJogBoost ? 1.0 : (keyRampTick === 0 ? 0.6 : (keyRampTick === 1 ? 0.82 : 1.0));
+    keyRampTick++;
+    const mag = Math.hypot(vx, vy) || 1;
+    const svx = +((vx / mag) * ramp).toFixed(3);
+    const svy = +((vy / mag) * ramp).toFixed(3);
+    updateVisual(svx * 36, -svy * 36);
+    post({ type: 'action', name: 'cameraJogHold', vx: svx, vy: svy, boost: keyJogBoost });
+  }
+  function startContinuousKeyJog() {
+    keyHoldDelay = null;
+    if (!keyJogActive || !canJogNow()) return;
+    const { vx, vy } = keyVec();
+    if (vx === 0 && vy === 0) { stopAllCamJog(); return; }
+    keyJogStreaming = true;
+    keyRampTick = 0;
+    sendKeySlice();
+    if (keyJogTimer) clearInterval(keyJogTimer);
+    keyJogTimer = setInterval(sendKeySlice, JOG_TICK_MS);
   }
   window.addEventListener('keydown', (e) => {
     if (isEditable(document.activeElement)) return;
+    if (e.key === 'Enter' || e.code === 'NumpadEnter') {
+      if (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('cam-toggle')) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      stopAllCamJog();
+      if (state && state.alignRunning) act('markCurrentPoint', null);
+      else act('startFromHere', null);
+      return;
+    }
+    if (e.key === '0' || e.code === 'Digit0' || e.code === 'Numpad0') {
+      e.preventDefault();
+      if (e.repeat) return;
+      stopAllCamJog();
+      act('cameraGotoZero', null);
+      return;
+    }
     if (e.key === 'Shift') {
       if (!keyJogBoost) {
         keyJogBoost = true;
         updateKeyBadge();
-        if (keyJogActive) { post({ type: 'action', name: 'cameraJogCancel' }); sendKeySlice(); }
       }
       return;
     }
@@ -633,11 +677,20 @@ $('btnCamVacuum').addEventListener('click', () => act('toggleVacuum', null));
     heldKeys.add(e.key);
     if (!keyJogActive) {
       keyJogActive = true;
-      sendKeySlice();
+      keyJogStreaming = false;
+      const { vx, vy } = keyVec();
+      const mag = Math.hypot(vx, vy) || 1;
+      const tapMm = keyJogBoost ? TAP_STEP_BOOST : TAP_STEP_NORMAL;
+      updateVisual((vx / mag) * 28, -(vy / mag) * 28);
+      // Kisa bas-birak icin aninda hassas adim; basili tutulursa 140ms sonra 50ms akici jog baslar
+      post({ type: 'action', name: 'cameraJog', dx: +((vx / mag) * tapMm).toFixed(3), dy: +((vy / mag) * tapMm).toFixed(3) });
+      if (keyHoldDelay) clearTimeout(keyHoldDelay);
+      keyHoldDelay = setTimeout(startContinuousKeyJog, HOLD_DELAY_MS);
+    } else if (keyJogStreaming) {
+      // Zaten akici jog sirasinda capraz tus eklendiyse aninda yeni yonde devam et
       if (keyJogTimer) clearInterval(keyJogTimer);
-      keyJogTimer = setInterval(sendKeySlice, 120);
-    } else {
       sendKeySlice();
+      keyJogTimer = setInterval(sendKeySlice, JOG_TICK_MS);
     }
     updateKeyBadge();
   });
@@ -646,7 +699,6 @@ $('btnCamVacuum').addEventListener('click', () => act('toggleVacuum', null));
       if (keyJogBoost) {
         keyJogBoost = false;
         updateKeyBadge();
-        if (keyJogActive) { post({ type: 'action', name: 'cameraJogCancel' }); sendKeySlice(); }
       }
       return;
     }
@@ -654,10 +706,15 @@ $('btnCamVacuum').addEventListener('click', () => act('toggleVacuum', null));
     heldKeys.delete(e.key);
     const { vx, vy } = keyVec();
     if (vx === 0 && vy === 0) stopAllCamJog();
-    else if (keyJogActive) { post({ type: 'action', name: 'cameraJogCancel' }); sendKeySlice(); }
+    else if (keyJogStreaming) {
+      if (keyJogTimer) clearInterval(keyJogTimer);
+      post({ type: 'action', name: 'cameraJogCancel' });
+      sendKeySlice();
+      keyJogTimer = setInterval(sendKeySlice, JOG_TICK_MS);
+    }
   });
-  window.addEventListener('blur', stopAllCamJog);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stopAllCamJog(); });
+  window.addEventListener('blur', () => stopAllCamJog(true));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopAllCamJog(true); });
 })();
 
 $('btnStartFromHere').addEventListener('click', () => act('startFromHere', null));
@@ -782,7 +839,7 @@ function render(s) {
   setToggle('shapeDetection', s.shapeDetection);
   setToggle('showFilter', s.showFilter);
   setToggle('advanced', s.advanced);
-  setToggle('overlayGraphics', s.overlayGraphics !== false);
+  setToggle('overlayGraphics', !!s.overlayGraphics);
 
   $('calibPanel').hidden = !s.advanced;
   $('teachCrosshairBtn').hidden = (s.mountIndex !== 0);
@@ -845,6 +902,7 @@ function render(s) {
   const jogDisabled = !s.machineConnected || !!s.alignRunning;
   document.querySelectorAll('[data-cjog]').forEach(b => { b.disabled = jogDisabled; });
   $('btnCamGotoZero').disabled = jogDisabled;
+  if ($('btnCamGotoZeroMain')) $('btnCamGotoZeroMain').disabled = jogDisabled;
   const vacBtn = $('btnCamVacuum');
   if (vacBtn) {
     vacBtn.disabled = !s.machineConnected;
@@ -948,8 +1006,8 @@ function render(s) {
   if (s.alignRunning) {
     const curN = activeIdx + 1;
     $('btnMarkCurrentPoint').textContent = s.waitingManualMark
-      ? ('📍 P' + curN + ' Buradayız (İşaretle & Devam)')
-      : ('📍 P' + curN + ' Şu An Buradayız (Elle Onayla)');
+      ? ('📍 P' + curN + ' Buradayız (Enter)')
+      : ('📍 P' + curN + ' Şu An Buradayız (Enter)');
   }
   $('btnApplyReg').disabled = !s.hasAlignResult || !!s.alignRunning;
 

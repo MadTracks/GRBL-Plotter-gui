@@ -511,6 +511,12 @@ namespace GrblPlotter
                     _webrun_bridge.Handle("{\"type\":\"action\",\"name\":\"start\"}");
                 else
                     StartStreaming(0, fCTBCode.LinesCount - 1);
+
+                // Hizalama bitip kesim otomatik baslayinca kamera penceresini kapat
+                if (_camera_form != null && !_camera_form.IsDisposed)
+                {
+                    try { _camera_form.Close(); } catch { }
+                }
             }));
         }
 

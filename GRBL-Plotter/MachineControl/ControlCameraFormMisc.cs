@@ -348,7 +348,7 @@ namespace GrblPlotter
                             SetToolStrip(Color.Fuchsia, "1) Fiducial detection 1: No list of fiducials from GCode - STOP automatic", true);
                             TbSetPoints.Text = "No list of fiducials from GCode";
                             fiducialDetectionProgressCounter = 0;
-                            frameCounterMax = 10;
+                            frameCounterMax = 1;
                             break;
                         }
                         if (!CbUseShapeRecognition.Checked)
@@ -358,7 +358,7 @@ namespace GrblPlotter
                                 SetToolStrip(Color.Fuchsia, "1) Fiducial detection 1: No list of manual assigned points - STOP automatic", true);
                                 TbSetPoints.Text = "No list of manual assigned points";
                                 fiducialDetectionProgressCounter = 0;
-                                frameCounterMax = 10;
+                                frameCounterMax = 1;
                                 break;
                             }
                         }
@@ -431,7 +431,7 @@ namespace GrblPlotter
                                 if (fiducialDetectionFail > fiducialDetectionFailMax)
                                 {
                                     fiducialDetectionProgressCounter = 0;
-                                    frameCounterMax = 10;
+                                    frameCounterMax = 1;
                                     SetToolStrip(Color.Fuchsia, "3) Fiducial detection 1: no fiducials found in image - STOP automatic", true);
                                     break;
                                 }
@@ -554,7 +554,7 @@ namespace GrblPlotter
                                 if (fiducialDetectionFail > fiducialDetectionFailMax)
                                 {
                                     fiducialDetectionProgressCounter = 0;
-                                    frameCounterMax = 10;
+                                    frameCounterMax = 1;
                                     SetToolStrip(Color.Fuchsia, "6) Fiducial detection 2: no fiducials found in image - STOP automatic", true);
                                     fiducialDetection = false;
                                     break;
@@ -609,7 +609,7 @@ namespace GrblPlotter
                 case 7:
                     {
                         fiducialDetectionProgressCounter = 0;
-                        frameCounterMax = 10;
+                        frameCounterMax = 1;
                         SendProcessEvent(new ProcessEventArgs("Fiducial", "finished"));
                         ResetToolStrip();
                         break;

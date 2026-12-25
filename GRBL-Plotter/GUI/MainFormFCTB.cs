@@ -231,6 +231,10 @@ namespace GrblPlotter
             }
             resetView = false;
             ucToolList.BtnReloadGraphicDelayed();
+            if (uiMode == UiMode.Editor)
+                editorBridge?.PushState();
+            else if (uiMode == UiMode.Preview)
+                previewBridge?.PushState();
         }
 
         private void FctbCode_ToolTipNeeded(object sender, FastColoredTextBoxNS.ToolTipNeededEventArgs e)

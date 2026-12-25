@@ -591,7 +591,17 @@ namespace GrblPlotter
                 SchemaSettingsSnapshotForQuickFile();
                 string ext = Path.GetExtension(ofd.FileName).ToLowerInvariant();
                 bool isDeferredGenerator = (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" || ext == ".gif" || ext == ".txt");
-                LoadFile(ofd.FileName);
+                bool prevUseToolList = Properties.Settings.Default.importGCToolListUse;
+                Properties.Settings.Default.importGCToolListUse = false;
+                try
+                {
+                    LoadFile(ofd.FileName);
+                }
+                finally
+                {
+                    Properties.Settings.Default.importGCToolListUse = prevUseToolList;
+                }
+                ucToolList?.SyncToolListFromGraphicImmediate();
                 ControlCameraForm.SyncDesignRegmarksFromLoadedDrawing(onlyExplicitRegmarks: true);
                 pictureBox1.Invalidate();
                 if (!isDeferredGenerator || fCTBCode.LinesCount > 1)
@@ -769,7 +779,20 @@ namespace GrblPlotter
                     editorBridge.SchemaName = Path.GetFileNameWithoutExtension(selected);
 
                 WebUI.SchemaSettingsSnapshot.SyncPlotterDeviceProfileFromMemory();
-                LoadFile(selected);
+                // Yeni dosya yuklenirken eski tek-aracli listeye sikistirmamasi icin
+                // importGCToolListUse gecici kapatilir ve XML gruplarindan tum katmanlar aninda olusturulur.
+                bool prevUseToolList = Properties.Settings.Default.importGCToolListUse;
+                Properties.Settings.Default.importGCToolListUse = false;
+                try
+                {
+                    LoadFile(selected);
+                }
+                finally
+                {
+                    Properties.Settings.Default.importGCToolListUse = prevUseToolList;
+                }
+                ucToolList?.SyncToolListFromGraphicImmediate();
+                editorBridge.MarkExternalGraphicLoaded(selected, editorBridge.SourceTypeLabel);
                 ControlCameraForm.SyncDesignRegmarksFromLoadedDrawing(onlyExplicitRegmarks: true);
                 pictureBox1.Invalidate();
                 editorBridge.IsDirty = true;

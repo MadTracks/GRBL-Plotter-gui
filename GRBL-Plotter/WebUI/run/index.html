@@ -184,6 +184,14 @@ function updateKeyJogBadge() {
   }
 }
 
+const JOG_TICK_MS = 50;
+const HOLD_DELAY_MS = 140;
+const TAP_STEP_NORMAL = 0.5;
+const TAP_STEP_BOOST = 2.0;
+let keyJogStreaming = false;
+let keyHoldDelay = null;
+let keyRampTick = 0;
+
 function sendKeyJogSlice() {
   if (!keyJogActive || !state || !state.connected || state.streaming) return;
   const { vx, vy, vz } = computeKeyVector();
@@ -191,16 +199,39 @@ function sendKeyJogSlice() {
     stopKeyJog();
     return;
   }
-  updateJoystickVisual(vx * 36, -vy * 36);
-  updateZThumbVisual(-vz * 30);
-  post({ type: 'jogHeartbeat' });
-  post({ type: 'jogHold', vx, vy, vz, boost: keyJogBoost });
+  const ramp = keyJogBoost ? 1.0 : (keyRampTick === 0 ? 0.6 : (keyRampTick === 1 ? 0.82 : 1.0));
+  keyRampTick++;
+  const mag = Math.hypot(vx, vy, vz) || 1;
+  const svx = +((vx / mag) * ramp).toFixed(3);
+  const svy = +((vy / mag) * ramp).toFixed(3);
+  const svz = +((vz / mag) * ramp).toFixed(3);
+  updateJoystickVisual(svx * 36, -svy * 36);
+  updateZThumbVisual(-svz * 30);
+  post({ type: 'jogHold', vx: svx, vy: svy, vz: svz, boost: keyJogBoost });
 }
 
-function stopKeyJog() {
-  const wasActive = keyJogActive || keyJogTimer !== null;
+function startContinuousKeyJog() {
+  keyHoldDelay = null;
+  if (!keyJogActive || !state || !state.connected || state.streaming) return;
+  const { vx, vy, vz } = computeKeyVector();
+  if (vx === 0 && vy === 0 && vz === 0) { stopKeyJog(); return; }
+  keyJogStreaming = true;
+  keyRampTick = 0;
+  sendKeyJogSlice();
+  if (keyJogTimer) clearInterval(keyJogTimer);
+  keyJogTimer = setInterval(sendKeyJogSlice, JOG_TICK_MS);
+}
+
+function stopKeyJog(forceCancel) {
+  const wasStreaming = keyJogStreaming || keyJogTimer !== null;
   keyJogActive = false;
+  keyJogStreaming = false;
+  keyRampTick = 0;
   heldKeys.clear();
+  if (keyHoldDelay) {
+    clearTimeout(keyHoldDelay);
+    keyHoldDelay = null;
+  }
   if (keyJogTimer) {
     clearInterval(keyJogTimer);
     keyJogTimer = null;
@@ -210,18 +241,24 @@ function stopKeyJog() {
     updateZThumbVisual(0);
   }
   updateKeyJogBadge();
-  if (wasActive) post({ type: 'jogCancel' });
+  if (wasStreaming || forceCancel) post({ type: 'jogCancel' });
 }
 
-function stopAllJog() {
-  const wasActive = joyActive || heartbeatTimer !== null || keyJogActive || keyJogTimer !== null;
+function stopAllJog(forceCancel) {
+  const wasStreaming = joyActive || heartbeatTimer !== null || keyJogStreaming || keyJogTimer !== null;
   joyActive = false;
   keyJogActive = false;
+  keyJogStreaming = false;
+  keyRampTick = 0;
   heldKeys.clear();
   joyVx = 0; joyVy = 0; joyVz = 0;
   if (heartbeatTimer) {
     clearInterval(heartbeatTimer);
     heartbeatTimer = null;
+  }
+  if (keyHoldDelay) {
+    clearTimeout(keyHoldDelay);
+    keyHoldDelay = null;
   }
   if (keyJogTimer) {
     clearInterval(keyJogTimer);
@@ -230,7 +267,7 @@ function stopAllJog() {
   updateJoystickVisual(0, 0);
   updateZThumbVisual(0);
   updateKeyJogBadge();
-  if (wasActive) post({ type: 'jogCancel' });
+  if (wasStreaming || forceCancel) post({ type: 'jogCancel' });
 }
 
 const JOG_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown']);
@@ -241,11 +278,6 @@ window.addEventListener('keydown', (e) => {
     if (!keyJogBoost) {
       keyJogBoost = true;
       updateKeyJogBadge();
-      if (keyJogActive) {
-        // Hiz kademesi degistiginde aninda yeni hizla devam et
-        post({ type: 'jogCancel' });
-        sendKeyJogSlice();
-      }
     }
     return;
   }
@@ -258,11 +290,25 @@ window.addEventListener('keydown', (e) => {
   heldKeys.add(e.key);
   if (!keyJogActive) {
     keyJogActive = true;
-    sendKeyJogSlice();
+    keyJogStreaming = false;
+    const { vx, vy, vz } = computeKeyVector();
+    const mag = Math.hypot(vx, vy, vz) || 1;
+    const tapMm = keyJogBoost ? TAP_STEP_BOOST : TAP_STEP_NORMAL;
+    updateJoystickVisual((vx / mag) * 28, -(vy / mag) * 28);
+    updateZThumbVisual(-(vz / mag) * 24);
+    post({
+      type: 'jogStep',
+      dx: +((vx / mag) * tapMm).toFixed(3),
+      dy: +((vy / mag) * tapMm).toFixed(3),
+      dz: +((vz / mag) * tapMm * 0.5).toFixed(3),
+      feed: 2400
+    });
+    if (keyHoldDelay) clearTimeout(keyHoldDelay);
+    keyHoldDelay = setTimeout(startContinuousKeyJog, HOLD_DELAY_MS);
+  } else if (keyJogStreaming) {
     if (keyJogTimer) clearInterval(keyJogTimer);
-    keyJogTimer = setInterval(sendKeyJogSlice, 120);
-  } else {
     sendKeyJogSlice();
+    keyJogTimer = setInterval(sendKeyJogSlice, JOG_TICK_MS);
   }
   updateKeyJogBadge();
 });
@@ -272,10 +318,6 @@ window.addEventListener('keyup', (e) => {
     if (keyJogBoost) {
       keyJogBoost = false;
       updateKeyJogBadge();
-      if (keyJogActive) {
-        post({ type: 'jogCancel' });
-        sendKeyJogSlice();
-      }
     }
     return;
   }
@@ -284,15 +326,17 @@ window.addEventListener('keyup', (e) => {
   const { vx, vy, vz } = computeKeyVector();
   if (vx === 0 && vy === 0 && vz === 0) {
     stopKeyJog();
-  } else if (keyJogActive) {
+  } else if (keyJogStreaming) {
+    if (keyJogTimer) clearInterval(keyJogTimer);
     post({ type: 'jogCancel' });
     sendKeyJogSlice();
+    keyJogTimer = setInterval(sendKeyJogSlice, JOG_TICK_MS);
   }
 });
 
-window.addEventListener('blur', stopAllJog);
+window.addEventListener('blur', () => stopAllJog(true));
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) stopAllJog();
+  if (document.hidden) stopAllJog(true);
 });
 
 function esc(str) {
@@ -724,13 +768,12 @@ function bindAnalogDial() {
     try { dial.setPointerCapture(e.pointerId); } catch (_) {}
     joyActive = true;
     updateFromEvent(e);
-    post({ type: 'jogHold', vx: joyVx, vy: joyVy, vz: 0 });
+    post({ type: 'jogHold', vx: joyVx, vy: joyVy, vz: 0, boost: !!(e.shiftKey || keyJogBoost) });
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     heartbeatTimer = setInterval(() => {
       if (!joyActive) return;
-      post({ type: 'jogHeartbeat' });
-      post({ type: 'jogHold', vx: joyVx, vy: joyVy, vz: 0 });
-    }, 120);
+      post({ type: 'jogHold', vx: joyVx, vy: joyVy, vz: 0, boost: keyJogBoost });
+    }, JOG_TICK_MS);
   });
 
   dial.addEventListener('pointermove', (e) => {
@@ -738,9 +781,9 @@ function bindAnalogDial() {
     updateFromEvent(e);
   });
 
-  dial.addEventListener('pointerup', stopAllJog);
-  dial.addEventListener('pointercancel', stopAllJog);
-  dial.addEventListener('lostpointercapture', stopAllJog);
+  dial.addEventListener('pointerup', () => stopAllJog());
+  dial.addEventListener('pointercancel', () => stopAllJog());
+  dial.addEventListener('lostpointercapture', () => stopAllJog());
 }
 
 function bindZTrack() {
@@ -765,9 +808,8 @@ function bindZTrack() {
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     heartbeatTimer = setInterval(() => {
       if (!joyActive) return;
-      post({ type: 'jogHeartbeat' });
       post({ type: 'jogHold', vx: 0, vy: 0, vz: joyVz });
-    }, 120);
+    }, JOG_TICK_MS);
   });
 
   track.addEventListener('pointermove', (e) => {
@@ -775,9 +817,9 @@ function bindZTrack() {
     updateZ(e);
   });
 
-  track.addEventListener('pointerup', stopAllJog);
-  track.addEventListener('pointercancel', stopAllJog);
-  track.addEventListener('lostpointercapture', stopAllJog);
+  track.addEventListener('pointerup', () => stopAllJog());
+  track.addEventListener('pointercancel', () => stopAllJog());
+  track.addEventListener('lostpointercapture', () => stopAllJog());
 }
 
 function updateJoystickVisual(dx, dy) {

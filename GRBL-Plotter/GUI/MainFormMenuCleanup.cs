@@ -1016,7 +1016,7 @@ namespace GrblPlotter
                 _kbJogActive = true;
                 if (_kbJogTimer == null)
                 {
-                    _kbJogTimer = new Timer { Interval = 120 };
+                    _kbJogTimer = new Timer { Interval = 50 };
                     _kbJogTimer.Tick += (s, a) =>
                     {
                         if (!_kbJogActive || !Grbl.isConnected || isStreaming)
@@ -1026,10 +1026,7 @@ namespace GrblPlotter
                         }
                         bool liveShift = (Control.ModifierKeys & Keys.Shift) == Keys.Shift;
                         if (liveShift != _kbJogBoost)
-                        {
                             _kbJogBoost = liveShift;
-                            SendNativeKeyboardJogCancel();
-                        }
                         SendNativeKeyboardJogSlice();
                     };
                 }
@@ -1054,7 +1051,6 @@ namespace GrblPlotter
                 StopNativeKeyboardJog();
                 return;
             }
-            _webrun_bridge.Handle("{\"type\":\"jogHeartbeat\"}");
             string payload = string.Format(
                 CultureInfo.InvariantCulture,
                 "{{\"type\":\"jogHold\",\"vx\":{0},\"vy\":{1},\"vz\":{2},\"boost\":{3}}}",

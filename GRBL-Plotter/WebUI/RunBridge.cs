@@ -342,13 +342,13 @@ namespace GrblPlotter.WebUI
                 return BuildState();
             }
 
-            // Kisa artimli dilimler + C# bekcisi: baglanti kopsa da asla kontrolsuz gitmez.
+            // 50 ms tikle 1:1 eslenmis kisa dilimler + C# bekcisi: tampon tasmasi (overshoot) olmadan akici jog.
             bool boost = msg.TryGetValue("boost", out object boostObj) &&
                 (boostObj is bool bVal ? bVal : string.Equals(Convert.ToString(boostObj, CultureInfo.InvariantCulture), "true", StringComparison.OrdinalIgnoreCase));
             double baseFeed = Math.Max(300.0, (double)Properties.Settings.Default.DevicePlotterSpeed);
             double effectiveMaxFeed = boost ? Math.Min(12000.0, baseFeed * 2.5) : baseFeed;
             int scaledFeed = (int)Clamp(effectiveMaxFeed * Math.Min(1.0, mag), 120, 12000);
-            double sliceDist = Math.Max(0.4, (scaledFeed / 60.0) * 0.16); // ~160ms dilim
+            double sliceDist = Math.Max(0.25, (scaledFeed / 60.0) * 0.055); // ~55ms dilim (50ms JS tiki ile 1:1)
 
             var parts = new List<string> { "$J=G91" };
             if (Math.Abs(vx) >= 0.05) parts.Add(string.Format(CultureInfo.InvariantCulture, "X{0:0.###}", (vx / mag) * sliceDist));

@@ -592,6 +592,16 @@ namespace GrblPlotter.UserControls
             PanelNoXML.Visible = false;
             OnRaiseGuiControlEvent(new UserControlGuiControlEventArgs(GuiControl.reloadGraphic));
         }
+        internal void SyncToolListFromGraphicImmediate()
+        {
+            lastClickedElement = -1;
+            if (XmlMarker.GetGroupCount() > 0)
+            {
+                CreateToolListFromGraphic();
+            }
+            ReloadNeded(false);
+        }
+
         internal void BtnReloadGraphicDelayed()
         {
             lastClickedElement = -1;

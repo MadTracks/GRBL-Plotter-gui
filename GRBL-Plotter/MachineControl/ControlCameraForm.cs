@@ -81,7 +81,7 @@ namespace GrblPlotter
 
         private float cameraZoom = 1;
 
-        private bool showOverlay = true;
+        private bool showOverlay = false;
 
         private Color colText = Color.Lime;
         private Brush brushText = Brushes.Lime;
@@ -107,7 +107,7 @@ namespace GrblPlotter
         private VideoCaptureDevice videoSource;
         private FilterInfoCollection videosources;
         private int frameCounter = 0;
-        private int frameCounterMax = 10;
+        private int frameCounterMax = 1;
 
 
         internal event EventHandler<XYEventArgs> RaiseXYEvent;
@@ -454,6 +454,14 @@ namespace GrblPlotter
             Properties.Settings.Default.cameraZeroFixY = cameraZeroFixYInPx;
 
             Properties.Settings.Default.Save();
+
+            if (cameraJogWatchdog != null)
+            {
+                if (cameraJogWatchdog.IsArmed && Grbl.isConnected)
+                    cameraJogWatchdog.Disarm(sendCancel: true);
+                cameraJogWatchdog.Dispose();
+                cameraJogWatchdog = null;
+            }
 
             exampleFrameFix?.Dispose();
             exampleFrameXy?.Dispose();
@@ -1132,10 +1140,47 @@ namespace GrblPlotter
         #endregion
 
 
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            // WebView2 veya metin kutusu odakta degilken Enter -> P1 Baslat / Buradayiz, 0/Num0 -> 0,0'a Git
+            Control active = ActiveControl;
+            bool inWebOrText = (active is TextBoxBase) || (active is NumericUpDown) ||
+                               (cameraPanel != null && (active == cameraPanel || cameraPanel.Contains(active)));
+            if (!inWebOrText)
+            {
+                Keys key = keyData & Keys.KeyCode;
+                if (key == Keys.Return)
+                {
+                    if (visionAlignRunning) MarkCurrentPointAndContinue();
+                    else StartAlignFromCurrentPoint();
+                    return true;
+                }
+                if (key == Keys.D0 || key == Keys.NumPad0)
+                {
+                    GotoZeroFromCamera();
+                    return true;
+                }
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
         private void ControlCameraForm_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Space)
             { showOverlay = false; }
+            else if (e.KeyCode == Keys.Return)
+            {
+                if (visionAlignRunning) MarkCurrentPointAndContinue();
+                else StartAlignFromCurrentPoint();
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+            else if (e.KeyCode == Keys.D0 || e.KeyCode == Keys.NumPad0)
+            {
+                GotoZeroFromCamera();
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
             else if (e.KeyCode == Keys.A)       // add to fiducial list
             {
                 VisuGCode.fiducialsCenter.Add(new XyPoint((XyPoint)Grbl.PosMarker));
@@ -1172,7 +1217,7 @@ namespace GrblPlotter
         private void ControlCameraForm_KeyUp(object sender, KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Space)
-            { showOverlay = true; }
+            { showOverlay = showOverlayGraphicsToolStripMenuItem.Checked; }
         }
 
         /*******************************************************************

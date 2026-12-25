@@ -70,6 +70,7 @@ namespace GrblPlotter
             cameraBridge.ScalingRequested += OnPanelScalingRequested;
             cameraBridge.OverlayRequested += (s, on) =>
             {
+                showOverlay = on;
                 showOverlayGraphicsToolStripMenuItem.Checked = on;
                 pictureBoxVideo.Invalidate();
                 PushCameraPanelState(lastReportedFps);
@@ -82,6 +83,8 @@ namespace GrblPlotter
             };
             WireVisionRegistrationEvents();
 
+            showOverlay = false;
+            showOverlayGraphicsToolStripMenuItem.Checked = false;
             advancedVisible = Properties.Settings.Default.cameraShowAdvanced;
 
             ApplyModernCameraChrome();
