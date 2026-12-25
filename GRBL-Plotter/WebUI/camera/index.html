@@ -485,10 +485,12 @@ trackNumericInput('markDiamInput', commitMarkDiam);
 trackNumericInput('maxSegmentInput', commitMaxSegment);
 
 let camJogStep = 10;
+let refreshCamKeyBadge = null;
 document.querySelectorAll('[data-cstep]').forEach(b => {
   b.addEventListener('click', () => {
     camJogStep = Number(b.dataset.cstep) || 10;
     document.querySelectorAll('[data-cstep]').forEach(x => x.classList.toggle('on', x === b));
+    if (typeof refreshCamKeyBadge === 'function') refreshCamKeyBadge();
   });
 });
 document.querySelectorAll('[data-cjog]').forEach(b => {
@@ -523,15 +525,23 @@ $('btnCamVacuum').addEventListener('click', () => act('toggleVacuum', null));
   }
 
   const JOG_TICK_MS = 50;
-  const HOLD_DELAY_MS = 140;
-  const TAP_STEP_NORMAL = 0.5;
-  const TAP_STEP_BOOST = 2.0;
+  const HOLD_DELAY_MS = 180;
 
   let joyActive = false, joyVx = 0, joyVy = 0, joyTimer = null;
   const heldKeys = new Set();
   let keyJogActive = false, keyJogStreaming = false, keyJogBoost = false;
-  let keyJogTimer = null, keyHoldDelay = null, keyRampTick = 0;
+  let keyJogTimer = null, keyHoldDelay = null;
 
+  function getKeyStepMm() {
+    const base = Number(camJogStep) || 10;
+    return keyJogBoost ? Math.min(100, +(base * 2).toFixed(3)) : base;
+  }
+  function getKeyRepeatMs(stepMm) {
+    if (stepMm >= 40) return 320;
+    if (stepMm >= 8)  return 180;
+    if (stepMm >= 1)  return 120;
+    return 95;
+  }
   function canJogNow() {
     return Boolean(state && state.machineConnected && (!state.alignRunning || state.waitingManualMark));
   }
@@ -555,25 +565,29 @@ $('btnCamVacuum').addEventListener('click', () => act('toggleVacuum', null));
   function updateKeyBadge() {
     const b = $('camKeyJogBadge');
     if (!b) return;
+    const stp = getKeyStepMm();
     if (keyJogActive) {
-      b.textContent = keyJogBoost ? '⚡ Klavye Jog: HIZLI (Shift)' : '⌨ Klavye Jog: NORMAL';
+      b.textContent = keyJogBoost
+        ? ('⚡ Klavye Jog: ' + stp + ' mm adım (Shift 2×)')
+        : ('⌨ Klavye Jog: ' + stp + ' mm adım');
       b.style.color = 'var(--accent)';
       b.style.fontWeight = '700';
     } else {
-      b.textContent = '⌨ Oklar: Bas-Bırak 0.5mm • Basılı Tut: Akıcı • Shift: Hızlı';
+      b.textContent = '⌨ Oklar: ' + (Number(camJogStep) || 10) + ' mm • Shift: 2× • Enter: P1 • 0: Ref';
       b.style.color = 'var(--muted)';
       b.style.fontWeight = '400';
     }
   }
+  refreshCamKeyBadge = updateKeyBadge;
+  updateKeyBadge();
   function stopAllCamJog(forceCancel) {
     const wasStreaming = joyActive || joyTimer !== null || keyJogStreaming || keyJogTimer !== null;
     joyActive = false; keyJogActive = false; keyJogStreaming = false;
-    keyRampTick = 0;
     heldKeys.clear();
     joyVx = 0; joyVy = 0;
     if (joyTimer) { clearInterval(joyTimer); joyTimer = null; }
     if (keyHoldDelay) { clearTimeout(keyHoldDelay); keyHoldDelay = null; }
-    if (keyJogTimer) { clearInterval(keyJogTimer); keyJogTimer = null; }
+    if (keyJogTimer) { clearTimeout(keyJogTimer); keyJogTimer = null; }
     updateVisual(0, 0);
     updateKeyBadge();
     if (wasStreaming || forceCancel) post({ type: 'action', name: 'cameraJogCancel' });
@@ -625,14 +639,19 @@ $('btnCamVacuum').addEventListener('click', () => act('toggleVacuum', null));
     if (!keyJogActive || !canJogNow()) { stopAllCamJog(); return; }
     const { vx, vy } = keyVec();
     if (vx === 0 && vy === 0) { stopAllCamJog(); return; }
-    // Yumusak baslangic rampasi: ilk 2 tikte hizlanma, sonra %100 akici
-    const ramp = keyJogBoost ? 1.0 : (keyRampTick === 0 ? 0.6 : (keyRampTick === 1 ? 0.82 : 1.0));
-    keyRampTick++;
+    const stepMm = getKeyStepMm();
     const mag = Math.hypot(vx, vy) || 1;
-    const svx = +((vx / mag) * ramp).toFixed(3);
-    const svy = +((vy / mag) * ramp).toFixed(3);
-    updateVisual(svx * 36, -svy * 36);
-    post({ type: 'action', name: 'cameraJogHold', vx: svx, vy: svy, boost: keyJogBoost });
+    updateVisual((vx / mag) * 34, -(vy / mag) * 34);
+    post({
+      type: 'action',
+      name: 'cameraJog',
+      dx: +((vx / mag) * stepMm).toFixed(3),
+      dy: +((vy / mag) * stepMm).toFixed(3)
+    });
+    if (keyJogStreaming) {
+      if (keyJogTimer) clearTimeout(keyJogTimer);
+      keyJogTimer = setTimeout(sendKeySlice, getKeyRepeatMs(stepMm));
+    }
   }
   function startContinuousKeyJog() {
     keyHoldDelay = null;
@@ -640,10 +659,7 @@ $('btnCamVacuum').addEventListener('click', () => act('toggleVacuum', null));
     const { vx, vy } = keyVec();
     if (vx === 0 && vy === 0) { stopAllCamJog(); return; }
     keyJogStreaming = true;
-    keyRampTick = 0;
     sendKeySlice();
-    if (keyJogTimer) clearInterval(keyJogTimer);
-    keyJogTimer = setInterval(sendKeySlice, JOG_TICK_MS);
   }
   window.addEventListener('keydown', (e) => {
     if (isEditable(document.activeElement)) return;
@@ -680,17 +696,15 @@ $('btnCamVacuum').addEventListener('click', () => act('toggleVacuum', null));
       keyJogStreaming = false;
       const { vx, vy } = keyVec();
       const mag = Math.hypot(vx, vy) || 1;
-      const tapMm = keyJogBoost ? TAP_STEP_BOOST : TAP_STEP_NORMAL;
-      updateVisual((vx / mag) * 28, -(vy / mag) * 28);
-      // Kisa bas-birak icin aninda hassas adim; basili tutulursa 140ms sonra 50ms akici jog baslar
-      post({ type: 'action', name: 'cameraJog', dx: +((vx / mag) * tapMm).toFixed(3), dy: +((vy / mag) * tapMm).toFixed(3) });
+      const stepMm = getKeyStepMm();
+      updateVisual((vx / mag) * 34, -(vy / mag) * 34);
+      // Secili kutucuk adimi kadar aninda git; basili tutulursa ayni adimla tekrarlar
+      post({ type: 'action', name: 'cameraJog', dx: +((vx / mag) * stepMm).toFixed(3), dy: +((vy / mag) * stepMm).toFixed(3) });
       if (keyHoldDelay) clearTimeout(keyHoldDelay);
-      keyHoldDelay = setTimeout(startContinuousKeyJog, HOLD_DELAY_MS);
+      keyHoldDelay = setTimeout(startContinuousKeyJog, Math.max(HOLD_DELAY_MS, getKeyRepeatMs(stepMm)));
     } else if (keyJogStreaming) {
-      // Zaten akici jog sirasinda capraz tus eklendiyse aninda yeni yonde devam et
-      if (keyJogTimer) clearInterval(keyJogTimer);
+      if (keyJogTimer) { clearTimeout(keyJogTimer); keyJogTimer = null; }
       sendKeySlice();
-      keyJogTimer = setInterval(sendKeySlice, JOG_TICK_MS);
     }
     updateKeyBadge();
   });
@@ -707,10 +721,9 @@ $('btnCamVacuum').addEventListener('click', () => act('toggleVacuum', null));
     const { vx, vy } = keyVec();
     if (vx === 0 && vy === 0) stopAllCamJog();
     else if (keyJogStreaming) {
-      if (keyJogTimer) clearInterval(keyJogTimer);
+      if (keyJogTimer) { clearTimeout(keyJogTimer); keyJogTimer = null; }
       post({ type: 'action', name: 'cameraJogCancel' });
       sendKeySlice();
-      keyJogTimer = setInterval(sendKeySlice, JOG_TICK_MS);
     }
   });
   window.addEventListener('blur', () => stopAllCamJog(true));

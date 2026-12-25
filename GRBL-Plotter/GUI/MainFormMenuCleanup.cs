@@ -1005,6 +1005,14 @@ namespace GrblPlotter
                    k == Keys.PageUp || k == Keys.PageDown;
         }
 
+        private static int GetNativeKeyJogIntervalMs(double stepMm)
+        {
+            if (stepMm >= 40.0) return 320;
+            if (stepMm >= 8.0) return 180;
+            if (stepMm >= 1.0) return 120;
+            return 95;
+        }
+
         private void HandleNativeKeyboardJogDown(Keys key, bool boost)
         {
             bool boostChanged = _kbJogActive && (_kbJogBoost != boost);
@@ -1016,7 +1024,7 @@ namespace GrblPlotter
                 _kbJogActive = true;
                 if (_kbJogTimer == null)
                 {
-                    _kbJogTimer = new Timer { Interval = 50 };
+                    _kbJogTimer = new Timer { Interval = 180 };
                     _kbJogTimer.Tick += (s, a) =>
                     {
                         if (!_kbJogActive || !Grbl.isConnected || isStreaming)
@@ -1051,10 +1059,20 @@ namespace GrblPlotter
                 StopNativeKeyboardJog();
                 return;
             }
+            double baseStep = Math.Max(0.05, _webrun_bridge.StepSizeMm);
+            double stepMm = _kbJogBoost ? Math.Min(100.0, baseStep * 2.0) : baseStep;
+            double mag = Math.Sqrt(vx * vx + vy * vy + vz * vz);
+            double dx = (vx / mag) * stepMm;
+            double dy = (vy / mag) * stepMm;
+            double dz = (vz / mag) * stepMm * 0.5;
+            int feed = stepMm >= 25.0 ? 7500 : (stepMm >= 8.0 ? 4800 : 2400);
+            if (_kbJogTimer != null)
+                _kbJogTimer.Interval = GetNativeKeyJogIntervalMs(stepMm);
+
             string payload = string.Format(
                 CultureInfo.InvariantCulture,
-                "{{\"type\":\"jogHold\",\"vx\":{0},\"vy\":{1},\"vz\":{2},\"boost\":{3}}}",
-                vx, vy, vz, _kbJogBoost ? "true" : "false");
+                "{{\"type\":\"jogStep\",\"dx\":{0:0.###},\"dy\":{1:0.###},\"dz\":{2:0.###},\"feed\":{3}}}",
+                dx, dy, dz, feed);
             _webrun_bridge.Handle(payload);
         }
 

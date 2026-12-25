@@ -208,8 +208,10 @@ namespace GrblPlotter
                     PushCameraPanelState(lastReportedFps);
                     return;
                 }
+                double stepDist = Math.Sqrt(dxy.Item1 * dxy.Item1 + dxy.Item2 * dxy.Item2);
+                int jogFeed = stepDist >= 25.0 ? 7500 : (stepDist >= 8.0 ? 4800 : 2400);
                 string jogCmd = string.Format(CultureInfo.InvariantCulture,
-                    "$J=G91 X{0:0.###} Y{1:0.###} F2400", dxy.Item1, dxy.Item2);
+                    "$J=G91 X{0:0.###} Y{1:0.###} F{2}", dxy.Item1, dxy.Item2, jogFeed);
                 OnRaiseXYEvent(new XYEventArgs(0, 1, new XyPoint(dxy.Item1, dxy.Item2), jogCmd));
                 PushCameraPanelState(lastReportedFps);
             };

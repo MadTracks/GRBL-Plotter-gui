@@ -165,32 +165,47 @@ function computeKeyVector() {
 function updateKeyJogBadge() {
   const b = document.getElementById('keyJogBadge');
   if (!b) return;
+  const base = Number(state && state.batch && state.batch.stepMm) || 10;
+  const stp = getRunKeyStepMm();
   if (keyJogActive && keyJogBoost) {
-    b.textContent = '⚡ Klavye Jog: HIZLI (Shift)';
+    b.textContent = '⚡ Klavye Jog: ' + stp + ' mm adım (Shift 2×)';
     b.style.color = 'var(--accent)';
     b.style.fontWeight = '700';
   } else if (keyJogActive) {
-    b.textContent = '⌨ Klavye Jog: Normal (Shift = Hızlı)';
+    b.textContent = '⌨ Klavye Jog: ' + stp + ' mm adım';
     b.style.color = 'var(--ok)';
     b.style.fontWeight = '600';
   } else if (keyJogBoost) {
-    b.textContent = '⚡ Shift Basılı — Ok tuşlarıyla Hızlı Jog';
+    b.textContent = '⚡ Shift Basılı — Ok tuşlarıyla ' + stp + ' mm adım';
     b.style.color = 'var(--accent)';
     b.style.fontWeight = '600';
   } else {
-    b.textContent = '⌨ Ok Tuşları: Sürekli Jog • Shift: Hızlı';
+    b.textContent = '⌨ Ok Tuşları: ' + base + ' mm adım • Shift: 2×';
     b.style.color = 'var(--muted)';
     b.style.fontWeight = '400';
   }
 }
 
+function getRunKeyStepMm() {
+  const base = Number(state && state.batch && state.batch.stepMm) || 10;
+  return keyJogBoost ? Math.min(100, +(base * 2).toFixed(3)) : base;
+}
+function getRunKeyRepeatMs(stepMm) {
+  if (stepMm >= 40) return 320;
+  if (stepMm >= 8)  return 180;
+  if (stepMm >= 1)  return 120;
+  return 95;
+}
+function getRunKeyFeed(stepMm) {
+  if (stepMm >= 25) return 7500;
+  if (stepMm >= 8)  return 4800;
+  return 2400;
+}
+
 const JOG_TICK_MS = 50;
-const HOLD_DELAY_MS = 140;
-const TAP_STEP_NORMAL = 0.5;
-const TAP_STEP_BOOST = 2.0;
+const HOLD_DELAY_MS = 180;
 let keyJogStreaming = false;
 let keyHoldDelay = null;
-let keyRampTick = 0;
 
 function sendKeyJogSlice() {
   if (!keyJogActive || !state || !state.connected || state.streaming) return;
@@ -199,15 +214,21 @@ function sendKeyJogSlice() {
     stopKeyJog();
     return;
   }
-  const ramp = keyJogBoost ? 1.0 : (keyRampTick === 0 ? 0.6 : (keyRampTick === 1 ? 0.82 : 1.0));
-  keyRampTick++;
+  const stepMm = getRunKeyStepMm();
   const mag = Math.hypot(vx, vy, vz) || 1;
-  const svx = +((vx / mag) * ramp).toFixed(3);
-  const svy = +((vy / mag) * ramp).toFixed(3);
-  const svz = +((vz / mag) * ramp).toFixed(3);
-  updateJoystickVisual(svx * 36, -svy * 36);
-  updateZThumbVisual(-svz * 30);
-  post({ type: 'jogHold', vx: svx, vy: svy, vz: svz, boost: keyJogBoost });
+  updateJoystickVisual((vx / mag) * 34, -(vy / mag) * 34);
+  updateZThumbVisual(-(vz / mag) * 28);
+  post({
+    type: 'jogStep',
+    dx: +((vx / mag) * stepMm).toFixed(3),
+    dy: +((vy / mag) * stepMm).toFixed(3),
+    dz: +((vz / mag) * stepMm * 0.5).toFixed(3),
+    feed: getRunKeyFeed(stepMm)
+  });
+  if (keyJogStreaming) {
+    if (keyJogTimer) clearTimeout(keyJogTimer);
+    keyJogTimer = setTimeout(sendKeyJogSlice, getRunKeyRepeatMs(stepMm));
+  }
 }
 
 function startContinuousKeyJog() {
@@ -216,24 +237,20 @@ function startContinuousKeyJog() {
   const { vx, vy, vz } = computeKeyVector();
   if (vx === 0 && vy === 0 && vz === 0) { stopKeyJog(); return; }
   keyJogStreaming = true;
-  keyRampTick = 0;
   sendKeyJogSlice();
-  if (keyJogTimer) clearInterval(keyJogTimer);
-  keyJogTimer = setInterval(sendKeyJogSlice, JOG_TICK_MS);
 }
 
 function stopKeyJog(forceCancel) {
   const wasStreaming = keyJogStreaming || keyJogTimer !== null;
   keyJogActive = false;
   keyJogStreaming = false;
-  keyRampTick = 0;
   heldKeys.clear();
   if (keyHoldDelay) {
     clearTimeout(keyHoldDelay);
     keyHoldDelay = null;
   }
   if (keyJogTimer) {
-    clearInterval(keyJogTimer);
+    clearTimeout(keyJogTimer);
     keyJogTimer = null;
   }
   if (!joyActive) {
@@ -249,7 +266,6 @@ function stopAllJog(forceCancel) {
   joyActive = false;
   keyJogActive = false;
   keyJogStreaming = false;
-  keyRampTick = 0;
   heldKeys.clear();
   joyVx = 0; joyVy = 0; joyVz = 0;
   if (heartbeatTimer) {
@@ -261,7 +277,7 @@ function stopAllJog(forceCancel) {
     keyHoldDelay = null;
   }
   if (keyJogTimer) {
-    clearInterval(keyJogTimer);
+    clearTimeout(keyJogTimer);
     keyJogTimer = null;
   }
   updateJoystickVisual(0, 0);
@@ -293,22 +309,21 @@ window.addEventListener('keydown', (e) => {
     keyJogStreaming = false;
     const { vx, vy, vz } = computeKeyVector();
     const mag = Math.hypot(vx, vy, vz) || 1;
-    const tapMm = keyJogBoost ? TAP_STEP_BOOST : TAP_STEP_NORMAL;
-    updateJoystickVisual((vx / mag) * 28, -(vy / mag) * 28);
-    updateZThumbVisual(-(vz / mag) * 24);
+    const stepMm = getRunKeyStepMm();
+    updateJoystickVisual((vx / mag) * 34, -(vy / mag) * 34);
+    updateZThumbVisual(-(vz / mag) * 28);
     post({
       type: 'jogStep',
-      dx: +((vx / mag) * tapMm).toFixed(3),
-      dy: +((vy / mag) * tapMm).toFixed(3),
-      dz: +((vz / mag) * tapMm * 0.5).toFixed(3),
-      feed: 2400
+      dx: +((vx / mag) * stepMm).toFixed(3),
+      dy: +((vy / mag) * stepMm).toFixed(3),
+      dz: +((vz / mag) * stepMm * 0.5).toFixed(3),
+      feed: getRunKeyFeed(stepMm)
     });
     if (keyHoldDelay) clearTimeout(keyHoldDelay);
-    keyHoldDelay = setTimeout(startContinuousKeyJog, HOLD_DELAY_MS);
+    keyHoldDelay = setTimeout(startContinuousKeyJog, Math.max(HOLD_DELAY_MS, getRunKeyRepeatMs(stepMm)));
   } else if (keyJogStreaming) {
-    if (keyJogTimer) clearInterval(keyJogTimer);
+    if (keyJogTimer) { clearTimeout(keyJogTimer); keyJogTimer = null; }
     sendKeyJogSlice();
-    keyJogTimer = setInterval(sendKeyJogSlice, JOG_TICK_MS);
   }
   updateKeyJogBadge();
 });
@@ -327,10 +342,9 @@ window.addEventListener('keyup', (e) => {
   if (vx === 0 && vy === 0 && vz === 0) {
     stopKeyJog();
   } else if (keyJogStreaming) {
-    if (keyJogTimer) clearInterval(keyJogTimer);
+    if (keyJogTimer) { clearTimeout(keyJogTimer); keyJogTimer = null; }
     post({ type: 'jogCancel' });
     sendKeyJogSlice();
-    keyJogTimer = setInterval(sendKeyJogSlice, JOG_TICK_MS);
   }
 });
 
