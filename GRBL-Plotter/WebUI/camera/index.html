@@ -167,7 +167,7 @@
           </div>
         </div>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
-          <span id="camKeyJogBadge" style="font-size:10px; color:var(--muted);">⌨ Oklar: Jog • Shift: Hızlı • Enter: P1 • 0: 0,0</span>
+          <span id="camKeyJogBadge" style="font-size:10px; color:var(--muted);">⌨ Oklar: Jog • Shift: Hızlı • Enter: P1 • 0: Referans</span>
           <span class="mono" id="camJoyReadout" style="font-size:10px; font-weight:700; color:var(--muted);">HAZIR</span>
         </div>
         <div class="jog-steps">
@@ -181,7 +181,7 @@
           <button class="btn btn-sm" type="button" data-cjog="0,1">▲ +Y</button>
           <button class="btn btn-sm" type="button" data-cjog="1,1">↗</button>
           <button class="btn btn-sm" type="button" data-cjog="-1,0">◀ −X</button>
-          <button class="btn btn-sm" type="button" id="btnCamGotoZero" title="0,0 noktasına git">0,0</button>
+          <button class="btn btn-sm" type="button" id="btnCamGotoZero" title="Referans noktasına git">Ref</button>
           <button class="btn btn-sm" type="button" data-cjog="1,0">+X ▶</button>
           <button class="btn btn-sm" type="button" data-cjog="-1,-1">↙</button>
           <button class="btn btn-sm" type="button" data-cjog="0,-1">▼ −Y</button>
@@ -201,7 +201,7 @@
       <button class="btn btn-primary" id="btnMarkCurrentPoint" type="button" hidden>📍 P1 Buradayız (Enter)</button>
       <button class="btn" id="btnStopAlign" type="button" hidden>⏹ Hizalamayı Durdur</button>
       <div class="grid-2">
-        <button class="btn btn-sm" id="btnCamGotoZeroMain" type="button" title="Makineyi 0,0 noktasına götür (Kısayol: 0 veya Num 0)">⌂ 0,0'a Git (0)</button>
+        <button class="btn btn-sm" id="btnCamGotoZeroMain" type="button" title="Makineyi referans başlangıç noktasına götür (Kısayol: 0 veya Num 0)">⌂ Referans Noktasına Git (0)</button>
         <button class="btn btn-sm" id="btnCamVacuum" type="button">🌀 Vakum Kapalı</button>
       </div>
 
@@ -230,7 +230,7 @@
           <span>Spiral arama (Extended Search)</span><span class="state">kapalı</span>
         </div>
 
-        <button class="btn" id="btnStartAlign" type="button">▶ 0,0'dan Otomatik Başlat</button>
+        <button class="btn" id="btnStartAlign" type="button">▶ Referanstan Otomatik Başlat</button>
 
         <div class="row">
           <span class="label">Telafi Kipi</span>
@@ -996,6 +996,13 @@ function render(s) {
     row.appendChild(del);
     marksListEl.appendChild(row);
   });
+  if (typeof s.refOriginX === 'number' && typeof s.refOriginY === 'number') {
+    const refTxt = 'X:' + Number(s.refOriginX).toFixed(0) + ', Y:' + Number(s.refOriginY).toFixed(0);
+    const b1 = $('btnCamGotoZero');
+    const b2 = $('btnCamGotoZeroMain');
+    if (b1) b1.title = 'Referans noktasına git (' + refTxt + ')';
+    if (b2) b2.title = 'Makineyi referans noktasına götür (' + refTxt + ' · Kısayol: 0 veya Num 0)';
+  }
   if (typeof s.markerX === 'number' && typeof s.markerY === 'number') {
     $('btnAddSelectedMark').title = '2D seçili noktayı ekle (X:' + s.markerX.toFixed(2) + ', Y:' + s.markerY.toFixed(2) + ')';
   }

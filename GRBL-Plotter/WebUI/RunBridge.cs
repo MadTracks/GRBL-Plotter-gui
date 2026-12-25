@@ -489,7 +489,9 @@ namespace GrblPlotter.WebUI
                         { "vacuumEnabled", VacuumEnabled },
                         { "vacuumActive", VacuumActive },
                         { "adaptiveReg", AdaptiveRegistrationMode ?? "off" },
-                        { "plotterMode", Properties.Settings.Default.DevicePlotterControlIndex == 1 ? "z" : "servo" }
+                        { "plotterMode", Properties.Settings.Default.DevicePlotterControlIndex == 1 ? "z" : "servo" },
+                        { "refOriginX", Math.Round((double)Properties.Settings.Default.importGraphicOffsetOriginX, 2) },
+                        { "refOriginY", Math.Round((double)Properties.Settings.Default.importGraphicOffsetOriginY, 2) }
                     }
                 }
             };
@@ -597,8 +599,10 @@ namespace GrblPlotter.WebUI
                         string up = s.DevicePlotterControlIndex == 1
                             ? string.Format(CultureInfo.InvariantCulture, "G90 G0 Z{0:0.###}", s.DevicePlotterZUp)
                             : string.Format(CultureInfo.InvariantCulture, "M3 S{0:0.###}", s.importGCPWMUp);
+                        double refX = (double)s.importGraphicOffsetOriginX;
+                        double refY = (double)s.importGraphicOffsetOriginY;
                         CommandReady?.Invoke(this, new CmdEventArgs(up));
-                        CommandReady?.Invoke(this, new CmdEventArgs("G90 G0 X0 Y0"));
+                        CommandReady?.Invoke(this, new CmdEventArgs(string.Format(CultureInfo.InvariantCulture, "G90 G0 X{0:0.###} Y{1:0.###}", refX, refY)));
                     }
                     break;
 

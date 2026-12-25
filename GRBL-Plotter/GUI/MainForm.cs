@@ -232,6 +232,7 @@ namespace GrblPlotter
         {
             // Use the Constructor in a Windows Form for ensuring that initialization is done properly.
             // Use load event: code that requires the window size and location to be known.
+            EnsureZundUsableBedDefaults();
             SetGUISize();               // resize GUI arcodring last size and check if within display in MainFormUpdate.cs
             InstallWebUiMenu();         // Faz 4: web arayuz adasi menu ogesi
 
@@ -367,6 +368,8 @@ namespace GrblPlotter
                 EventCollector.SetStreaming("CLOSE");
 
             loadTimer.Stop();
+            zundBedBgImage?.Dispose();
+            zundBedBgImage = null;
             Properties.Settings.Default.mainFormWinState = WindowState;
             Properties.Settings.Default.mainFormSize = Size;
             Properties.Settings.Default.locationMForm = Location;
@@ -1009,6 +1012,7 @@ namespace GrblPlotter
             Properties.Settings.Default.guiBackgroundShow = toolStripViewBackground.Checked;
             Properties.Settings.Default.machineLimitsFix = toolStripViewMachineFix.Checked;
             zoomFactor = 1;
+            pBoxTransform.Reset();
             VisuGCode.DrawMachineLimit();// ToolTable.GetToolCordinates());
             pictureBox1.Invalidate();                                   // resfresh view
         }

@@ -94,6 +94,226 @@ namespace GrblPlotter
         private XyPoint picAbsPosLast1 = new XyPoint(0, 0);
         private XyPoint picAbsPosLast2 = new XyPoint(0, 0);
         private Bitmap picBoxBackround;
+        private Bitmap zundBedBgImage;
+        private bool zundBedBgTriedLoad = false;
+
+        // zund-m1600-bed.png (800x672), 90 derece saat yonunde dondurulmus:
+        //   +X (1600 mm) saga, +Y (1300 mm) yukari, kontrol paneli sol-altta.
+        //   Ic beyaz kesim tablasi piksel sinirlari: left=120, right=704 (w=584), top=107, bottom=532 (h=425)
+        private const float ZundImgW = 800f;
+        private const float ZundImgH = 672f;
+        private const float ZundBedPxLeft = 120f;
+        private const float ZundBedPxRight = 704f;
+        private const float ZundBedPxTop = 107f;
+        private const float ZundBedPxBottom = 532f;
+
+        /// <summary>
+        /// Zund M-1600 kullanilabilir alan (X: 30..1600, Y: 10..1300) ve Referans Baslangicini (30, 10)
+        /// eski fabrika varsayilanlari duruyorsa bir kez uygular ve tum cihaz/yerlestirme ofsetlerini senkronlar.
+        /// </summary>
+        private void EnsureZundUsableBedDefaults()
+        {
+            var s = Properties.Settings.Default;
+            bool changed = false;
+            bool isFactoryOrigin = (s.importGraphicOffsetOriginX == 0m && s.importGraphicOffsetOriginY == 0m);
+            bool isFactoryLimits = (s.machineLimitsHomeX <= 0m && s.machineLimitsHomeY <= 0m &&
+                                    s.machineLimitsRangeX <= 300m && s.machineLimitsRangeY <= 300m);
+            if (isFactoryOrigin && (isFactoryLimits || (s.machineLimitsHomeX == 0m && s.machineLimitsHomeY == 0m)))
+            {
+                s.importGraphicOffsetOrigin = true;
+                s.importGraphicOffsetOriginX = 30m;
+                s.importGraphicOffsetOriginY = 10m;
+                s.machineLimitsHomeX = 30m;
+                s.machineLimitsHomeY = 10m;
+                s.machineLimitsRangeX = 1570m;
+                s.machineLimitsRangeY = 1290m;
+                s.machineLimitsShow = true;
+                s.machineLimitsFix = true;
+                changed = true;
+            }
+            else if (isFactoryOrigin && (s.machineLimitsHomeX > 0m || s.machineLimitsHomeY > 0m))
+            {
+                // Limitler onceden (30, 10) olmus ancak eski sema sifirlamasi referans baslangicini 0,0'a cekmisse geri yukle
+                s.importGraphicOffsetOrigin = true;
+                s.importGraphicOffsetOriginX = s.machineLimitsHomeX;
+                s.importGraphicOffsetOriginY = s.machineLimitsHomeY;
+                changed = true;
+            }
+
+            if (!s.importGraphicOffsetOrigin ||
+                !s.DevicePlotterOffsetOrigin ||
+                s.DevicePlotterOffsetOriginX != s.importGraphicOffsetOriginX ||
+                s.DevicePlotterOffsetOriginY != s.importGraphicOffsetOriginY ||
+                s.DeviceRouterOffsetOriginX != s.importGraphicOffsetOriginX ||
+                s.DeviceRouterOffsetOriginY != s.importGraphicOffsetOriginY ||
+                s.DeviceLaserOffsetOriginX != s.importGraphicOffsetOriginX ||
+                s.DeviceLaserOffsetOriginY != s.importGraphicOffsetOriginY)
+            {
+                s.importGraphicOffsetOrigin = true;
+                s.DevicePlotterOffsetOrigin = true;
+                s.DevicePlotterOffsetOriginX = s.importGraphicOffsetOriginX;
+                s.DevicePlotterOffsetOriginY = s.importGraphicOffsetOriginY;
+                s.DeviceRouterOffsetOrigin = true;
+                s.DeviceRouterOffsetOriginX = s.importGraphicOffsetOriginX;
+                s.DeviceRouterOffsetOriginY = s.importGraphicOffsetOriginY;
+                s.DeviceLaserOffsetOrigin = true;
+                s.DeviceLaserOffsetOriginX = s.importGraphicOffsetOriginX;
+                s.DeviceLaserOffsetOriginY = s.importGraphicOffsetOriginY;
+                changed = true;
+            }
+            if (changed)
+            {
+                try { s.Save(); } catch { }
+            }
+
+            UpdateMenuChecker();
+            VisuGCode.DrawMachineLimit();
+            ImportPlacement.offsetOriginX = (double)s.importGraphicOffsetOriginX;
+            ImportPlacement.offsetOriginY = (double)s.importGraphicOffsetOriginY;
+            ImportSettings.Refresh();
+            EnsureZundBedImageLoaded();
+            if (zundBedBgImage != null && s.machineLimitsShow)
+                pictureBox1.BackgroundImage = null;
+            pictureBox1.Invalidate();
+        }
+
+        private void EnsureZundBedImageLoaded()
+        {
+            if (zundBedBgTriedLoad) return;
+            zundBedBgTriedLoad = true;
+            try
+            {
+                string path = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "WebUI", "assets", "zund-m1600-bed.png");
+                if (System.IO.File.Exists(path))
+                {
+                    using (var tmp = Image.FromFile(path))
+                    {
+                        zundBedBgImage = new Bitmap(tmp);
+                    }
+                }
+            }
+            catch (Exception err)
+            {
+                Logger.Warn(err, "Zund tabla arkaplan gorseli yuklenemedi");
+            }
+        }
+
+        private void GetZundBedPhysicalSize(out double bedW, out double bedH)
+        {
+            double homeX = (double)Properties.Settings.Default.machineLimitsHomeX;
+            double homeY = (double)Properties.Settings.Default.machineLimitsHomeY;
+            double rangeX = Math.Max(10.0, (double)Properties.Settings.Default.machineLimitsRangeX);
+            double rangeY = Math.Max(10.0, (double)Properties.Settings.Default.machineLimitsRangeY);
+            bedW = Math.Max(1600.0, homeX + rangeX);
+            bedH = Math.Max(1300.0, homeY + rangeY);
+        }
+
+        private void GetCanvasViewBounds(out double minx, out double miny, out double xRange, out double yRange)
+        {
+            EnsureZundBedImageLoaded();
+            minx = VisuGCode.drawingSize.minX;
+            double maxx = VisuGCode.drawingSize.maxX;
+            miny = VisuGCode.drawingSize.minY;
+            double maxy = VisuGCode.drawingSize.maxY;
+            xRange = (maxx - minx);
+            yRange = (maxy - miny);
+
+            bool emptyDrawing = !showPaths || xRange <= 0.001 || yRange <= 0.001;
+            bool useBedView = Properties.Settings.Default.machineLimitsFix || (emptyDrawing && zundBedBgImage != null);
+            if (useBedView)
+            {
+                if (zundBedBgImage != null && Properties.Settings.Default.machineLimitsShow)
+                {
+                    GetZundBedPhysicalSize(out double bedW, out double bedH);
+                    double mmPerPxX = bedW / (ZundBedPxRight - ZundBedPxLeft);
+                    double mmPerPxY = bedH / (ZundBedPxBottom - ZundBedPxTop);
+                    double leftPad = ZundBedPxLeft * mmPerPxX + 40.0;
+                    double rightPad = (ZundImgW - ZundBedPxRight) * mmPerPxX + 40.0;
+                    double bottomPad = (ZundImgH - ZundBedPxBottom) * mmPerPxY + 40.0;
+                    double topPad = ZundBedPxTop * mmPerPxY + 40.0;
+                    minx = -Grbl.posWCO.X - leftPad;
+                    miny = -Grbl.posWCO.Y - bottomPad;
+                    xRange = bedW + leftPad + rightPad;
+                    yRange = bedH + bottomPad + topPad;
+                }
+                else
+                {
+                    double offset = (double)Properties.Settings.Default.machineLimitsRangeX / 40.0;
+                    minx = (double)Properties.Settings.Default.machineLimitsHomeX - Grbl.posWCO.X - offset;
+                    miny = (double)Properties.Settings.Default.machineLimitsHomeY - Grbl.posWCO.Y - offset;
+                    xRange = (double)Properties.Settings.Default.machineLimitsRangeX + 2.0 * offset;
+                    yRange = (double)Properties.Settings.Default.machineLimitsRangeY + 2.0 * offset;
+                }
+            }
+        }
+
+        private void DrawZundBedBackground(Graphics g)
+        {
+            EnsureZundBedImageLoaded();
+            if (zundBedBgImage == null || !Properties.Settings.Default.machineLimitsShow) return;
+
+            GetZundBedPhysicalSize(out double bedWD, out double bedHD);
+            float bedW = (float)bedWD;
+            float bedH = (float)bedHD;
+            float homeX = (float)Properties.Settings.Default.machineLimitsHomeX;
+            float homeY = (float)Properties.Settings.Default.machineLimitsHomeY;
+            float rangeX = Math.Max(10f, (float)Properties.Settings.Default.machineLimitsRangeX);
+            float rangeY = Math.Max(10f, (float)Properties.Settings.Default.machineLimitsRangeY);
+            float bedX0 = -(float)Grbl.posWCO.X;
+            float bedY0 = -(float)Grbl.posWCO.Y;
+
+            float mmPerPxX = bedW / (ZundBedPxRight - ZundBedPxLeft);
+            float mmPerPxY = bedH / (ZundBedPxBottom - ZundBedPxTop);
+            float worldLeft = bedX0 - ZundBedPxLeft * mmPerPxX;
+            float worldRight = bedX0 + bedW + (ZundImgW - ZundBedPxRight) * mmPerPxX;
+            float worldBottom = bedY0 - (ZundImgH - ZundBedPxBottom) * mmPerPxY;
+            float worldTop = bedY0 + bedH + ZundBedPxTop * mmPerPxY;
+
+            InterpolationMode oldInterp = g.InterpolationMode;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            try
+            {
+                // Graphics donusumu Y ters (-picScaling) oldugu icin ust-sol -> (worldLeft, worldTop) dik cizer
+                PointF[] dest = new PointF[]
+                {
+                    new PointF(worldLeft, worldTop),
+                    new PointF(worldRight, worldTop),
+                    new PointF(worldLeft, worldBottom)
+                };
+                g.DrawImage(zundBedBgImage, dest);
+            }
+            finally
+            {
+                g.InterpolationMode = oldInterp;
+            }
+
+            // Kullanilmayan kenar bosluklari (or. X: 0..30, Y: 0..10) + kullanilabilir alan siniri
+            using (var marginBrush = new SolidBrush(Color.FromArgb(36, 239, 68, 68)))
+            {
+                if (homeX > 0.1f)
+                    g.FillRectangle(marginBrush, bedX0, bedY0, homeX, bedH);
+                if (homeY > 0.1f)
+                    g.FillRectangle(marginBrush, bedX0 + Math.Max(0f, homeX), bedY0, Math.Max(0f, bedW - Math.Max(0f, homeX)), homeY);
+            }
+
+            float invScale = (float)(1.0 / Math.Max(0.01, picScaling * zoomFactor));
+            using (var usablePen = new Pen(Color.FromArgb(180, 37, 99, 235), 1.4f * invScale) { DashStyle = DashStyle.Dash })
+            {
+                g.DrawRectangle(usablePen, bedX0 + homeX, bedY0 + homeY, rangeX, rangeY);
+            }
+
+            // Referans baslangic noktasi (varsayilan 30, 10) nisangahi
+            float refX = (float)Properties.Settings.Default.importGraphicOffsetOriginX;
+            float refY = (float)Properties.Settings.Default.importGraphicOffsetOriginY;
+            float ox = bedX0 + refX;
+            float oy = bedY0 + refY;
+            float cross = Math.Max(12f, 10f * invScale);
+            using (var originPen = new Pen(Color.FromArgb(220, 22, 163, 74), 1.8f * invScale))
+            {
+                g.DrawLine(originPen, ox - cross, oy, ox + cross, oy);
+                g.DrawLine(originPen, ox, oy - cross, ox, oy + cross);
+            }
+        }
         private bool showPicBoxBgImage = false;
         private bool showPathPenUp = true;
         private bool showPaths = false;
@@ -121,20 +341,8 @@ namespace GrblPlotter
         private double picScaling = 1;
         private void CalculatePicScaling()
         {
-            double minx = VisuGCode.drawingSize.minX;                  // extend dimensions
-            double maxx = VisuGCode.drawingSize.maxX;
-            double miny = VisuGCode.drawingSize.minY;
-            double maxy = VisuGCode.drawingSize.maxY;
-            double xRange = (maxx - minx);                                              // calculate new size
-            double yRange = (maxy - miny);
-            if (Properties.Settings.Default.machineLimitsFix)
-            {
-                double offset = (double)Properties.Settings.Default.machineLimitsRangeX / 40;       // view size
-                xRange = (double)Properties.Settings.Default.machineLimitsRangeX + 2 * offset;
-                yRange = (double)Properties.Settings.Default.machineLimitsRangeY + 2 * offset;
-            }
-
-            if ((xRange == 0) || (yRange == 0))
+            GetCanvasViewBounds(out _, out _, out double xRange, out double yRange);
+            if ((xRange <= 0) || (yRange <= 0))
                 picScaling = 1;
             else
                 picScaling = Math.Min(pictureBox1.Width / (xRange), pictureBox1.Height / (yRange));               // calculate scaling px/unit
@@ -145,23 +353,9 @@ namespace GrblPlotter
 		*******************************************************************/
         private void PictureBox1_Paint(object sender, PaintEventArgs e)
         {
-            double minx = VisuGCode.drawingSize.minX;                  // extend dimensions
-            double maxx = VisuGCode.drawingSize.maxX;
-            double miny = VisuGCode.drawingSize.minY;
-            double maxy = VisuGCode.drawingSize.maxY;
-            double xRange = (maxx - minx);                                              // calculate new size
-            double yRange = (maxy - miny);
-            if (Properties.Settings.Default.machineLimitsFix)
-            {
-                double offset = (double)Properties.Settings.Default.machineLimitsRangeX / 40;       // view size
-                minx = (double)Properties.Settings.Default.machineLimitsHomeX - Grbl.posWCO.X - offset;
-                miny = (double)Properties.Settings.Default.machineLimitsHomeY - Grbl.posWCO.Y - offset;
-                xRange = (double)Properties.Settings.Default.machineLimitsRangeX + 2 * offset;
-                yRange = (double)Properties.Settings.Default.machineLimitsRangeY + 2 * offset;
-            }
+            GetCanvasViewBounds(out double minx, out double miny, out double xRange, out double yRange);
 
-
-            if ((xRange == 0) || (yRange == 0))
+            if ((xRange <= 0) || (yRange <= 0))
                 picScaling = 1;
             else
                 picScaling = Math.Min(pictureBox1.Width / (xRange), pictureBox1.Height / (yRange));               // calculate scaling px/unit
@@ -212,6 +406,9 @@ namespace GrblPlotter
 
                 try
                 {
+                    if (!showPicBoxBgImage)
+                        DrawZundBedBackground(e.Graphics);
+
                     if (showPaths)          // only show graphics path if something is loaded
                     {
                         lock (lockObject)
@@ -307,6 +504,10 @@ namespace GrblPlotter
                                 e.Graphics.DrawString(VisuGCode.selectedFigureInfo, myFont1, Brushes.Black, new Point(rw - 10, 5));
                         }
 
+                    }
+                    else
+                    {
+                        e.Graphics.Transform = pBoxOrig;
                     }
                 }
                 catch (Exception err) { Logger.Error(err, "PictureBox1_Paint - showPath nok"); }
@@ -442,7 +643,7 @@ namespace GrblPlotter
                 penSimulation.Width = (float)Properties.Settings.Default.gui2DWidthSimulation * factorWidth;
 
 
-                if (Properties.Settings.Default.machineLimitsShow)
+                if (Properties.Settings.Default.machineLimitsShow && zundBedBgImage == null)
                     e.FillPath(brushMachineLimit, VisuGCode.pathMachineLimit);
                 if (Properties.Settings.Default.gui2DToolTableShow)
                     e.DrawPath(penTool, VisuGCode.pathToolTable);
@@ -1087,7 +1288,7 @@ namespace GrblPlotter
         // Make array of Matrix to store and reload previous view, instead of back-calculation
         private Matrix pBoxTransform = new Matrix();
         private Matrix pBoxOrig = new Matrix();			// to restore e.Graphics.Transform
-        private const float scrollZoomFactor = 1.2f; // zoom factor   
+        private const float scrollZoomFactor = 1.25f; // zoom factor   
         private float zoomFactor = 1f;
         //private float zoomFactorMin = 1f;
         private float markerSize = 20;
@@ -1103,19 +1304,9 @@ namespace GrblPlotter
 
         private XyPoint GetPicBoxOffset(Point mouseLocation)
         {   // backwards calculation to keep real coordinates on mouse-pos. on zoom-in -out
-            double minx = VisuGCode.drawingSize.minX;
-            double miny = VisuGCode.drawingSize.minY;
-            double xRange = (VisuGCode.drawingSize.maxX - VisuGCode.drawingSize.minX);                                              // calculate new size
-            double yRange = (VisuGCode.drawingSize.maxY - VisuGCode.drawingSize.minY);
-
-            if (Properties.Settings.Default.machineLimitsFix)
-            {
-                double offset = (double)Properties.Settings.Default.machineLimitsRangeX / 40;       // view size
-                minx = (double)Properties.Settings.Default.machineLimitsHomeX - Grbl.posWCO.X - offset;
-                miny = (double)Properties.Settings.Default.machineLimitsHomeY - Grbl.posWCO.Y - offset;
-                xRange = (double)Properties.Settings.Default.machineLimitsRangeX + 2 * offset;
-                yRange = (double)Properties.Settings.Default.machineLimitsRangeY + 2 * offset;
-            }
+            GetCanvasViewBounds(out double minx, out double miny, out double xRange, out double yRange);
+            if ((xRange <= 0) || (yRange <= 0))
+                return new XyPoint(0, 0);
             double ratioVisu = xRange / yRange;
             double ratioPic = Convert.ToDouble(pictureBox1.Width) / pictureBox1.Height;
             double maxposY = yRange;
@@ -1156,7 +1347,7 @@ namespace GrblPlotter
             }
             else if (zoomIn < 0)
             {
-                if (zoomFactor > 0.1)
+                if (zoomFactor > 0.01f)
                 {
                     zoomFactor *= 1 / scrollZoomFactor;
                     XyPoint locationO = GetPicBoxOffset(location);
@@ -1166,7 +1357,7 @@ namespace GrblPlotter
                 }
             }
 
-            markerSize = (float)((double)Properties.Settings.Default.gui2DSizeTool / (picScaling * zoomFactor));
+            markerSize = (float)((double)Properties.Settings.Default.gui2DSizeTool / Math.Max(0.001, picScaling * zoomFactor));
             VisuGCode.CreateMarkerPath(markerSize);
             pictureBox1.Invalidate();
         }

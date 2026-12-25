@@ -529,7 +529,9 @@ namespace GrblPlotter.WebUI
                 { "settingsExpanded", SettingsExpanded },
                 { "autoApplyAndStart", AutoApplyAndStart },
                 { "spiralSearchEnabled", SpiralSearchEnabled },
-                { "vacuumActive", VacuumActive }
+                { "vacuumActive", VacuumActive },
+                { "refOriginX", Math.Round((double)Properties.Settings.Default.importGraphicOffsetOriginX, 2) },
+                { "refOriginY", Math.Round((double)Properties.Settings.Default.importGraphicOffsetOriginY, 2) }
             };
         }
 

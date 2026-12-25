@@ -448,7 +448,7 @@ function buildLeftHtml() {
           </button>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
             <button class="btn btn-sm" data-act="frameRect" type="button" ${!online ? 'disabled' : ''}>⬚ Sınırı Gezdir</button>
-            <button class="btn btn-sm" data-act="gotoZero" type="button" ${!online ? 'disabled' : ''}>⇥ 0,0'a Git</button>
+            <button class="btn btn-sm" data-act="gotoZero" type="button" title="Makineyi referans başlangıç noktasına götür (X:${Number(b.refOriginX ?? 30)}, Y:${Number(b.refOriginY ?? 10)})" ${!online ? 'disabled' : ''}>⇥ Referans Noktasına Git</button>
           </div>
           <button class="btn btn-sm" data-nav="camera" type="button">📷 Kamera Hizalamayı Aç</button>
           <div style="display:flex; gap:6px; align-items:center; margin-top:2px;">
@@ -689,7 +689,7 @@ function buildRightHtml() {
           <button class="btn btn-sm" data-stepdir="0,1" ${disabled ? 'disabled' : ''}>▲ +Y</button>
           <button class="btn btn-sm" data-stepdir="1,1" ${disabled ? 'disabled' : ''}>↗</button>
           <button class="btn btn-sm" data-stepdir="-1,0" ${disabled ? 'disabled' : ''}>◀ −X</button>
-          <button class="btn btn-sm" data-act="gotoZero" ${disabled ? 'disabled' : ''}>0,0</button>
+          <button class="btn btn-sm" data-act="gotoZero" title="Referans noktasına git (X:${Number(b.refOriginX ?? 30)}, Y:${Number(b.refOriginY ?? 10)})" ${disabled ? 'disabled' : ''}>Ref</button>
           <button class="btn btn-sm" data-stepdir="1,0" ${disabled ? 'disabled' : ''}>+X ▶</button>
           <button class="btn btn-sm" data-stepdir="-1,-1" ${disabled ? 'disabled' : ''}>↙</button>
           <button class="btn btn-sm" data-stepdir="0,-1" ${disabled ? 'disabled' : ''}>▼ −Y</button>

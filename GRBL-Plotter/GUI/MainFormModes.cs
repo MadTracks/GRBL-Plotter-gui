@@ -908,9 +908,11 @@ namespace GrblPlotter
                 if (IsDisposed) return;
                 BeginInvoke((Action)(() =>
                 {
+                    UpdateMenuChecker();
                     VisuGCode.DrawMachineLimit();
                     pictureBox1.Invalidate();
                     previewBridge?.PushState();
+                    _webrun_bridge?.PushState();
                 }));
             };
             previewBridge.ProceedToRunRequested += (s, e) => RequestTransitionToRun();
@@ -1382,7 +1384,9 @@ namespace GrblPlotter
                     {
                         TransformStart("Apply Offset");
                         zoomFactor = 1;
-                        fCTBCode.Text = VisuGCode.TransformGCodeOffset(0, 0, VisuGCode.GetTranslate(req.OriginCorner));
+                        double refX = (double)Properties.Settings.Default.importGraphicOffsetOriginX;
+                        double refY = (double)Properties.Settings.Default.importGraphicOffsetOriginY;
+                        fCTBCode.Text = VisuGCode.TransformGCodeOffset(-refX, -refY, VisuGCode.GetTranslate(req.OriginCorner));
                         TransformEnd();
                     }
                     break;
@@ -1620,7 +1624,7 @@ namespace GrblPlotter
                 }
                 else if (toolBand && promoHidden)
                 {
-                    if (string.IsNullOrEmpty(lastLoaded))
+                    if (string.IsNullOrEmpty(lastLoaded) && (zundBedBgImage == null || !Properties.Settings.Default.machineLimitsShow))
                         pictureBox1.BackgroundImage = promoBackground;
                     promoHidden = false;
                 }

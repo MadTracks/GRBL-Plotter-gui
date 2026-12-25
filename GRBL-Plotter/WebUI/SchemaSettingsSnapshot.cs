@@ -38,10 +38,22 @@ namespace GrblPlotter.WebUI
             "multipleLoadLimitNo"
         };
 
+        /// <summary>Makineye ait referans baslangic ayarlari; sema yukleme/sifirlama bunlari ezmez.</summary>
+        private static readonly HashSet<string> MachineOriginKeys = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "importGraphicOffsetOrigin",
+            "importGraphicOffsetOriginX",
+            "importGraphicOffsetOriginY",
+            "DevicePlotterOffsetOrigin",
+            "DevicePlotterOffsetOriginX",
+            "DevicePlotterOffsetOriginY"
+        };
+
         /// <summary>Bir ayarin uretim semasi recetesine dahil olup olmadigini belirler.</summary>
         public static bool IsRecipeSetting(string key)
         {
             if (string.IsNullOrEmpty(key)) return false;
+            if (MachineOriginKeys.Contains(key)) return false;
             if (key.StartsWith("import", StringComparison.Ordinal)) return true;
             if (key.StartsWith("DevicePlotter", StringComparison.Ordinal)) return true;
             if (key.StartsWith("ctrlTool", StringComparison.Ordinal)) return true;
@@ -179,6 +191,13 @@ namespace GrblPlotter.WebUI
         private static void SyncPlotterCoreOnly()
         {
             var s = Properties.Settings.Default;
+
+            s.importGraphicOffsetOrigin = true;
+            s.DevicePlotterOffsetOrigin = true;
+            s.DevicePlotterOffsetOriginX = s.importGraphicOffsetOriginX;
+            s.DevicePlotterOffsetOriginY = s.importGraphicOffsetOriginY;
+            ImportPlacement.offsetOriginX = (double)s.importGraphicOffsetOriginX;
+            ImportPlacement.offsetOriginY = (double)s.importGraphicOffsetOriginY;
 
             DeviceProfile.SelectedDevice = DeviceSelection.Plotter;
             DeviceProfile.SelectedPlotterMode = s.DevicePlotterControlIndex;

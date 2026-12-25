@@ -147,7 +147,12 @@ namespace GrblPlotter.WebUI
                         msg.TryGetValue("value", out value);
                         string name = System.Convert.ToString(key, CultureInfo.InvariantCulture);
                         string error;
-                        if (Write(name, value, out error)) return null;
+                        if (Write(name, value, out error))
+                        {
+                            if (name == "importGraphicOffsetOriginX" || name == "importGraphicOffsetOriginY" || name == "importGraphicOffsetOrigin")
+                                SyncReferenceOriginSettings();
+                            return null;
+                        }
                         return js.Serialize(new Dictionary<string, object> {
                             { "type", "error" }, { "key", name }, { "message", error } });
                     }
@@ -217,12 +222,32 @@ namespace GrblPlotter.WebUI
             };
         }
 
+        private static void SyncReferenceOriginSettings()
+        {
+            var s = Properties.Settings.Default;
+            s.importGraphicOffsetOrigin = true;
+            s.DevicePlotterOffsetOrigin = true;
+            s.DevicePlotterOffsetOriginX = s.importGraphicOffsetOriginX;
+            s.DevicePlotterOffsetOriginY = s.importGraphicOffsetOriginY;
+            s.DeviceRouterOffsetOrigin = true;
+            s.DeviceRouterOffsetOriginX = s.importGraphicOffsetOriginX;
+            s.DeviceRouterOffsetOriginY = s.importGraphicOffsetOriginY;
+            s.DeviceLaserOffsetOrigin = true;
+            s.DeviceLaserOffsetOriginX = s.importGraphicOffsetOriginX;
+            s.DeviceLaserOffsetOriginY = s.importGraphicOffsetOriginY;
+            ImportPlacement.offsetOriginX = (double)s.importGraphicOffsetOriginX;
+            ImportPlacement.offsetOriginY = (double)s.importGraphicOffsetOriginY;
+            ImportSettings.Refresh();
+        }
+
         private static Dictionary<string, object> ApplyMachineLimits(Dictionary<string, object> msg)
         {
             double rx = ReadDouble(msg, "rangeX", (double)Properties.Settings.Default.machineLimitsRangeX);
             double ry = ReadDouble(msg, "rangeY", (double)Properties.Settings.Default.machineLimitsRangeY);
             double hx = ReadDouble(msg, "homeX", (double)Properties.Settings.Default.machineLimitsHomeX);
             double hy = ReadDouble(msg, "homeY", (double)Properties.Settings.Default.machineLimitsHomeY);
+            double ox = ReadDouble(msg, "importOriginX", (double)Properties.Settings.Default.importGraphicOffsetOriginX);
+            double oy = ReadDouble(msg, "importOriginY", (double)Properties.Settings.Default.importGraphicOffsetOriginY);
             bool show = msg.TryGetValue("show", out object shObj) &&
                         (shObj is bool b ? b : string.Equals(System.Convert.ToString(shObj, CultureInfo.InvariantCulture), "true", StringComparison.OrdinalIgnoreCase));
 
@@ -235,6 +260,10 @@ namespace GrblPlotter.WebUI
             s.machineLimitsHomeX = (decimal)Math.Round(hx, 2);
             s.machineLimitsHomeY = (decimal)Math.Round(hy, 2);
             s.machineLimitsShow = show;
+            s.importGraphicOffsetOrigin = true;
+            s.importGraphicOffsetOriginX = (decimal)Math.Round(ox, 2);
+            s.importGraphicOffsetOriginY = (decimal)Math.Round(oy, 2);
+            SyncReferenceOriginSettings();
             Persist();
             MachineLimitsChanged?.Invoke(null, EventArgs.Empty);
 
@@ -243,7 +272,7 @@ namespace GrblPlotter.WebUI
                 { "type", "values" },
                 { "values", ReadAll() },
                 { "machine", ReadMachineSnapshot() },
-                { "toast", string.Format(CultureInfo.InvariantCulture, "Makine sınırları kaydedildi: {0:0.##} × {1:0.##} mm", rx, ry) }
+                { "toast", string.Format(CultureInfo.InvariantCulture, "Makine sınırları kaydedildi: {0:0.##} × {1:0.##} mm (Referans başlangıcı: X={2:0.##}, Y={3:0.##})", rx, ry, ox, oy) }
             };
         }
 

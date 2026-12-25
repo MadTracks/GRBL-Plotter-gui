@@ -1070,13 +1070,16 @@ namespace GrblPlotter
         {
             if (!Grbl.isConnected)
             {
-                visionAlignStatus = "0,0'a gitmek için önce makineye bağlanın.";
+                visionAlignStatus = "Referans noktasına gitmek için önce makineye bağlanın.";
                 PushCameraPanelState(lastReportedFps);
                 return;
             }
             if (visionAlignRunning) return;
-            OnRaiseXYEvent(new XYEventArgs(0, 1, new XyPoint(0, 0), "G90 G0"));
-            visionAlignStatus = "0,0 noktasına gidiliyor…";
+            double refX = (double)Properties.Settings.Default.importGraphicOffsetOriginX;
+            double refY = (double)Properties.Settings.Default.importGraphicOffsetOriginY;
+            OnRaiseXYEvent(new XYEventArgs(0, 1, new XyPoint(refX, refY), "G90 G0"));
+            visionAlignStatus = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Referans noktasına (X:{0:0.##}, Y:{1:0.##}) gidiliyor…", refX, refY);
             PushCameraPanelState(lastReportedFps);
         }
 

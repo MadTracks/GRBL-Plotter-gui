@@ -134,7 +134,11 @@ namespace GrblPlotter.UserControls
         private void BtnC_Click(object sender, EventArgs e)
         { SendCommand("C0", sender, e); }
         private void BtnXY_Click(object sender, EventArgs e)
-        { SendCommand("X0Y0", sender, e); }
+        {
+            double refX = (double)Properties.Settings.Default.importGraphicOffsetOriginX;
+            double refY = (double)Properties.Settings.Default.importGraphicOffsetOriginY;
+            SendCommand(string.Format(System.Globalization.CultureInfo.InvariantCulture, "X{0:0.###}Y{1:0.###}", refX, refY), sender, e);
+        }
         private void BtnStop_Click(object sender, EventArgs e)
         { OnRaiseCmdEvent(new UserControlCmdEventArgs("", 0x85, sender, e)); }
 

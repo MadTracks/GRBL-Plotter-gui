@@ -609,10 +609,12 @@ function render() {
 }
 
 function renderMachineLimitsView(list) {
-  const rx = Number(values.machineLimitsRangeX ?? 200);
-  const ry = Number(values.machineLimitsRangeY ?? 200);
-  const hx = Number(values.machineLimitsHomeX ?? 0);
-  const hy = Number(values.machineLimitsHomeY ?? 0);
+  const rx = Number(values.machineLimitsRangeX ?? 1570);
+  const ry = Number(values.machineLimitsRangeY ?? 1290);
+  const hx = Number(values.machineLimitsHomeX ?? 30);
+  const hy = Number(values.machineLimitsHomeY ?? 10);
+  const ox = Number(values.importGraphicOffsetOriginX ?? 30);
+  const oy = Number(values.importGraphicOffsetOriginY ?? 10);
   const show = values.machineLimitsShow === true || values.machineLimitsShow === 'True';
   const m = machineInfo || {};
 
@@ -644,6 +646,14 @@ function renderMachineLimitsView(list) {
       <div class="row">
         <div class="name"><span class="t">Sıfır / Home Ofset Y (mm)</span><span class="k">machineLimitsHomeY</span></div>
         <div class="value"><input type="number" id="mlHomeY" step="1" value="${hy}"></div>
+      </div>
+      <div class="row">
+        <div class="name"><span class="t">Referans Başlangıcı X (mm)</span><span class="k">importGraphicOffsetOriginX</span><span class="col">Yeni çizimlerin başlangıç X konumu ve "Referans Noktasına Git" hedefi</span></div>
+        <div class="value"><input type="number" id="mlImpOriginX" step="1" value="${ox}"></div>
+      </div>
+      <div class="row">
+        <div class="name"><span class="t">Referans Başlangıcı Y (mm)</span><span class="k">importGraphicOffsetOriginY</span><span class="col">Yeni çizimlerin başlangıç Y konumu ve "Referans Noktasına Git" hedefi</span></div>
+        <div class="value"><input type="number" id="mlImpOriginY" step="1" value="${oy}"></div>
       </div>
       <div class="row">
         <div class="name"><span class="t">Değişiklikleri uygula</span><span class="col">2D kanvas ve Önizleme uyumu anında güncellenir.</span></div>
@@ -715,7 +725,9 @@ function renderMachineLimitsView(list) {
       rangeX: Number($('#mlRangeX').value),
       rangeY: Number($('#mlRangeY').value),
       homeX: Number($('#mlHomeX').value),
-      homeY: Number($('#mlHomeY').value)
+      homeY: Number($('#mlHomeY').value),
+      importOriginX: Number($('#mlImpOriginX').value),
+      importOriginY: Number($('#mlImpOriginY').value)
     });
   };
   $('#btnMlGrbl').onclick = () => post({ type: 'syncLimitsFromGrbl' });

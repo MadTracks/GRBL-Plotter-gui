@@ -1665,6 +1665,11 @@ namespace GrblPlotter
 
         private void StartConvert(Graphic.SourceType type, string source)
         {
+            if (!Graphic2GCode.multiImport)
+            {
+                ImportPlacement.offsetOriginX = (double)Properties.Settings.Default.importGraphicOffsetOriginX;
+                ImportPlacement.offsetOriginY = (double)Properties.Settings.Default.importGraphicOffsetOriginY;
+            }
             MyControl.StartConvert(type);
             UseCaseDialog();
             GcodeDefaultsApplied.MetadataUse = false;
